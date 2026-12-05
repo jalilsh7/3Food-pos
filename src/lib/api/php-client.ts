@@ -269,6 +269,9 @@ export const phpApi = {
       body: input,
     }),
 
+  getWooCommerceSettings: () => request<ApiEnvelope<{connected:boolean;url:string;hasCredentials:boolean}>>("/woocommerce/settings"),
+  saveWooCommerceSettings: (input:{url:string;consumerKey:string;consumerSecret:string}) => request<ApiEnvelope<{saved:boolean}>>("/woocommerce/settings",{method:"POST",csrf:true,body:input}),
+  syncWooCommerceProducts: () => request<ApiEnvelope<{created:number;updated:number;imported:number;stockSource:string}>>("/woocommerce/sync",{method:"POST",csrf:true,body:{}}),
   getSmsGatewaySettings: () => request<ApiEnvelope<{enabled:boolean;username:string;hasApiKey:boolean;sender:string;inboxLocation:string;inboxFrom:string;inboxConfigured:boolean}>>("/sms/settings"),
   getSmsDiagnostics: () => request<ApiEnvelope<{generatedAt:string;provider:string;storageSource:string;storedPayloadExists:boolean;storedPayloadJsonValid:boolean;storedPayloadVersionSupported:boolean;opensslDecryptAvailable:boolean;decryptionSucceeded:boolean;decryptError:string|null;enabled:boolean;usernamePresent:boolean;apiKeyPresent:boolean;senderPresent:boolean;reason:string;note:string}>>("/sms/diagnostics"),
   saveSmsGatewaySettings: (input:{enabled:boolean;username:string;apiKey?:string;sender:string;inboxLocation?:string;inboxFrom?:string}) => request<ApiEnvelope<{saved:boolean;hasApiKey:boolean}>>("/sms/settings",{method:"POST",csrf:true,body:input}),
