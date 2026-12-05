@@ -12,7 +12,7 @@ export type Product = {
   categoryId: string;
   price: number;
   cost: number;
-  stock: number;
+  stock?: number;
   options: Option[];
   recipe: RecipeLine[];
   active: boolean;
