@@ -44,6 +44,7 @@ if ($method === 'POST' && $path === '/orders') {
     if (!is_array($items) || count($items) < 1 || count($items) > 100 || !is_array($totals)) json_response(['ok' => false, 'error' => 'invalid_order', 'message' => 'اقلام یا مبلغ سفارش معتبر نیست'], 422);
     $serverSubtotal = 0;
     $ingredientNeeds = [];
+    $productNeeds = [];
     $canonicalItems = [];
     $productSnapshots = [];
     $productsById = [];
@@ -59,6 +60,7 @@ if ($method === 'POST' && $path === '/orders') {
         $productId = (string)$line['productId'];
         $productsById[$productId] = $product;
         $productSnapshots[$productId] = hash('sha256', (string)$productRaw);
+        $productNeeds[$productId] = ($productNeeds[$productId] ?? 0) + (int)$line['qty'];
         // Derive ingredient consumption from a validated server-side recipe,
         // never from browser input; malformed legacy recipes must not silently
         // bypass inventory deduction.
@@ -282,6 +284,18 @@ if ($method === 'POST' && $path === '/orders') {
                 json_response(['ok' => false, 'error' => 'product_changed_requote', 'message' => 'اطلاعات یا قیمت یکی از محصولات تغییر کرده است؛ سبد را دوباره محاسبه کنید'], 409);
             }
         }
+        // Product-level stock belongs to the POS. Keep it independent from ingredient inventory.
+        $productStockUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'products' AND id = ?");
+        foreach ($productNeeds as $productId => $quantity) {
+            $productLock->execute([$productId]);
+            $rawProduct = $productLock->fetchColumn();
+            $lockedProduct = is_string($rawProduct) ? json_decode($rawProduct, true) : null;
+            if (!is_array($lockedProduct)) throw new RuntimeException('Product missing while deducting stock');
+            $stock = (int)($lockedProduct['stock'] ?? 0) - (int)$quantity;
+            if ($stock < -1000000000 || $stock > 1000000000) throw new RuntimeException('Invalid product stock');
+            $lockedProduct['stock'] = $stock;
+            $productStockUpdate->execute([json_encode($lockedProduct, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $productId]);
+        }
 
         $pointsToSpend = 0;
         $pointsEarned = 0;
@@ -438,6 +452,9 @@ if ($method === 'POST' && $path === '/orders') {
         $effectInsert = $pdo->prepare('INSERT INTO pos_order_effects (order_id, effect_type, resource_id, quantity, points_spent, points_earned, money_delta, visits_delta) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
         foreach ($ingredientNeeds as $ingredientId => $needed) {
             if ((float)$needed > 0) $effectInsert->execute([$id, 'ingredient', $ingredientId, round((float)$needed, 3), 0, 0, 0, 0]);
+        }
+        foreach ($productNeeds as $productId => $quantity) {
+            if ((int)$quantity > 0) $effectInsert->execute([$id, 'product', $productId, (int)$quantity, 0, 0, 0, 0]);
         }
         if ($customerId !== '') {
             $effectInsert->execute([$id, 'customer', $customerId, 0, $pointsToSpend, $pointsEarned, (int)$totals['total'], 1]);
