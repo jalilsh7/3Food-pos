@@ -103,6 +103,7 @@ require_once dirname(__DIR__, 2) . '/private/routes/appearance.php';
 require_once dirname(__DIR__, 2) . '/private/routes/auth-users.php';
 require_once dirname(__DIR__, 2) . '/private/routes/inventory-backup.php';
 require_once dirname(__DIR__, 2) . '/private/routes/records-bootstrap.php';
+require_once dirname(__DIR__, 2) . '/private/routes/woocommerce.php';
 require_once dirname(__DIR__, 2) . '/private/routes/orders.php';
 require_once dirname(__DIR__, 2) . '/private/routes/reports-sms.php';
 json_response(['ok' => false, 'error' => 'not_found', 'message' => 'مسیر API پیدا نشد'], 404);
