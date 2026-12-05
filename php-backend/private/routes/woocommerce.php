@@ -45,6 +45,73 @@ if ($path === '/woocommerce/settings' && $method === 'POST') {
     try { threefood_wc_save($pdo,['url'=>$url,'key'=>$key,'secret'=>$secret],(string)$config['app_key'],(int)$actor['id']); audit($pdo,(int)$actor['id'],'woocommerce_credentials_saved','integration','woocommerce',[]); json_response(['ok'=>true,'saved'=>true]); }
     catch(Throwable $e){ error_log('[3Food POS] WooCommerce credential save failed: '.$e->getMessage()); json_response(['ok'=>false,'error'=>'woocommerce_save_failed','message'=>'ذخیره اتصال ووکامرس انجام نشد'],500); }
 }
+
+// Product catalog and explicit POS-to-WooCommerce links.
+function threefood_wc_links_read(PDO $pdo): array {
+    $raw=$pdo->query("SELECT payload FROM pos_records WHERE resource='system_meta' AND id='woocommerce_product_links' LIMIT 1")->fetchColumn();
+    $data=is_string($raw)?json_decode($raw,true):null;
+    return is_array($data)?$data:[];
+}
+function threefood_wc_links_save(PDO $pdo,array $links,int $actorId): void {
+    $payload=json_encode($links,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+    $stmt=$pdo->prepare("INSERT INTO pos_records (id,resource,payload,updated_by) VALUES ('woocommerce_product_links','system_meta',?,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload),updated_by=VALUES(updated_by)");
+    $stmt->execute([$payload,$actorId]);
+}
+if ($path === '/woocommerce/catalog' && $method === 'GET') {
+    require_role($pdo,['manager']);
+    $cfg=threefood_wc_read($pdo,(string)$config['app_key']);
+    if(empty($cfg['url'])||empty($cfg['key'])||empty($cfg['secret'])) json_response(['ok'=>false,'error'=>'woocommerce_not_configured','message'=>'ابتدا اتصال ووکامرس را ذخیره کنید'],409);
+    try {
+        $items=[];
+        for($page=1;$page<=10;$page++){
+            $batch=threefood_wc_request($cfg,'GET','products?per_page=100&page='.$page);
+            if(!$batch) break;
+            foreach($batch as $product){
+                if(!is_array($product)||empty($product['id'])) continue;
+                $entry=['id'=>(int)$product['id'],'name'=>(string)($product['name']??''),'sku'=>(string)($product['sku']??''),'type'=>(string)($product['type']??'simple'),'price'=>(string)($product['regular_price']??$product['price']??''),'variations'=>[]];
+                if($entry['type']==='variable'){
+                    $vars=threefood_wc_request($cfg,'GET','products/'.(int)$product['id'].'/variations?per_page=100');
+                    foreach($vars as $variation){
+                        if(!is_array($variation)||empty($variation['id'])) continue;
+                        $entry['variations'][]=['id'=>(int)$variation['id'],'name'=>(string)($variation['attributes'][0]['option']??'متغیر'),'sku'=>(string)($variation['sku']??''),'price'=>(string)($variation['regular_price']??$variation['price']??'')];
+                    }
+                }
+                $items[]=$entry;
+            }
+            if(count($batch)<100) break;
+        }
+        $local=[];
+        $stmt=$pdo->query("SELECT id,payload FROM pos_records WHERE resource='products' ORDER BY created_at ASC");
+        foreach($stmt->fetchAll() as $row){$p=json_decode((string)$row['payload'],true);if(is_array($p))$local[]=['id'=>(string)$row['id'],'name'=>(string)($p['name']??''),'sku'=>(string)($p['sku']??''),'price'=>(int)($p['price']??0)];}
+        json_response(['ok'=>true,'woocommerce'=>$items,'pos'=>$local,'links'=>threefood_wc_links_read($pdo)]);
+    } catch(Throwable $e){error_log('[3Food POS] WooCommerce catalog failed: '.$e->getMessage());json_response(['ok'=>false,'error'=>'woocommerce_catalog_failed','message'=>'دریافت فهرست محصولات سایت انجام نشد'],502);}
+}
+if ($path === '/woocommerce/links' && $method === 'GET') {
+    require_role($pdo,['manager']);
+    json_response(['ok'=>true,'links'=>threefood_wc_links_read($pdo)]);
+}
+if ($path === '/woocommerce/links' && $method === 'POST') {
+    $actor=require_role($pdo,['manager']); require_csrf(); $body=request_json();
+    $wcProductId=(int)($body['woocommerceProductId']??0);
+    $wcVariationId=(int)($body['woocommerceVariationId']??0);
+    $posProductId=trim((string)($body['posProductId']??''));
+    if($wcProductId<1||$posProductId===''||strlen($posProductId)>100) json_response(['ok'=>false,'error'=>'invalid_product_link','message'=>'محصول سایت و صندوق را انتخاب کنید'],422);
+    $stmt=$pdo->prepare("SELECT payload FROM pos_records WHERE resource='products' AND id=? LIMIT 1");
+    $stmt->execute([$posProductId]); $payload=$stmt->fetchColumn();
+    if(!is_string($payload)) json_response(['ok'=>false,'error'=>'pos_product_not_found','message'=>'محصول انتخاب‌شده در صندوق پیدا نشد'],404);
+    $links=threefood_wc_links_read($pdo);
+    $key=$wcProductId.':'.$wcVariationId;
+    foreach($links as $existingKey=>$link){if(($link['posProductId']??'')===$posProductId && $existingKey!==$key) json_response(['ok'=>false,'error'=>'pos_product_already_linked','message'=>'این محصول صندوق قبلاً به محصول دیگری متصل شده است'],409);}
+    $links[$key]=['woocommerceProductId'=>$wcProductId,'woocommerceVariationId'=>$wcVariationId,'posProductId'=>$posProductId,'updatedAt'=>gmdate('c')];
+    threefood_wc_links_save($pdo,$links,(int)$actor['id']);
+    $product=json_decode($payload,true); if(!is_array($product)) $product=[];
+    if($wcVariationId===0) $product['woocommerceId']=$wcProductId;
+    $save=$pdo->prepare("UPDATE pos_records SET payload=?,updated_by=? WHERE resource='products' AND id=?");
+    $save->execute([json_encode($product,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),(int)$actor['id'],$posProductId]);
+    audit($pdo,(int)$actor['id'],'woocommerce_product_linked','integration','woocommerce',['woocommerce_product_id'=>$wcProductId,'woocommerce_variation_id'=>$wcVariationId,'pos_product_id'=>$posProductId]);
+    json_response(['ok'=>true,'link'=>$links[$key]]);
+}
+
 if ($path === '/woocommerce/sync' && $method === 'POST') {
     $actor=require_role($pdo,['manager']); require_csrf();
     $cfg=threefood_wc_read($pdo,(string)$config['app_key']);
