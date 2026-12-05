@@ -5,7 +5,9 @@ import { phpApi } from "@/lib/api/php-client";
 type WcVariation = { id:number; name:string; sku:string; price:string };
 type WcProduct = { id:number; name:string; sku:string; type:string; price:string; variations:WcVariation[] };
 type PosProduct = { id:string; name:string; sku:string; price:number };
-type Catalog = { woocommerce:WcProduct[]; pos:PosProduct[]; links:Record<string,{woocommerceProductId:number;woocommerceVariationId:number;posProductId:string;updatedAt:string}> };
+type WcConflict = {pos:string;woocommerce:string;detectedAt:string};
+type WcLink = {woocommerceProductId:number;woocommerceVariationId:number;posProductId:string;updatedAt:string;conflicts?:Record<string,WcConflict>};
+type Catalog = { woocommerce:WcProduct[]; pos:PosProduct[]; links:Record<string,WcLink> };
 
 const normalize=(value:string)=>value.toLocaleLowerCase("fa-IR").replace(/[\u200c\s\-_]+/g,"").trim();
 function suggestion(remoteName:string,remoteSku:string,local:PosProduct[]){
@@ -42,9 +44,16 @@ export function WooCommerceSettingsPanel() {
   }
   async function sync(){
     if(syncBusy)return;setSyncBusy(true);setNote("");
-    try{const r=await phpApi.syncWooCommerceProducts();setNote(`همگام‌سازی اولیه انجام شد؛ ${r.created} محصول ساخته شد، ${r.updated} محصول به‌روزرسانی شد و ${r.imported} محصول وارد صندوق شد. موجودی مرجع: صندوق.`);await loadCatalog();}
+    try{const r=await phpApi.syncWooCommerceProducts();setNote(`همگام‌سازی انجام شد؛ ${r.updated} تغییر به سایت ارسال شد، ${r.imported} تغییر از سایت دریافت شد و ${(r as typeof r & {conflicts?:number}).conflicts??0} تعارض نیازمند تصمیم شماست. موجودی مرجع: صندوق.`);await loadCatalog();}
     catch(e){setNote(e instanceof Error?e.message:"همگام‌سازی انجام نشد.");}
     finally{setSyncBusy(false);}
+  }
+  async function resolveConflict(linkKey:string,field:"name"|"price",choice:"pos"|"woocommerce"){
+    try{
+      await phpApi.resolveWooCommerceConflict({linkKey,field,choice});
+      setNote(`تعارض ${field==="name"?"نام":"قیمت"} بر اساس انتخاب شما حل شد.`);
+      await loadCatalog();
+    }catch(e){setNote(e instanceof Error?e.message:"حل تعارض انجام نشد.");}
   }
   async function link(remote:WcProduct,variationId:number,key:string){
     const posProductId=selection[key]||suggestion(remote.name,remote.sku,catalog?.pos||[])?.id||"";
@@ -116,6 +125,23 @@ export function WooCommerceSettingsPanel() {
         {!visible.length?<p className="text-sm text-muted">محصولی با این جستجو پیدا نشد.</p>:null}
       </div>
     </>:null}
+    {catalog&&Object.entries(catalog.links).some(([,l])=>Object.keys(l.conflicts||{}).length>0)?<div className="mt-5 rounded-xl border border-amber-500/40 p-3">
+      <h4 className="font-semibold">تعارض‌های نام و قیمت</h4>
+      <p className="mt-1 text-xs text-muted">در صورت تغییر هم‌زمان یک فیلد در سایت و صندوق، هیچ‌کدام خودکار بازنویسی نشده‌اند. منبع نهایی را انتخاب کنید.</p>
+      <div className="mt-3 space-y-3">
+        {Object.entries(catalog.links).flatMap(([key,l])=>Object.entries(l.conflicts||{}).map(([field,conflict])=>({key,l,field:field as "name"|"price",conflict}))).map(({key,l,field,conflict})=><div key={key+field} className="rounded-lg bg-soft p-3">
+          <p className="text-sm font-semibold">{catalog.pos.find(p=>p.id===l.posProductId)?.name||l.posProductId} · {field==="name"?"تعارض نام":"تعارض قیمت"}</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <div className="text-xs"><span className="text-muted">صندوق:</span> {conflict.pos}</div>
+            <div className="text-xs"><span className="text-muted">سایت:</span> {conflict.woocommerce}</div>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Btn tone="ghost" onClick={()=>void resolveConflict(key,field,"pos")}>انتخاب مقدار صندوق</Btn>
+            <Btn tone="ghost" onClick={()=>void resolveConflict(key,field,"woocommerce")}>انتخاب مقدار سایت</Btn>
+          </div>
+        </div>)}
+      </div>
+    </div>:null}
     {note?<p className="mt-3 text-sm" role="status">{note}</p>:null}
   </Card>;
 }
