@@ -271,7 +271,7 @@ export const phpApi = {
 
   getWooCommerceSettings: () => request<ApiEnvelope<{connected:boolean;url:string;hasCredentials:boolean}>>("/woocommerce/settings"),
   saveWooCommerceSettings: (input:{url:string;consumerKey:string;consumerSecret:string}) => request<ApiEnvelope<{saved:boolean}>>("/woocommerce/settings",{method:"POST",csrf:true,body:input}),
-  syncWooCommerceProducts: () => request<ApiEnvelope<{created:number;updated:number;imported:number;stockSource:string}>>("/woocommerce/sync",{method:"POST",csrf:true,body:{}}),
+  syncWooCommerceProducts: () => request<ApiEnvelope<{created:number;updated:number;imported:number;pulled:number;conflicts:number;stockSource:string}>>("/woocommerce/sync",{method:"POST",csrf:true,body:{}}),
   getWooCommerceCatalog: () => request<ApiEnvelope<{woocommerce:Array<{id:number;name:string;sku:string;type:string;price:string;variations:Array<{id:number;name:string;sku:string;price:string}>}>;pos:Array<{id:string;name:string;sku:string;price:number}>;links:Record<string,{woocommerceProductId:number;woocommerceVariationId:number;posProductId:string;updatedAt:string}>}>>("/woocommerce/catalog"),
   saveWooCommerceProductLink: (input:{woocommerceProductId:number;woocommerceVariationId?:number;posProductId:string}) => request<ApiEnvelope<{link:{woocommerceProductId:number;woocommerceVariationId:number;posProductId:string;updatedAt:string}}>>("/woocommerce/links",{method:"POST",csrf:true,body:input}),
   resolveWooCommerceConflict: (input:{linkKey:string;field:"name"|"price";choice:"pos"|"woocommerce"}) => request<ApiEnvelope<{link:unknown}>>("/woocommerce/conflicts",{method:"POST",csrf:true,body:input}),
