@@ -70,10 +70,17 @@ if ($path === '/woocommerce/catalog' && $method === 'GET') {
                 if(!is_array($product)||empty($product['id'])) continue;
                 $entry=['id'=>(int)$product['id'],'name'=>(string)($product['name']??''),'sku'=>(string)($product['sku']??''),'type'=>(string)($product['type']??'simple'),'price'=>(string)($product['regular_price']??$product['price']??''),'variations'=>[]];
                 if($entry['type']==='variable'){
-                    $vars=threefood_wc_request($cfg,'GET','products/'.(int)$product['id'].'/variations?per_page=100');
-                    foreach($vars as $variation){
-                        if(!is_array($variation)||empty($variation['id'])) continue;
-                        $entry['variations'][]=['id'=>(int)$variation['id'],'name'=>(string)($variation['attributes'][0]['option']??'متغیر'),'sku'=>(string)($variation['sku']??''),'price'=>(string)($variation['regular_price']??$variation['price']??'')];
+                    for($variationPage=1;$variationPage<=10;$variationPage++){
+                        $vars=threefood_wc_request($cfg,'GET','products/'.(int)$product['id'].'/variations?per_page=100&page='.$variationPage);
+                        foreach($vars as $variation){
+                            if(!is_array($variation)||empty($variation['id'])) continue;
+                            $attributes=[];
+                            foreach(($variation['attributes']??[]) as $attribute){
+                                if(is_array($attribute)&&trim((string)($attribute['option']??''))!=='') $attributes[]=trim((string)$attribute['option']);
+                            }
+                            $entry['variations'][]=['id'=>(int)$variation['id'],'name'=>$attributes?implode(' / ',$attributes):'متغیر','sku'=>(string)($variation['sku']??''),'price'=>(string)($variation['regular_price']??$variation['price']??'')];
+                        }
+                        if(count($vars)<100) break;
                     }
                 }
                 $items[]=$entry;
@@ -148,25 +155,9 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
             }
             $updated++;
         }
-        // Pull products created on the website. WooCommerce stock is intentionally ignored.
-        for($page=1;$page<=10;$page++){
-            $remote=threefood_wc_request($cfg,'GET','products?per_page=100&page='.$page);
-            if(!$remote)break;
-            foreach($remote as $w){
-                if(!is_array($w)||empty($w['id']))continue;
-                $linked='';foreach(($w['meta_data']??[]) as $meta){if(is_array($meta)&&($meta['key']??'')==='_3food_pos_product_id'){$linked=(string)($meta['value']??'');break;}}
-                if($linked!=='' && isset($local[$linked]))continue;
-                $wcId=(int)$w['id'];$id='wc_'.$wcId;
-                if(isset($local[$id]))continue;
-                $priceRaw=$w['regular_price']??$w['price']??'0';$price=is_numeric($priceRaw)?(int)round((float)$priceRaw):0;
-                $new=['id'=>$id,'name'=>substr(trim((string)($w['name']??'محصول سایت')),0,160),'categoryId'=>'','price'=>max(0,$price),'cost'=>0,'stock'=>0,'options'=>[],'recipe'=>[],'active'=>($w['status']??'publish')==='publish','woocommerceId'=>$wcId];
-                $insert=$pdo->prepare("INSERT IGNORE INTO pos_records (id,resource,payload,updated_by) VALUES (?,'products',?,?)");
-                $insert->execute([$id,json_encode($new,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),(int)$actor['id']]);
-                if($insert->rowCount()>0){$imported++;$local[$id]=$new;}
-            }
-            if(count($remote)<100)break;
-        }
+        // Unlinked WooCommerce products remain visible in the catalog only.
+        // Importing them implicitly would bypass the manager's explicit mapping decision.
         audit($pdo,(int)$actor['id'],'woocommerce_products_synced','integration','woocommerce',['created'=>$created,'updated'=>$updated,'imported'=>$imported]);
-        json_response(['ok'=>true,'created'=>$created,'updated'=>$updated,'imported'=>$imported,'stockSource'=>'pos']);
-    } catch(Throwable $e){error_log('[3Food POS] WooCommerce sync failed: '.$e->getMessage());json_response(['ok'=>false,'error'=>'woocommerce_sync_failed','message'=>$e->getMessage()],502);}
+        json_response(['ok'=>true,'created'=>0,'updated'=>$updated,'imported'=>0,'stockSource'=>'pos']);
+    } catch(Throwable $e){error_log('[3Food POS] WooCommerce sync failed: '.$e->getMessage());json_response(['ok'=>false,'error'=>'woocommerce_sync_failed','message'=>'همگام‌سازی ووکامرس انجام نشد؛ اتصال و دسترسی API را بررسی کنید'],502);}
 }
