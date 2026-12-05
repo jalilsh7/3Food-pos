@@ -44,7 +44,7 @@ export function WooCommerceSettingsPanel() {
   }
   async function sync(){
     if(syncBusy)return;setSyncBusy(true);setNote("");
-    try{const r=await phpApi.syncWooCommerceProducts();setNote(`همگام‌سازی انجام شد؛ ${r.updated} تغییر به سایت ارسال شد، ${r.imported} تغییر از سایت دریافت شد و ${(r as typeof r & {conflicts?:number}).conflicts??0} تعارض نیازمند تصمیم شماست. موجودی مرجع: صندوق.`);await loadCatalog();}
+    try{const r=await phpApi.syncWooCommerceProducts();setNote(`همگام‌سازی انجام شد؛ ${r.updated} تغییر به سایت ارسال شد، ${r.pulled} تغییر از سایت دریافت شد و ${r.conflicts??0} تعارض نیازمند تصمیم شماست. موجودی مرجع: صندوق.`);await loadCatalog();}
     catch(e){setNote(e instanceof Error?e.message:"همگام‌سازی انجام نشد.");}
     finally{setSyncBusy(false);}
   }
