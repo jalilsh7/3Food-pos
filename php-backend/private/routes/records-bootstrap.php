@@ -355,6 +355,11 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
             $item['price'] = (int)$productPrice;
             $item['cost'] = (int)$productCost;
             $item['active'] = in_array($productActive, [true, 1, '1'], true);
+            $productStock = filter_var($item['stock'] ?? 0, FILTER_VALIDATE_INT);
+            if ($productStock === false || $productStock < 0 || $productStock > 1000000000) {
+                json_response(['ok' => false, 'error' => 'invalid_product_stock', 'message' => 'موجودی محصول باید عدد صحیح و غیرمنفی باشد'], 422);
+            }
+            $item['stock'] = (int)$productStock;
 
             $options = $item['options'] ?? [];
             if (!is_array($options) || count($options) > 30) {
