@@ -109,7 +109,23 @@ if ($path === '/woocommerce/links' && $method === 'POST') {
     $links=threefood_wc_links_read($pdo);
     $key=$wcProductId.':'.$wcVariationId;
     foreach($links as $existingKey=>$link){if(($link['posProductId']??'')===$posProductId && $existingKey!==$key) json_response(['ok'=>false,'error'=>'pos_product_already_linked','message'=>'این محصول صندوق قبلاً به محصول دیگری متصل شده است'],409);}
-    $links[$key]=['woocommerceProductId'=>$wcProductId,'woocommerceVariationId'=>$wcVariationId,'posProductId'=>$posProductId,'updatedAt'=>gmdate('c')];
+    try {
+        $cfg=threefood_wc_read($pdo,(string)$config['app_key']);
+        if(empty($cfg['url'])||empty($cfg['key'])||empty($cfg['secret'])) json_response(['ok'=>false,'error'=>'woocommerce_not_configured','message'=>'ابتدا اتصال ووکامرس را ذخیره کنید'],409);
+        $endpoint=$wcVariationId>0?'products/'.$wcProductId.'/variations/'.$wcVariationId:'products/'.$wcProductId;
+        $remote=threefood_wc_request($cfg,'GET',$endpoint);
+        $product=json_decode($payload,true); if(!is_array($product)) $product=[];
+        $remotePrice=$remote['regular_price']??$remote['price']??'';
+        $links[$key]=[
+            'woocommerceProductId'=>$wcProductId,'woocommerceVariationId'=>$wcVariationId,
+            'posProductId'=>$posProductId,'updatedAt'=>gmdate('c'),
+            'baseline'=>['name'=>(string)($product['name']??''),'price'=>(string)($product['price']??0),'wooName'=>(string)($remote['name']??''),'wooPrice'=>(string)$remotePrice],
+            'conflicts'=>[]
+        ];
+    } catch(Throwable $e) {
+        error_log('[3Food POS] WooCommerce link baseline failed: '.$e->getMessage());
+        json_response(['ok'=>false,'error'=>'woocommerce_link_baseline_failed','message'=>'دریافت اطلاعات اولیه محصول سایت انجام نشد'],502);
+    }
     threefood_wc_links_save($pdo,$links,(int)$actor['id']);
     $product=json_decode($payload,true); if(!is_array($product)) $product=[];
     if($wcVariationId===0) $product['woocommerceId']=$wcProductId;
@@ -122,42 +138,77 @@ if ($path === '/woocommerce/links' && $method === 'POST') {
 if ($path === '/woocommerce/sync' && $method === 'POST') {
     $actor=require_role($pdo,['manager']); require_csrf();
     $cfg=threefood_wc_read($pdo,(string)$config['app_key']);
-    if (empty($cfg['url'])||empty($cfg['key'])||empty($cfg['secret'])) json_response(['ok'=>false,'error'=>'woocommerce_not_configured','message'=>'ابتدا اتصال ووکامرس را ذخیره کنید'],409);
+    if(empty($cfg['url'])||empty($cfg['key'])||empty($cfg['secret'])) json_response(['ok'=>false,'error'=>'woocommerce_not_configured','message'=>'ابتدا اتصال ووکامرس را ذخیره کنید'],409);
     try {
-        $productsStmt=$pdo->query("SELECT id,payload FROM pos_records WHERE resource='products' ORDER BY created_at ASC");
-        $local=[]; foreach($productsStmt->fetchAll() as $row){$p=json_decode((string)$row['payload'],true);if(is_array($p))$local[(string)$row['id']]=$p;}
-        $created=0;$updated=0;$imported=0;$errors=0;
-        // Only explicitly linked products are synchronized. Never create duplicate website products.
-        $links=threefood_wc_links_read($pdo);
-        foreach($local as $id=>$p){
-            $link=null;
-            foreach($links as $entry){if(($entry['posProductId']??'')===(string)$id){$link=$entry;break;}}
-            if(!$link) continue;
-            $wcProductId=(int)($link['woocommerceProductId']??0);
-            $wcVariationId=(int)($link['woocommerceVariationId']??0);
-            if($wcProductId<1) continue;
-            $stock=max(0,(int)($p['stock']??0));
-            $price=(string)max(0,(int)($p['price']??0));
-            if($wcVariationId>0){
-                $payload=['regular_price'=>$price,'manage_stock'=>true,'stock_quantity'=>$stock];
-                threefood_wc_request($cfg,'PUT','products/'.$wcProductId.'/variations/'.$wcVariationId,$payload);
-            } else {
-                $payload=['name'=>(string)($p['name']??''),'regular_price'=>$price];
-                // Variable parent products do not own variation prices or stock.
-                $remote=threefood_wc_request($cfg,'GET','products/'.$wcProductId);
-                if(($remote['type']??'')==='simple'){
-                    $payload['manage_stock']=true;
-                    $payload['stock_quantity']=$stock;
-                } else {
-                    unset($payload['regular_price']);
-                }
-                threefood_wc_request($cfg,'PUT','products/'.$wcProductId,$payload);
+        $stmt=$pdo->query("SELECT id,payload FROM pos_records WHERE resource='products' ORDER BY created_at ASC");
+        $local=[]; foreach($stmt->fetchAll() as $row){$p=json_decode((string)$row['payload'],true);if(is_array($p))$local[(string)$row['id']]=$p;}
+        $links=threefood_wc_links_read($pdo); $updated=0; $pulled=0; $conflictCount=0;
+        $write=$pdo->prepare("UPDATE pos_records SET payload=?,updated_by=? WHERE resource='products' AND id=?");
+        foreach($links as $key=>&$link){
+            $id=(string)($link['posProductId']??''); $wcId=(int)($link['woocommerceProductId']??0); $variationId=(int)($link['woocommerceVariationId']??0);
+            if($id===''||$wcId<1||!isset($local[$id])) continue;
+            $p=$local[$id]; $endpoint=$variationId>0?'products/'.$wcId.'/variations/'.$variationId:'products/'.$wcId;
+            $remote=threefood_wc_request($cfg,'GET',$endpoint);
+            $base=is_array($link['baseline']??null)?$link['baseline']:[];
+            $remoteName=(string)($remote['name']??'');
+            $remotePrice=(string)($remote['regular_price']??$remote['price']??'');
+            $posName=(string)($p['name']??''); $posPrice=(string)max(0,(int)($p['price']??0));
+            // First sync after a legacy mapping establishes a baseline without overwriting either side.
+            if(!array_key_exists('price',$base)||!array_key_exists('name',$base)){
+                $link['baseline']=['name'=>$posName,'price'=>$posPrice,'wooName'=>$remoteName,'wooPrice'=>$remotePrice];
+                $link['conflicts']=[]; continue;
             }
-            $updated++;
+            $conflicts=is_array($link['conflicts']??null)?$link['conflicts']:[];
+            $fields=$variationId>0?['price']:['name','price'];
+            $remotePatch=[]; $localChanged=false;
+            foreach($fields as $field){
+                if(isset($conflicts[$field])){$conflictCount++;continue;}
+                $posValue=$field==='name'?$posName:$posPrice;
+                $wooValue=$field==='name'?$remoteName:$remotePrice;
+                $basePos=(string)$base[$field];
+                $baseWoo=(string)($base['woo'.ucfirst($field)]??$base[$field]);
+                $posChanged=$posValue!==$basePos;
+                $wooChanged=$wooValue!==$baseWoo;
+                if($field==='price'){
+                    $posChanged=abs((float)$posValue-(float)$basePos)>0.00001;
+                    $wooChanged=abs((float)$wooValue-(float)$baseWoo)>0.00001;
+                    $same=abs((float)$posValue-(float)$wooValue)<0.00001;
+                } else $same=$posValue===$wooValue;
+                if($posChanged&&$wooChanged&&!$same){
+                    $conflicts[$field]=['pos'=>$posValue,'woocommerce'=>$wooValue,'detectedAt'=>gmdate('c')]; $conflictCount++; continue;
+                }
+                if($posChanged&&!$wooChanged){
+                    if($field==='name')$remotePatch['name']=$posValue; else $remotePatch['regular_price']=$posValue;
+                    $base[$field]=$posValue; $base['woo'.ucfirst($field)]=$posValue;
+                } elseif($wooChanged&&!$posChanged){
+                    if($field==='name'){$p['name']=$wooValue;$posName=$wooValue;$base['name']=$wooValue;}
+                    else {$numeric=is_numeric($wooValue)?(int)round((float)$wooValue):null;if($numeric!==null){$p['price']=max(0,$numeric);$posPrice=(string)$p['price'];$base['price']=$posPrice;}}
+                    $base['woo'.ucfirst($field)]=$wooValue; $localChanged=true;
+                } elseif($same){
+                    $base[$field]=$posValue; $base['woo'.ucfirst($field)]=$wooValue;
+                }
+            }
+            if($remotePatch){
+                if($variationId===0){
+                    if(($remote['type']??'')!=='simple') unset($remotePatch['regular_price']);
+                }
+                if($remotePatch)threefood_wc_request($cfg,'PUT',$endpoint,$remotePatch);
+                foreach($remotePatch as $field=>$value){$f=$field==='regular_price'?'price':'name';$base[$f]=(string)$value;$base['woo'.ucfirst($f)]=(string)$value;}
+                $updated++;
+            }
+            if($localChanged){$write->execute([json_encode($p,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),(int)$actor['id'],$id]);$local[$id]=$p;$pulled++;}
+            $link['baseline']=$base; $link['conflicts']=$conflicts; $link['lastSyncedAt']=gmdate('c');
+            // Stock is always owned by POS; push it only, never import WooCommerce stock.
+            $stock=max(0,(int)($p['stock']??0));
+            if($variationId>0)threefood_wc_request($cfg,'PUT',$endpoint,['manage_stock'=>true,'stock_quantity'=>$stock]);
+            elseif(($remote['type']??'')==='simple')threefood_wc_request($cfg,'PUT',$endpoint,['manage_stock'=>true,'stock_quantity'=>$stock]);
         }
-        // Unlinked WooCommerce products remain visible in the catalog only.
-        // Importing them implicitly would bypass the manager's explicit mapping decision.
-        audit($pdo,(int)$actor['id'],'woocommerce_products_synced','integration','woocommerce',['created'=>$created,'updated'=>$updated,'imported'=>$imported]);
-        json_response(['ok'=>true,'created'=>0,'updated'=>$updated,'imported'=>0,'stockSource'=>'pos']);
-    } catch(Throwable $e){error_log('[3Food POS] WooCommerce sync failed: '.$e->getMessage());json_response(['ok'=>false,'error'=>'woocommerce_sync_failed','message'=>'همگام‌سازی ووکامرس انجام نشد؛ اتصال و دسترسی API را بررسی کنید'],502);}
+        unset($link);
+        threefood_wc_links_save($pdo,$links,(int)$actor['id']);
+        audit($pdo,(int)$actor['id'],'woocommerce_products_synced','integration','woocommerce',['pushed'=>$updated,'pulled'=>$pulled,'conflicts'=>$conflictCount]);
+        json_response(['ok'=>true,'created'=>0,'updated'=>$updated,'imported'=>$pulled,'conflicts'=>$conflictCount,'stockSource'=>'pos']);
+    } catch(Throwable $e){
+        error_log('[3Food POS] WooCommerce sync failed: '.$e->getMessage());
+        json_response(['ok'=>false,'error'=>'woocommerce_sync_failed','message'=>'همگام‌سازی ووکامرس انجام نشد؛ اتصال و دسترسی API را بررسی کنید'],502);
+    }
 }
