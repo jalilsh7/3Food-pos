@@ -120,16 +120,33 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
         $productsStmt=$pdo->query("SELECT id,payload FROM pos_records WHERE resource='products' ORDER BY created_at ASC");
         $local=[]; foreach($productsStmt->fetchAll() as $row){$p=json_decode((string)$row['payload'],true);if(is_array($p))$local[(string)$row['id']]=$p;}
         $created=0;$updated=0;$imported=0;$errors=0;
-        // POS is authoritative for stock and for already-linked products. New WooCommerce products are imported once.
+        // Only explicitly linked products are synchronized. Never create duplicate website products.
+        $links=threefood_wc_links_read($pdo);
         foreach($local as $id=>$p){
+            $link=null;
+            foreach($links as $entry){if(($entry['posProductId']??'')===(string)$id){$link=$entry;break;}}
+            if(!$link) continue;
+            $wcProductId=(int)($link['woocommerceProductId']??0);
+            $wcVariationId=(int)($link['woocommerceVariationId']??0);
+            if($wcProductId<1) continue;
             $stock=max(0,(int)($p['stock']??0));
-            $payload=['name'=>(string)($p['name']??''),'type'=>'simple','regular_price'=>(string)max(0,(int)($p['price']??0)),'manage_stock'=>true,'stock_quantity'=>$stock,'status'=>!empty($p['active'])?'publish':'draft','meta_data'=>[['key'=>'_3food_pos_product_id','value'=>$id]]];
-            $wcId=(int)($p['woocommerceId']??0);
-            if($wcId>0){$result=threefood_wc_request($cfg,'PUT','products/'.$wcId,$payload);$updated++;}
-            else {$result=threefood_wc_request($cfg,'POST','products',$payload);$wcId=(int)($result['id']??0);if($wcId<1)throw new RuntimeException('شناسه محصول ساخته‌شده از ووکامرس دریافت نشد');$created++;}
-            $p['woocommerceId']=$wcId;
-            $save=$pdo->prepare("UPDATE pos_records SET payload=?,updated_by=? WHERE resource='products' AND id=?");
-            $save->execute([json_encode($p,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),(int)$actor['id'],$id]);
+            $price=(string)max(0,(int)($p['price']??0));
+            if($wcVariationId>0){
+                $payload=['regular_price'=>$price,'manage_stock'=>true,'stock_quantity'=>$stock];
+                threefood_wc_request($cfg,'PUT','products/'.$wcProductId.'/variations/'.$wcVariationId,$payload);
+            } else {
+                $payload=['name'=>(string)($p['name']??''),'regular_price'=>$price];
+                // Variable parent products do not own variation prices or stock.
+                $remote=threefood_wc_request($cfg,'GET','products/'.$wcProductId);
+                if(($remote['type']??'')==='simple'){
+                    $payload['manage_stock']=true;
+                    $payload['stock_quantity']=$stock;
+                } else {
+                    unset($payload['regular_price']);
+                }
+                threefood_wc_request($cfg,'PUT','products/'.$wcProductId,$payload);
+            }
+            $updated++;
         }
         // Pull products created on the website. WooCommerce stock is intentionally ignored.
         for($page=1;$page<=10;$page++){
