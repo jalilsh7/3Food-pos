@@ -135,6 +135,42 @@ if ($path === '/woocommerce/links' && $method === 'POST') {
     json_response(['ok'=>true,'link'=>$links[$key]]);
 }
 
+if ($path === '/woocommerce/conflicts' && $method === 'POST') {
+    $actor=require_role($pdo,['manager']); require_csrf(); $body=request_json();
+    $key=trim((string)($body['linkKey']??'')); $field=(string)($body['field']??''); $choice=(string)($body['choice']??'');
+    if($key===''||!in_array($field,['name','price'],true)||!in_array($choice,['pos','woocommerce'],true)) json_response(['ok'=>false,'error'=>'invalid_conflict_resolution','message'=>'انتخاب تعارض معتبر نیست'],422);
+    $links=threefood_wc_links_read($pdo); $link=$links[$key]??null;
+    if(!is_array($link)||!is_array($link['conflicts'][$field]??null)) json_response(['ok'=>false,'error'=>'conflict_not_found','message'=>'تعارض موردنظر پیدا نشد'],404);
+    $id=(string)($link['posProductId']??''); $wcId=(int)($link['woocommerceProductId']??0); $variationId=(int)($link['woocommerceVariationId']??0);
+    $stmt=$pdo->prepare("SELECT payload FROM pos_records WHERE resource='products' AND id=? LIMIT 1"); $stmt->execute([$id]); $raw=$stmt->fetchColumn();
+    $product=is_string($raw)?json_decode($raw,true):null;
+    if(!is_array($product)||$wcId<1) json_response(['ok'=>false,'error'=>'linked_product_not_found','message'=>'محصول متصل پیدا نشد'],404);
+    $remoteEndpoint=$variationId>0?'products/'.$wcId.'/variations/'.$variationId:'products/'.$wcId;
+    $remote=threefood_wc_request(threefood_wc_read($pdo,(string)$config['app_key']),'GET',$remoteEndpoint);
+    $conflict=$link['conflicts'][$field]; $value=(string)$conflict[$choice];
+    if($field==='name'){
+        if($variationId>0) json_response(['ok'=>false,'error'=>'variation_name_not_editable','message'=>'نام متغیر از ویژگی‌های ووکامرس ساخته می‌شود؛ فقط قیمت قابل حل است'],422);
+        if($choice==='pos') threefood_wc_request(threefood_wc_read($pdo,(string)$config['app_key']),'PUT',$remoteEndpoint,['name'=>$value]);
+        else $product['name']=$value;
+        $link['baseline']['name']=$value; $link['baseline']['wooName']=$value;
+    } else {
+        if(!is_numeric($value)) json_response(['ok'=>false,'error'=>'invalid_conflict_value','message'=>'قیمت تعارض معتبر نیست'],422);
+        $numeric=max(0,(int)round((float)$value));
+        if($choice==='pos') threefood_wc_request(threefood_wc_read($pdo,(string)$config['app_key']),'PUT',$remoteEndpoint,['regular_price'=>(string)$numeric]);
+        else $product['price']=$numeric;
+        $link['baseline']['price']=(string)$numeric; $link['baseline']['wooPrice']=(string)$numeric;
+    }
+    $link['conflicts'][$field]=null;
+    unset($link['conflicts'][$field]);
+    $link['resolvedAt']=gmdate('c');
+    $links[$key]=$link;
+    $save=$pdo->prepare("UPDATE pos_records SET payload=?,updated_by=? WHERE resource='products' AND id=?");
+    $save->execute([json_encode($product,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),(int)$actor['id'],$id]);
+    threefood_wc_links_save($pdo,$links,(int)$actor['id']);
+    audit($pdo,(int)$actor['id'],'woocommerce_conflict_resolved','integration','woocommerce',['link'=>$key,'field'=>$field,'choice'=>$choice]);
+    json_response(['ok'=>true,'link'=>$link]);
+}
+
 if ($path === '/woocommerce/sync' && $method === 'POST') {
     $actor=require_role($pdo,['manager']); require_csrf();
     $cfg=threefood_wc_read($pdo,(string)$config['app_key']);
@@ -159,7 +195,7 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
                 $link['conflicts']=[]; continue;
             }
             $conflicts=is_array($link['conflicts']??null)?$link['conflicts']:[];
-            $fields=$variationId>0?['price']:['name','price'];
+            $fields=$variationId>0?['price']:(($remote['type']??'')==='simple'?['name','price']:['name']);
             $remotePatch=[]; $localChanged=false;
             foreach($fields as $field){
                 if(isset($conflicts[$field])){$conflictCount++;continue;}
