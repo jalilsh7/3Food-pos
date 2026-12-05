@@ -1,6 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Btn, Card, Field, inputCls } from "./bits";
 import { phpApi } from "@/lib/api/php-client";
+
+type WcVariation = { id:number; name:string; sku:string; price:string };
+type WcProduct = { id:number; name:string; sku:string; type:string; price:string; variations:WcVariation[] };
+type PosProduct = { id:string; name:string; sku:string; price:number };
+type Catalog = { woocommerce:WcProduct[]; pos:PosProduct[]; links:Record<string,{woocommerceProductId:number;woocommerceVariationId:number;posProductId:string;updatedAt:string}> };
+
+const normalize=(value:string)=>value.toLocaleLowerCase("fa-IR").replace(/[\u200c\s\-_]+/g,"").trim();
+function suggestion(remoteName:string,remoteSku:string,local:PosProduct[]){
+  const sku=remoteSku.trim().toLowerCase();
+  if(sku){const exact=local.find(p=>p.sku?.trim().toLowerCase()===sku);if(exact)return exact;}
+  const name=normalize(remoteName);
+  return local.find(p=>normalize(p.name)===name);
+}
 
 export function WooCommerceSettingsPanel() {
   const [url,setUrl]=useState("https://3food.ir");
@@ -9,6 +22,10 @@ export function WooCommerceSettingsPanel() {
   const [connected,setConnected]=useState(false);
   const [busy,setBusy]=useState(false);
   const [syncBusy,setSyncBusy]=useState(false);
+  const [catalogBusy,setCatalogBusy]=useState(false);
+  const [catalog,setCatalog]=useState<Catalog|null>(null);
+  const [search,setSearch]=useState("");
+  const [selection,setSelection]=useState<Record<string,string>>({});
   const [note,setNote]=useState("");
   useEffect(()=>{let alive=true;void phpApi.getWooCommerceSettings().then(r=>{if(alive){setConnected(r.connected);if(r.url)setUrl(r.url);}}).catch(()=>{});return()=>{alive=false;};},[]);
   async function save(){
@@ -17,15 +34,32 @@ export function WooCommerceSettingsPanel() {
     catch(e){setNote(e instanceof Error?e.message:"ذخیره اتصال انجام نشد.");}
     finally{setBusy(false);}
   }
+  async function loadCatalog(){
+    if(catalogBusy)return;setCatalogBusy(true);setNote("");
+    try{const r=await phpApi.getWooCommerceCatalog();setCatalog({woocommerce:r.woocommerce,pos:r.pos,links:r.links});setNote("فهرست محصولات سایت و صندوق دریافت شد.");}
+    catch(e){setNote(e instanceof Error?e.message:"دریافت محصولات انجام نشد.");}
+    finally{setCatalogBusy(false);}
+  }
   async function sync(){
     if(syncBusy)return;setSyncBusy(true);setNote("");
-    try{const r=await phpApi.syncWooCommerceProducts();setNote(`همگام‌سازی انجام شد؛ ${r.created} محصول در سایت ساخته شد، ${r.updated} محصول به‌روزرسانی شد و ${r.imported} محصول از سایت وارد صندوق شد. موجودی مرجع: صندوق.`);}
+    try{const r=await phpApi.syncWooCommerceProducts();setNote(`همگام‌سازی اولیه انجام شد؛ ${r.created} محصول ساخته شد، ${r.updated} محصول به‌روزرسانی شد و ${r.imported} محصول وارد صندوق شد. موجودی مرجع: صندوق.`);await loadCatalog();}
     catch(e){setNote(e instanceof Error?e.message:"همگام‌سازی انجام نشد.");}
     finally{setSyncBusy(false);}
   }
+  async function link(remote:WcProduct,variationId:number,key:string){
+    const posProductId=selection[key]||suggestion(remote.name,remote.sku,catalog?.pos||[])?.id||"";
+    if(!posProductId){setNote("ابتدا محصول متناظر صندوق را انتخاب کنید.");return;}
+    try{
+      await phpApi.saveWooCommerceProductLink({woocommerceProductId:remote.id,woocommerceVariationId:variationId,posProductId});
+      setNote("اتصال محصول ذخیره شد.");
+      await loadCatalog();
+    }catch(e){setNote(e instanceof Error?e.message:"ثبت اتصال انجام نشد.");}
+  }
+  const visible=(catalog?.woocommerce||[]).filter(p=>!search.trim()||normalize(p.name).includes(normalize(search))||p.sku.toLowerCase().includes(search.trim().toLowerCase()));
+  const linkedCount=useMemo(()=>Object.keys(catalog?.links||{}).length,[catalog]);
   return <Card>
     <h3 className="font-semibold">اتصال محصولات WooCommerce</h3>
-    <p className="mt-1 text-xs text-muted">اتصال امن به سایت 3Food؛ کلیدها فقط در سرور و با AES-256-GCM ذخیره می‌شوند. موجودی صندوق مرجع است و موجودی سایت به صندوق وارد نمی‌شود.</p>
+    <p className="mt-1 text-xs text-muted">محصولات سایت را به‌صورت دستی به صندوق متصل کنید. پیشنهاد خودکار بر اساس SKU و نام فقط پیشنهاد می‌دهد و بدون تأیید شما اتصال ثبت نمی‌کند. موجودی همیشه از صندوق مدیریت می‌شود.</p>
     <p className="mt-2 text-sm" role="status">{connected?"اتصال تنظیم شده است":"اتصال هنوز تنظیم نشده است"}</p>
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <Field label="آدرس سایت"><input className={inputCls} type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://3food.ir"/></Field>
@@ -34,8 +68,54 @@ export function WooCommerceSettingsPanel() {
     </div>
     <div className="mt-3 flex flex-wrap gap-2">
       <Btn onClick={()=>void save()} disabled={busy||!consumerKey.trim()||!consumerSecret.trim()}>{busy?"در حال ذخیره...":"ذخیره اتصال"}</Btn>
-      <Btn tone="ghost" onClick={()=>void sync()} disabled={!connected||syncBusy}>{syncBusy?"در حال همگام‌سازی...":"همگام‌سازی محصولات"}</Btn>
+      <Btn tone="ghost" onClick={()=>void sync()} disabled={!connected||syncBusy}>{syncBusy?"در حال همگام‌سازی...":"همگام‌سازی اولیه"}</Btn>
+      <Btn tone="ghost" onClick={()=>void loadCatalog()} disabled={!connected||catalogBusy}>{catalogBusy?"در حال دریافت...":"مدیریت اتصال محصولات"}</Btn>
     </div>
-    {note?<p className="mt-2 text-sm" role="status">{note}</p>:null}
+    {catalog?<>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+        <h4 className="font-semibold">اتصال دستی و پیشنهاد اتصال</h4>
+        <span className="text-xs text-muted">{linkedCount.toLocaleString("fa-IR")} اتصال ثبت‌شده</span>
+      </div>
+      <input className={inputCls+" mt-2 w-full"} value={search} onChange={e=>setSearch(e.target.value)} placeholder="جستجوی محصول سایت یا SKU..."/>
+      <div className="mt-3 space-y-3">
+        {visible.map(remote=>{
+          const parentKey=remote.id+":0";
+          const parentLink=catalog.links[parentKey];
+          const suggested=suggestion(remote.name,remote.sku,catalog.pos);
+          return <section key={remote.id} className="rounded-xl border border-line p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><p className="font-semibold">{remote.name}</p><p className="text-xs text-muted">شناسه سایت: {remote.id} · {remote.type==="variable"?"محصول متغیر":"محصول ساده"}{remote.sku?" · SKU: "+remote.sku:""}</p></div>
+              <span className="text-xs text-muted">{parentLink?"اتصال ثبت‌شده":"بدون اتصال"}</span>
+            </div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto]">
+              <select className={inputCls} value={selection[parentKey]??parentLink?.posProductId??suggested?.id??""} onChange={e=>setSelection(s=>({...s,[parentKey]:e.target.value}))}>
+                <option value="">انتخاب محصول صندوق...</option>
+                {catalog.pos.map(p=><option key={p.id} value={p.id}>{p.name} · {p.price.toLocaleString("fa-IR")} تومان{p.sku?" · "+p.sku:""}</option>)}
+              </select>
+              <Btn onClick={()=>void link(remote,0,parentKey)}>{parentLink?"تغییر اتصال":"تأیید اتصال"}</Btn>
+            </div>
+            {suggested&&!parentLink?<p className="mt-1 text-xs text-muted">پیشنهاد سیستم: {suggested.name} — برای ثبت، تأیید اتصال را بزنید.</p>:null}
+            {remote.type==="variable"?<div className="mt-3 space-y-2 border-t border-line pt-3">
+              <p className="text-sm font-semibold">اتصال متغیرها و موجودی مستقل</p>
+              {remote.variations.map(v=>{
+                const key=remote.id+":"+v.id;
+                const current=catalog.links[key];
+                const guess=suggestion(v.name,v.sku,catalog.pos);
+                return <div key={v.id} className="grid gap-2 rounded-lg bg-soft p-2 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
+                  <div><p className="text-sm">{v.name}</p><p className="text-xs text-muted">شناسه متغیر: {v.id}{v.sku?" · SKU: "+v.sku:""} · {v.price} تومان</p></div>
+                  <select className={inputCls} value={selection[key]??current?.posProductId??guess?.id??""} onChange={e=>setSelection(s=>({...s,[key]:e.target.value}))}>
+                    <option value="">انتخاب محصول صندوق...</option>
+                    {catalog.pos.map(p=><option key={p.id} value={p.id}>{p.name} · {p.price.toLocaleString("fa-IR")} تومان</option>)}
+                  </select>
+                  <Btn onClick={()=>void link(remote,v.id,key)}>{current?"تغییر اتصال":"تأیید"}</Btn>
+                </div>;
+              })}
+            </div>:null}
+          </section>;
+        })}
+        {!visible.length?<p className="text-sm text-muted">محصولی با این جستجو پیدا نشد.</p>:null}
+      </div>
+    </>:null}
+    {note?<p className="mt-3 text-sm" role="status">{note}</p>:null}
   </Card>;
 }
