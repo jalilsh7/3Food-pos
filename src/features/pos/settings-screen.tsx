@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Btn, Card, Field, PageHeading, inputCls } from "./bits";
 import { AppearanceSettingsPanel } from "./appearance-settings";
 import { TerminalSettingsPanel } from "./terminal-settings";
+import { WooCommerceSettingsPanel } from "./woocommerce-settings";
 import { phpApi } from "@/lib/api/php-client";
 import { usePos } from "@/lib/pos/store";
 import type { PosState, Settings } from "@/lib/pos/model";
@@ -112,6 +113,7 @@ export function SettingsScreen({ saveRecord }: { saveRecord: <T extends { id: st
       <AppearanceSettingsPanel />
       <TerminalSettingsPanel />
       <SmsGatewaySettingsPanel />
+      <WooCommerceSettingsPanel />
 
       <Card>
         <h3 className="mb-2 font-semibold">وضعیت‌های قابل استفاده سفارش</h3>
