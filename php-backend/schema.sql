@@ -108,7 +108,7 @@ CREATE TABLE IF NOT EXISTS pos_orders (
 CREATE TABLE IF NOT EXISTS pos_order_effects (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   order_id BIGINT UNSIGNED NOT NULL,
-  effect_type ENUM('ingredient','customer') NOT NULL,
+  effect_type ENUM('ingredient','product','customer') NOT NULL,
   resource_id VARCHAR(100) NOT NULL,
   quantity DECIMAL(14,3) NOT NULL DEFAULT 0,
   points_spent BIGINT NOT NULL DEFAULT 0,
