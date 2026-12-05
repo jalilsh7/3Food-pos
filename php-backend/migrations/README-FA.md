@@ -23,6 +23,7 @@
 | `008-global-appearance-settings.sql` | تنظیمات ظاهری سراسری |
 | `009-payment-terminal-foundation.sql` | جداول agent محلی، کارتخوان و تراکنش‌ها |
 | `010-order-dispatched-status.sql` | افزودن وضعیت «ارسال شد» به enum وضعیت سفارش‌های موجود |
+| `011-product-stock-ledger.sql` | افزودن نوع اثر موجودی محصول به دفتر برگشت‌پذیر سفارش‌ها |
 
 ## نکته‌های سازگاری
 
