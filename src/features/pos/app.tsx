@@ -668,7 +668,7 @@ function PosScreen({ role }: { role: Role }) {
     (!productQuery.trim() || p.name.toLocaleLowerCase("fa").includes(productQuery.trim().toLocaleLowerCase("fa")))
   );
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+    <div className="pos-sales-screen grid gap-4 lg:grid-cols-[1fr_320px]">
       <div className="lg:col-span-2"><PageHeading title="صندوق فروش" description="محصول را انتخاب کنید، سفارش را بسازید و پرداخت را ثبت کنید." /></div>
       <div>
         <div className="mb-3 space-y-2">
@@ -972,7 +972,7 @@ function OrdersScreen({ role }: { role: Role }) {
     }
   }
   return (
-    <div className="space-y-3">
+    <div className="pos-orders-screen space-y-3">
       <PageHeading title="مدیریت سفارش‌ها" description="وضعیت سفارش‌ها، زمان آماده‌سازی و فیش هر سفارش را پیگیری کنید." icon={<ChefHat size={20} />} />
       {orders.length === 0 ? <Empty text="هنوز سفارشی ثبت نشده" /> : null}
       {orders.map((o) => (
@@ -1072,7 +1072,7 @@ function MenuScreen() {
   const [productCategory, setProductCategory] = useState("all");
   const visibleProducts = products.filter((product) => productCategory === "all" || product.categoryId === productCategory);
   return (
-    <div className="space-y-4">
+    <div className="pos-menu-screen space-y-4">
       <PageHeading title="مدیریت منو و محصولات" description="دسته‌ها، قیمت‌ها و ترکیب مواد اولیه محصولات را یکپارچه مدیریت کنید." />
       <Card>
         <h3 className="mb-2 font-bold">دسته‌بندی</h3>
@@ -1313,7 +1313,7 @@ function StockScreen() {
     void adjustCentralStock<typeof ingredients[number]>(id,direction*amount,commit);
   }
   return (
-    <div className="space-y-3">
+    <div className="pos-stock-screen space-y-3">
       <PageHeading title="انبار مواد اولیه" description="موجودی، حد هشدار، بهای مواد و خریدهای تأمین‌کنندگان را یکجا مدیریت کنید." />
       <div className="grid gap-2 sm:grid-cols-3">
         <Card><p className="text-xs text-muted">تعداد اقلام انبار</p><p className="mt-1 text-xl font-extrabold">{ingredients.length.toLocaleString("fa-IR")}</p></Card>
