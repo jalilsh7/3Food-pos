@@ -414,7 +414,9 @@ function PosScreen({ role }: { role: Role }) {
   const requiredIngredients = new Map<string, number>();
   for (const line of cart) {
     const product = products.find((item) => item.id === line.productId);
-    for (const recipeLine of product?.recipe ?? []) {
+    const parentRecipe = product?.recipeMode === "inherit" ? products.find((item) => item.id === product.recipeParentProductId)?.recipe : null;
+    const effectiveRecipe = product?.recipeMode === "inherit" ? (parentRecipe ?? []) : (product?.recipe ?? []);
+    for (const recipeLine of effectiveRecipe) {
       requiredIngredients.set(recipeLine.ingredientId, (requiredIngredients.get(recipeLine.ingredientId) ?? 0) + recipeLine.qty * line.qty);
     }
     for (const optionId of line.optionIds) {
@@ -428,7 +430,7 @@ function PosScreen({ role }: { role: Role }) {
     const ingredient = ingredients.find((item) => item.id === ingredientId);
     return ingredient && ingredient.stock < required ? [{ name: ingredient.name, stock: ingredient.stock, required, unit: ingredient.unit }] : [];
   });
-  const showStockWarning = stockShortages.length > 0;
+  const showStockWarning = stockShortages.length > 0 && settings.stockPolicy !== "allow_negative";
   const customer = customers.find((c) => normalizeIranPhone(c.phone) === normalizeIranPhone(phone)) ?? null;
   function updateCustomerPhone(value: string) {
     setPhone(value);
