@@ -149,6 +149,22 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
         // Apply the same strict server-side recipe validation as order creation;
         // malformed legacy recipes must never silently bypass inventory deduction.
         $recipe = $product['recipe'] ?? [];
+        if (($product['recipeMode'] ?? 'own') === 'inherit') {
+            $parentId = (string)($product['recipeParentProductId'] ?? '');
+            if ($parentId === '' || $parentId === $productId || !preg_match('/^[A-Za-z0-9_-]{1,100}$/D', $parentId)) {
+                json_response(['ok' => false, 'error' => 'invalid_recipe_parent', 'message' => 'محصول مادر رسپی معتبر نیست'], 409);
+            }
+            $parentStmt = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'products' AND id = ? LIMIT 1");
+            $parentStmt->execute([$parentId]);
+            $parentRaw = $parentStmt->fetchColumn();
+            $parent = is_string($parentRaw) ? json_decode($parentRaw, true) : null;
+            if (!is_array($parent) || ($parent['recipeMode'] ?? 'own') === 'inherit' || !is_array($parent['recipe'] ?? null)) {
+                json_response(['ok' => false, 'error' => 'invalid_recipe_parent', 'message' => 'رسپی محصول مادر معتبر نیست یا زنجیره ارث‌بری مجاز نیست'], 409);
+            }
+            $productSnapshots[$parentId] = hash('sha256', (string)$parentRaw);
+            $productsById[$parentId] = $parent;
+            $recipe = $parent['recipe'];
+        }
         if (!is_array($recipe) || count($recipe) > 100) {
             json_response(['ok' => false, 'error' => 'invalid_product_recipe', 'message' => 'دستور ساخت یکی از محصولات معتبر نیست'], 409);
         }
@@ -393,6 +409,12 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
             $discountUpdate->execute([json_encode($lockedDiscount, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $discountRecordId]);
         }
 
+        $stockSettingsStmt = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'settings' AND id = 'main' LIMIT 1");
+        $stockSettingsStmt->execute();
+        $stockSettingsRaw = $stockSettingsStmt->fetchColumn();
+        $stockSettings = is_string($stockSettingsRaw) ? json_decode($stockSettingsRaw, true) : [];
+        $shortagePolicy = in_array(($stockSettings['stockPolicy'] ?? 'warn_and_allow'), ['block','warn_and_allow','allow_negative'], true) ? $stockSettings['stockPolicy'] : 'warn_and_allow';
+
         // Lock ingredients in a stable order to reduce deadlocks between concurrent checkouts.
         ksort($ingredientNeeds, SORT_STRING);
         // Lock and deduct every recipe ingredient in the same transaction as order creation.
@@ -407,8 +429,10 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
                 json_response(['ok' => false, 'error' => 'ingredient_not_found', 'message' => 'یکی از مواد اولیه دستور محصول در انبار پیدا نشد'], 409);
             }
             $available = (float)($ingredient['stock'] ?? 0);
-            // Stock shortages are warnings only: never block order edits. Negative
-            // stock records the shortage while allowing the operator to continue.
+            if ($shortagePolicy === 'block' && $available < $needed) {
+                $pdo->rollBack();
+                json_response(['ok' => false, 'error' => 'ingredient_stock_shortage', 'message' => 'موجودی یکی از مواد اولیه برای ثبت ویرایش سفارش کافی نیست'], 409);
+            }
             $ingredient['stock'] = round($available - $needed, 3);
             $ingredientUpdate->execute([
                 json_encode($ingredient, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
