@@ -237,7 +237,7 @@ function PosWorkspace({ allowed, initialView, role, sessionError }: { allowed: t
     let active = true;
     const check = () => void phpApi.getWooCommerceSettings().then(r => { if(active) setWoocommerceConnected(!!r.connected); }).catch(() => { if(active) setWoocommerceConnected(false); });
     check();
-    const timer = window.setInterval(check, 30000);
+    const timer = window.setInterval(check, 60000);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
   const visibleAllowed = allowed.filter(n => n.id !== "site-reports" || woocommerceConnected);
