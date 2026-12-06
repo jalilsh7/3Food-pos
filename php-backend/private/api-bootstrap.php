@@ -2,6 +2,7 @@
 
 // Domain services are loaded here to preserve the existing shared API runtime.
 require_once __DIR__ . '/services/recipe-cost.php';
+require_once __DIR__ . '/services/product-stock-ledger.php';
 
 function request_is_https(): bool {
     return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
