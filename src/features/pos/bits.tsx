@@ -8,15 +8,15 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <label className="block space-y-1 text-sm">
-      <span className="text-muted">{label}</span>
+    <label className="pos-field block min-w-0 space-y-1.5 text-sm">
+      <span className="pos-field-label block font-semibold text-muted">{label}</span>
       {children}
     </label>
   );
 }
 
 export const inputCls =
-  "w-full rounded-xl border border-line bg-surface px-3 py-3 text-ink outline-none transition-all duration-200 placeholder:text-muted/70 hover:border-leaf/40 focus:border-chili focus:ring-4 focus:ring-chili/10";
+  "pos-input w-full min-h-11 rounded-xl border border-line bg-surface px-3 py-2.5 text-ink outline-none transition-colors duration-150 placeholder:text-muted/70 hover:border-leaf/50 focus:border-chili focus:ring-4 focus:ring-chili/10 disabled:cursor-not-allowed disabled:opacity-60";
 
 export function Btn({
   children,
@@ -44,7 +44,7 @@ export function Btn({
       type={type}
       disabled={disabled}
       onClick={onClick}
-      className={`pos-btn inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-chili/30 disabled:translate-y-0 disabled:opacity-50 ${map[tone]} ${className}`}
+      className={`pos-btn inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-chili/30 disabled:cursor-not-allowed disabled:opacity-50 ${map[tone]} ${className}`}
     >
       {children}
     </button>
@@ -53,7 +53,7 @@ export function Btn({
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`pos-card min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)] transition-shadow duration-200 ${className}`}>
+    <section className={`pos-card min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)] ${className}`}>
       {children}
     </section>
   );
