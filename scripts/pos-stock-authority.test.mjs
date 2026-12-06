@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const inventory = readFileSync(new URL("../php-backend/private/routes/inventory-backup.php", import.meta.url), "utf8");
+const inventory = readFileSync(new URL("../php-backend/private/routes/inventory.php", import.meta.url), "utf8");
 const client = readFileSync(new URL("../src/lib/api/php-client.ts", import.meta.url), "utf8");
 const app = readFileSync(new URL("../src/features/pos/app.tsx", import.meta.url), "utf8");
 
