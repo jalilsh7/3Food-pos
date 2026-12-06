@@ -84,7 +84,7 @@ export function WooCommerceSettingsPanel() {
           <li>مجوز دسترسی را روی «خواندن/نوشتن (Read/Write)» بگذارید و کلید را بسازید.</li>
           <li>Consumer Key و Consumer Secret را کپی کرده و در فیلدهای همین صفحه وارد کنید.</li>
         </ol>
-        <a className="inline-flex items-center rounded-lg border border-line px-3 py-2 font-medium underline" href={`${url.replace(/\\/$/,"")}/wp-admin/admin.php?page=wc-settings&tab=advanced&section=keys`} target="_blank" rel="noopener noreferrer">رفتن به صفحه کلیدهای REST API در وردپرس</a>
+        <a className="inline-flex items-center rounded-lg border border-line px-3 py-2 font-medium underline" href={`${url.replace(/\/$/, "")}/wp-admin/admin.php?page=wc-settings&tab=advanced&section=keys`} target="_blank" rel="noopener noreferrer">رفتن به صفحه کلیدهای REST API در وردپرس</a>
         <p className="text-xs text-muted">آدرس بالا بر اساس آدرس سایت واردشده ساخته می‌شود. کلید مخفی معمولاً فقط هنگام ساخت نمایش داده می‌شود؛ هر دو مقدار را همان موقع کپی کنید. این اطلاعات را برای کسی ارسال نکنید.</p>
       </div>:null}
     </div>
