@@ -357,11 +357,25 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
             $item['price'] = (int)$productPrice;
             $item['cost'] = (int)$productCost;
             $item['active'] = in_array($productActive, [true, 1, '1'], true);
-            $productStock = filter_var($item['stock'] ?? 0, FILTER_VALIDATE_INT);
-            if ($productStock === false || $productStock < 0 || $productStock > 1000000000) {
-                json_response(['ok' => false, 'error' => 'invalid_product_stock', 'message' => 'موجودی محصول باید عدد صحیح و غیرمنفی باشد'], 422);
+            // Product stock is owned by orders and the audited stock-adjustment
+            // endpoint. Lock the product before recipe ingredients, matching the
+            // order flow's product -> ingredient lock order and preventing stale
+            // menu forms from restoring an old stock snapshot.
+            $pdo->beginTransaction();
+            $currentProductStmt = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'products' AND id = ? FOR UPDATE");
+            $currentProductStmt->execute([$id]);
+            $currentProductRaw = $currentProductStmt->fetchColumn();
+            if ($currentProductRaw !== false) {
+                $currentProduct = is_string($currentProductRaw) ? json_decode($currentProductRaw, true) : null;
+                if (!is_array($currentProduct) || !is_numeric($currentProduct['stock'] ?? null)) {
+                    $pdo->rollBack();
+                    json_response(['ok' => false, 'error' => 'product_record_invalid', 'message' => 'اطلاعات موجودی محصول معتبر نیست؛ ابتدا نسخه پشتیبان را بررسی کنید'], 409);
+                }
+                $item['stock'] = (int)$currentProduct['stock'];
+            } else {
+                // New products start at zero; opening stock is entered separately.
+                $item['stock'] = 0;
             }
-            $item['stock'] = (int)$productStock;
 
             $options = $item['options'] ?? [];
             if (!is_array($options) || count($options) > 30) {
@@ -427,7 +441,6 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
             }
             $ingredientIds = array_values(array_unique(array_merge($recipeIngredientIds, $optionIngredientIds)));
             sort($ingredientIds, SORT_STRING);
-            $pdo->beginTransaction();
             $ingredientExists = $pdo->prepare("SELECT id FROM pos_records WHERE resource = 'ingredients' AND id = ? FOR UPDATE");
             foreach ($ingredientIds as $ingredientId) {
                 $ingredientExists->execute([$ingredientId]);
