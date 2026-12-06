@@ -137,34 +137,20 @@ if (preg_match('#^/suppliers/([A-Za-z0-9_-]+)/invoices$#D', $path, $invoiceMatch
         if (!is_array($supplier)||empty($supplier['active'])) {
             $pdo->rollBack(); json_response(['ok'=>false,'error'=>'supplier_not_found','message'=>'برای ثبت فاکتور باید تأمین‌کننده فعال باشد'],404);
         }
-        $ingredientStmt=$pdo->prepare("SELECT payload FROM pos_records WHERE resource='ingredients' AND id=? FOR UPDATE");
-        $ingredientsById=[];
-        foreach($ingredientIds as $ingredientId) {
-            $ingredientStmt->execute([$ingredientId]); $raw=$ingredientStmt->fetchColumn();
-            $ingredient=is_string($raw)?json_decode($raw,true):null;
-            if(!is_array($ingredient)) {
-                $pdo->rollBack(); json_response(['ok'=>false,'error'=>'ingredient_not_found','message'=>'یکی از اقلام فاکتور در انبار پیدا نشد'],404);
-            }
-            $ingredientsById[$ingredientId]=$ingredient;
+        $receiptResult = apply_supplier_ingredient_receipts($pdo, $normalizedLines, (int)$actor['id']);
+        if (!$receiptResult['ok']) {
+            $pdo->rollBack();
+            $error = (string)($receiptResult['error'] ?? '');
+            $status = $error === 'ingredient_not_found' ? 404 : 409;
+            json_response([
+                'ok' => false,
+                'error' => $error ?: 'supplier_inventory_receipt_failed',
+                'message' => $error === 'ingredient_not_found'
+                    ? 'یکی از اقلام فاکتور در انبار پیدا نشد'
+                    : 'موجودی یا بهای یکی از مواد اولیه معتبر نیست',
+            ], $status);
         }
-        foreach($normalizedLines as &$line) {
-            $ingredient=$ingredientsById[$line['ingredientId']];
-            $oldStock=max(0,(float)($ingredient['stock']??0));
-            $oldCost=max(0,(float)($ingredient['costPerUnit']??0));
-            $qty=$line['quantity']; $cost=$line['unitCost'];
-            $newStock=round($oldStock+$qty,3);
-            $newCost=$oldStock>0?round((($oldStock*$oldCost)+($qty*$cost))/($oldStock+$qty),2):$cost;
-            $ingredient['stock']=$newStock; $ingredient['costPerUnit']=$newCost;
-            $ingredientsById[$line['ingredientId']]=$ingredient;
-            $line['ingredientName']=substr((string)($ingredient['name']??''),0,160);
-            $line['unit']=(string)($ingredient['unit']??'');
-            $line['stockAfter']=$newStock; $line['weightedCostAfter']=$newCost;
-        }
-        unset($line);
-        $updateIngredient=$pdo->prepare("UPDATE pos_records SET payload=?,updated_by=? WHERE resource='ingredients' AND id=?");
-        foreach($ingredientsById as $ingredientId=>$ingredient) {
-            $updateIngredient->execute([json_encode($ingredient,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),(int)$actor['id'],$ingredientId]);
-        }
+        $normalizedLines = $receiptResult['lines'];
         $currentBalance=max(0,(int)($supplier['balance']??0));
         $paid=(int)$paidRaw; $balance=max(0,$currentBalance+$total-$paid);
         $supplier['balance']=$balance;
@@ -230,18 +216,23 @@ if (preg_match('#^/suppliers/([A-Za-z0-9_-]+)/purchases$#D', $path, $supplierMat
             $pdo->rollBack();json_response(['ok'=>false,'error'=>'invalid_inventory_purchase','message'=>'مقدار یا قیمت ماده اولیه با مبلغ خرید هم‌خوانی ندارد'],422);
         }
         if($ingredientId!==''){
-            $ingredientStmt=$pdo->prepare("SELECT payload FROM pos_records WHERE resource='ingredients' AND id=? FOR UPDATE");
-            $ingredientStmt->execute([$ingredientId]);$ingredientRaw=$ingredientStmt->fetchColumn();
-            $ingredient=is_string($ingredientRaw)?json_decode($ingredientRaw,true):null;
-            if(!is_array($ingredient)){$pdo->rollBack();json_response(['ok'=>false,'error'=>'ingredient_not_found','message'=>'ماده اولیه انتخاب‌شده پیدا نشد'],404);}
-            $oldStock=(float)($ingredient['stock']??0);$oldCost=max(0,(float)($ingredient['costPerUnit']??0));
-            $newStock=round($oldStock+$ingredientQty,3);
-            $newCost=$oldStock>0?round((($oldStock*$oldCost)+($ingredientQty*$ingredientUnitCost))/($oldStock+$ingredientQty),2):$ingredientUnitCost;
-            $ingredient['stock']=$newStock;$ingredient['costPerUnit']=$newCost;
-            $ingredientUpdate=$pdo->prepare("UPDATE pos_records SET payload=?,updated_by=? WHERE resource='ingredients' AND id=?");
-            $ingredientUpdate->execute([json_encode($ingredient,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),(int)$actor['id'],$ingredientId]);
+            $receiptResult = apply_supplier_ingredient_receipts($pdo, [[
+                'ingredientId' => $ingredientId,
+                'quantity' => $ingredientQty,
+                'unitCost' => $ingredientUnitCost,
+            ]], (int)$actor['id']);
+            if (!$receiptResult['ok']) {
+                $pdo->rollBack();
+                $missing = ($receiptResult['error'] ?? '') === 'ingredient_not_found';
+                json_response([
+                    'ok' => false,
+                    'error' => $missing ? 'ingredient_not_found' : 'invalid_inventory_purchase',
+                    'message' => $missing ? 'ماده اولیه انتخاب‌شده پیدا نشد' : 'موجودی یا بهای ماده اولیه معتبر نیست',
+                ], $missing ? 404 : 409);
+            }
+            $receiptLine = $receiptResult['lines'][0];
             $item['ingredientId']=$ingredientId;$item['quantity']=$ingredientQty;$item['unitCost']=$ingredientUnitCost;
-            $item['stockAfter']=$newStock;$item['weightedCostAfter']=$newCost;
+            $item['stockAfter']=$receiptLine['stockAfter'];$item['weightedCostAfter']=$receiptLine['weightedCostAfter'];
         }
         $item['supplierId']=$supplierId;
         $tehranNow = new DateTimeImmutable('now', new DateTimeZone('Asia/Tehran'));
