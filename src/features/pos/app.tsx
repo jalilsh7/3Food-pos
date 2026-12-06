@@ -980,7 +980,55 @@ function OrdersScreen({ role }: { role: Role }) {
             <Btn tone="ghost" onClick={() => setFocus(o)}>فیش</Btn>
           </div>
           {editing?.id === o.id ? (
-
+          <Card className="mt-3 w-full space-y-3 border-leaf/40">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-bold">ویرایش سفارش #{editing.number.toLocaleString("fa-IR")}</h3>
+              <Btn tone="ghost" onClick={() => setEditing(null)}>بستن</Btn>
+            </div>
+            <p className="text-xs text-muted">فقط سفارش جدید قابل ویرایش است؛ قیمت و موجودی نهایی در سرور دوباره بررسی می‌شود.</p>
+            <div className="space-y-2">
+              {editLines.map((line) => (
+                <div key={line.key} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{line.name}</p>
+                    <p className="text-xs text-muted">{line.optionLabels.join("، ")}</p>
+                    <input className={inputCls + " mt-1"} aria-label={"یادداشت " + line.name} value={line.note} onChange={(e) => setEditLines((all) => all.map((x) => x.key === line.key ? { ...x, note: e.target.value } : x))} placeholder="یادداشت" />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Btn tone="ghost" onClick={() => setEditLines((all) => all.flatMap((x) => x.key === line.key ? (x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : []) : [x]))}>−</Btn>
+                    <span className="min-w-7 text-center">{line.qty.toLocaleString("fa-IR")}</span>
+                    <Btn tone="ghost" onClick={() => setEditLines((all) => all.map((x) => x.key === line.key ? { ...x, qty: x.qty + 1 } : x))}>+</Btn>
+                    <Btn tone="ghost" onClick={() => setEditLines((all) => all.filter((x) => x.key !== line.key))}>حذف</Btn>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <select className={inputCls + " min-w-0 flex-1"} value={addProductId} onChange={(e) => setAddProductId(e.target.value)}>
+                <option value="">افزودن محصول ساده…</option>
+                {products.filter((p) => p.active && p.options.length === 0).map((p) => <option key={p.id} value={p.id}>{p.name} — {money(p.price)}</option>)}
+              </select>
+              <Btn tone="ghost" onClick={addEditProduct} disabled={!addProductId}>افزودن</Btn>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Field label="موبایل مشتری"><input className={inputCls} value={editPhone} onChange={(e) => setEditPhone(e.target.value)} /></Field>
+              {editCustomer ? <p className="self-end text-sm text-leaf">{editCustomer.name} — {editCustomer.points.toLocaleString("fa-IR")} امتیاز</p> : <Field label="نام مشتری مهمان"><input className={inputCls} value={editGuestName} onChange={(e) => setEditGuestName(e.target.value)} /></Field>}
+              <Field label="کد تخفیف"><input className={inputCls} value={editCode} onChange={(e) => setEditCode(e.target.value)} /></Field>
+              {editCustomer ? <Field label="امتیاز مصرفی"><input className={inputCls} type="number" min={0} value={editPoints} onChange={(e) => setEditPoints(Math.max(0, Number(e.target.value)))} /></Field> : null}
+            </div>
+            <p className="rounded-lg bg-surface px-3 py-2 text-sm text-muted">روش پرداخت ثبت‌شده: {editing.payment === "cash" ? "نقد" : editing.payment === "card" ? "کارتخوان" : "آنلاین (قدیمی)"} — روش پرداخت پس از ثبت سفارش قابل تغییر نیست.</p>
+            {editQuote.codeError ? <p className="text-sm text-warn">{editQuote.codeError}</p> : null}
+            {editQuote.pointsError ? <p className="text-sm text-warn">{editQuote.pointsError}</p> : null}
+            <div className="space-y-1 rounded-xl bg-surface p-3 text-sm">
+              <p className="flex justify-between"><span>جمع اقلام</span><span>{money(editQuote.subtotal)}</span></p>
+              <p className="flex justify-between"><span>تخفیف‌ها</span><span>{money(editQuote.tierDiscount + editQuote.codeDiscount + editQuote.pointsDiscount)}</span></p>
+              <p className="flex justify-between font-bold"><span>قابل پرداخت</span><span>{money(editQuote.total)}</span></p>
+            </div>
+            <div className="flex gap-2">
+              <Btn onClick={saveEdit} disabled={editBusy || !editLines.length || !!editQuote.pointsError || !!editQuote.codeError}>{editBusy ? "در حال ذخیره…" : "ذخیره ویرایش"}</Btn>
+              <Btn tone="ghost" onClick={() => setEditing(null)} disabled={editBusy}>انصراف</Btn>
+            </div>
+          </Card>
           ) : null}
         </Card>
       ))}
