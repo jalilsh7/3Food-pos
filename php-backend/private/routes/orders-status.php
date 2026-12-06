@@ -86,16 +86,7 @@ if (preg_match('#^/orders/(\d+)/status$#', $path, $m) && $method === 'PATCH') {
                 $productId = (string)$effect['resource_id'];
                 $productQuantities[$productId] = ($productQuantities[$productId] ?? 0) + (int)$effect['quantity'];
             }
-            $productIds = array_keys($productQuantities); sort($productIds, SORT_STRING);
-            $productSelect = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'products' AND id = ? FOR UPDATE");
-            $productUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'products' AND id = ?");
-            foreach ($productIds as $productId) {
-                $productSelect->execute([$productId]); $rawProduct = $productSelect->fetchColumn();
-                $product = is_string($rawProduct) ? json_decode($rawProduct, true) : null;
-                if (!is_array($product)) throw new RuntimeException('Product missing while reversing order ' . $id);
-                $product['stock'] = (int)($product['stock'] ?? 0) + $productQuantities[$productId];
-                $productUpdate->execute([json_encode($product, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $productId]);
-            }
+            apply_product_stock_deltas($pdo, $productQuantities, (int)$actor['id']);
             $ingredientQuantities = [];
             foreach ($effects as $effect) {
                 if ($effect['effect_type'] !== 'ingredient') continue;
