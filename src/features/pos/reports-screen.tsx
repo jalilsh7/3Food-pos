@@ -45,7 +45,7 @@ export function ReportsScreen({ loadCategories, saveRecord, deleteRecord }: Repo
       .then(items => { if(active){setCategories(items);setCat(items.find(x=>x.active!==false)?.name??"");} })
       .catch(() => { if(active) setCategories([]); });
     return () => { active=false; };
-  }, []);
+  }, [loadCategories]);
   useEffect(() => { let active=true; void phpApi.getReportSummary(from,to).then(r=>{if(active){setServerSummary(r);setReportError("");}}).catch(e=>{if(active){setServerSummary(null);setReportError(e instanceof Error?e.message:"گزارش سرور دریافت نشد");}}); return ()=>{active=false;}; },[from,to]);
   // Category totals come from the same server-side, date-scoped summary as
   // sales and expenses; the browser cache is only used for editing workflows.
