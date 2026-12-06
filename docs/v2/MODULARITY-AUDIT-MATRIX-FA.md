@@ -12,7 +12,7 @@
 | فروش و سفارش | `src/features/pos/app.tsx`, `src/lib/pos/`, `php-backend/private/routes/orders*.php` | نیازمند اصلاح | بازبینی محدود انجام شد: create/edit/status جدا هستند اما در scope مشترک dispatcher اجرا می‌شوند. در edit قبلاً اثر موجودی محصول restore/re-apply و ledger جدید ثبت نمی‌شد؛ اصلاح `635c188` انجام شد. جداسازی service/domain و ممیزی کامل تراکنش‌ها هنوز باز است. تست اجرا نشده است |
 | محصولات و منو | `src/features/pos/app.tsx`, `src/lib/pos/model.ts`, `php-backend/private/routes/records-bootstrap.php` | بررسی نشده | فرم‌ها، مدل، API و persistence از هم تفکیک شوند |
 | رسپی و بهای تمام‌شده | `private/services/recipe-cost.php` و مسیرهای سفارش | نیازمند اصلاح | محاسبه بهای تمام‌شده، resolver/اعتبارسنجی رسپی مؤثر، تجمیع مصرف مواد پایه و افزودنی‌های انتخابی به سرویس مشترک منتقل شد؛ create/edit از آن استفاده می‌کنند. ثبت و معکوس‌سازی اثرات موجودی هنوز در routeهاست. تست نشده |
-| انبار و موجودی | مسیرهای inventory/backup و order routes | نیازمند اصلاح | مسیر دستی مواد اولیه و محصول هر دو endpoint مستقل manager/CSRF/transaction/row-lock/audit دارند. CRUD محصول stock جاری را حفظ می‌کند؛ محصول جدید با صفر آغاز می‌شود. restore effect محصول را می‌پذیرد. ledger service، import/backup و WooCommerce و ممیزی کامل هنوز باز است |
+| انبار و موجودی | routes/inventory.php، inventory-backup.php و order routes | نیازمند اصلاح | مسیر دستی مواد اولیه و محصول هر دو endpoint مستقل manager/CSRF/transaction/row-lock/audit دارند. CRUD محصول stock جاری را حفظ می‌کند؛ محصول جدید با صفر آغاز می‌شود. restore effect محصول را می‌پذیرد. ledger service، import/backup و WooCommerce و ممیزی کامل هنوز باز است |
 | مشتریان و وفاداری | صفحه مشتریان، مدل و API رکوردها/سفارش | بررسی نشده | مالکیت داده حساس، مجوز و به‌روزرسانی تراکنشی بررسی شود |
 | تخفیف‌ها و کدها | صفحه کدها، مدل و مسیرهای سفارش | بررسی نشده | اعتبارسنجی و رزرو/بازگشت مصرف کد بررسی شود |
 | هزینه‌ها و تأمین‌کنندگان | صفحه‌های expenses/suppliers و API رکوردها | بررسی نشده | جداسازی سرویس و گزارش‌های وابسته بررسی شود |
@@ -77,3 +77,10 @@
 - حذف در صورت وجود ارجاع از سفارش‌های ثبت‌شده، ledger اثر محصول، محصول فرزند دارای recipe inheritance یا اتصال WooCommerce با خطای 409 رد می‌شود؛ راهکار رابط/عملیاتی غیرفعال‌کردن محصول است.
 - Commitها: 390bb98507ad8c1cd6d4a6dc29eaea69aeab0cba و c5cbc397514facff6c0bdf9b5667465458867ea3.
 - این محافظت با بازخوانی سورس کنترل شده؛ تست API و رقابت هم‌زمان اجرا نشده است.
+
+
+### تفکیک routeهای انبار از backup/restore — 2026-12-06
+- مسیرهای تغییر دستی موجودی محصول و مواد اولیه از inventory-backup.php به ماژول مستقل private/routes/inventory.php منتقل شدند.
+- inventory-backup.php اکنون فقط مسیرهای backup/export، backup/restore و انتقال داده legacy را نگه می‌دارد. public/api/index.php هر دو ماژول را ثبت می‌کند.
+- Commitها: 6e67eb8920f103e706f86f364cd0edc8988ad39a (ساخت inventory.php)، 9a6f5785dc8bc1748de0e07a33934466526bf2a9 (تفکیک backup)، d44d21b7ac27945720c19fa93f1e67535bd6193a (ثبت route).
+- این تفکیک با بازخوانی فایل‌ها کنترل شده؛ هیچ تست یا build اجرا نشده است.
