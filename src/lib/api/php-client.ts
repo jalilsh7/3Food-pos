@@ -275,6 +275,9 @@ export const phpApi = {
       body: input,
     }),
 
+
+  getWooCommerceReport: () => request<ApiEnvelope<{report: {from:string;to:string;syncedAt:string;ordersTotal:number;orders:number;cancelled:number;gross:number;net:number;discounts:number;shipping:number;tax:number;refunds:number;averageOrder:number;statuses:Record<string,number>;payments:Record<string,number>;products:Array<{name:string;quantity:number;revenue:number}>;coupons:Record<string,number>;uniqueCustomers:number;daily:Array<{date:string;sales:number}>}|null}>>("/woocommerce/reports"),
+  syncWooCommerceReport: (from:string,to:string) => request<ApiEnvelope<{report:{from:string;to:string;syncedAt:string;ordersTotal:number;orders:number;cancelled:number;gross:number;net:number;discounts:number;shipping:number;tax:number;refunds:number;averageOrder:number;statuses:Record<string,number>;payments:Record<string,number>;products:Array<{name:string;quantity:number;revenue:number}>;coupons:Record<string,number>;uniqueCustomers:number;daily:Array<{date:string;sales:number}>}}>>(`/woocommerce/reports/sync?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,{method:"POST",csrf:true,body:{}}),
   getWooCommerceSettings: () => request<ApiEnvelope<{connected:boolean;url:string;hasCredentials:boolean}>>("/woocommerce/settings"),
   saveWooCommerceSettings: (input:{url:string;consumerKey:string;consumerSecret:string}) => request<ApiEnvelope<{saved:boolean}>>("/woocommerce/settings",{method:"POST",csrf:true,body:input}),
   syncWooCommerceProducts: () => request<ApiEnvelope<{created:number;updated:number;imported:number;pulled:number;conflicts:number;stockSource:string}>>("/woocommerce/sync",{method:"POST",csrf:true,body:{}}),
