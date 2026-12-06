@@ -20,7 +20,11 @@ export function WooCommerceReportsScreen(){
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   async function load(){try{const r=await phpApi.getWooCommerceReport();setReport(r.report);setError("");}catch(e){setError(e instanceof Error?e.message:"گزارش سایت دریافت نشد");}}
-  useEffect(()=>{void load();},[]);
+  useEffect(()=>{
+    let active=true;
+    phpApi.getWooCommerceReport().then(r=>{if(active){setReport(r.report);setError("");}}).catch(e=>{if(active)setError(e instanceof Error?e.message:"گزارش سایت دریافت نشد");});
+    return ()=>{active=false;};
+  },[]);
   async function sync(){if(busy)return;setBusy(true);setError("");try{const r=await phpApi.syncWooCommerceReport(from,to);setReport(r.report); }catch(e){setError(e instanceof Error?e.message:"همگام‌سازی گزارش سایت انجام نشد");}finally{setBusy(false);}}
   const statusRows=Object.entries(report?.statuses||{}).sort((a,b)=>b[1]-a[1]);
   const paymentRows=Object.entries(report?.payments||{});
