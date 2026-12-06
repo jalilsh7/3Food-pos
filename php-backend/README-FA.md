@@ -154,3 +154,11 @@ php -l public/api/index.php
 - inventory-backup.php اکنون فقط مسیرهای backup/export، backup/restore و انتقال داده legacy را نگه می‌دارد. public/api/index.php هر دو ماژول را ثبت می‌کند.
 - Commitها: 6e67eb8920f103e706f86f364cd0edc8988ad39a (ساخت inventory.php)، 9a6f5785dc8bc1748de0e07a33934466526bf2a9 (تفکیک backup)، d44d21b7ac27945720c19fa93f1e67535bd6193a (ثبت route).
 - این تفکیک با بازخوانی فایل‌ها کنترل شده؛ هیچ تست یا build اجرا نشده است.
+
+
+### استخراج سرویس مشترک دفتر موجودی محصول — 2026-12-06
+- منطق تغییر stock محصول از سه route سفارش به private/services/product-stock-ledger.php منتقل شد. تابع apply_product_stock_deltas تراکنش فعال را الزام می‌کند، شناسه‌ها را مرتب می‌کند، ردیف محصول را با FOR UPDATE می‌خواند، مقدار را اعتبارسنجی می‌کند و تغییرات را بدون commit مستقل ذخیره می‌کند.
+- orders-create.php برای کسر محصول، orders-edit.php برای معکوس‌سازی اثر قبلی و اعمال اثر جدید، و orders-status.php برای لغو سفارش از همین سرویس استفاده می‌کنند.
+- قفل snapshot محصول در create/edit نیز با شناسه مرتب‌شده انجام می‌شود. ترتیب کلی محصول پیش از مواد اولیه در چرخه موجودی حفظ شده است.
+- Commitها: cf5725f2ae9b5d88014f26f1e13fe0129b632a9e (service)، 01e92d26ca455c681eedf398c21217840c46ad3f (bootstrap)، 458feb62efa2812abbe2fc935ef1c5768b9cf979 (create)، 752c1aa615d22b61cf164e0d66216f19215c430e (edit)، f87a2d6ba133e9215100e42250375603483a4607 (cancel)، bc81b388a805511ec996fd08d0894604712d0ec2 و e1905084627494b05a3538cbe46cd3687ce796bc (مرتب‌سازی snapshot locks)، 2d15404225ead687e34f5b94008564b3b27a9a87 (اعتبارسنجی service).
+- این refactor با بازخوانی سورس کنترل شده است؛ هیچ تست، build، lint، typecheck یا CI اجرا نشده و رقابت هم‌زمان MySQL تأیید نشده است.
