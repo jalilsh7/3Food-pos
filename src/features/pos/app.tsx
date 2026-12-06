@@ -358,11 +358,13 @@ async function pushSms(event: SmsEvent, phone: string, vars: Record<string, stri
   }
 }
 
-async function sendRaw(phone: string, text: string) {
+async function sendRaw(phone: string, text: string, purpose: "manual" | "campaign" | "birthday_prompt" = "manual", customerId?: string) {
   const normalized=normalizeIranPhone(phone);
   if (!/^09[0-9]{9}$/.test(normalized) || !text) return false;
-  // Campaigns and manual messages always use the customer's ordinary dedicated line.
-  return await postSms(normalized, text, "manual", "", [], "standard");
+  if (purpose !== "manual" && !customerId) return false;
+  // Campaign and birthday-request messages use the ordinary dedicated line;
+  // the server independently verifies the customer's recorded SMS consent.
+  return await postSms(normalized, text, purpose, "", [], "standard", customerId);
 }
 
 async function postSms(phone: string, text: string, event: string, bodyId: string, variables: string[] = [], testMode?: "standard") {
