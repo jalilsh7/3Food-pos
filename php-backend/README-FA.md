@@ -185,3 +185,11 @@ php -l public/api/index.php
 - orders-edit.php و orders-status.php از تابع مشترک استفاده می‌کنند؛ خطای خرج‌شدن قبلی امتیاز همچنان با 409 و همان error code برمی‌گردد.
 - ثبت اثر جدید مشتری و محاسبه امتیاز در create/edit فعلاً در routeها باقی مانده؛ استخراج کامل چرخه loyalty هنوز تمام نشده است.
 - Commitها: 3c3b0cf488784b229c6cfd33647771bf4a39f9c0 (service)، 888b32530051cc76cddc7ddb67ceb9eb6a4e63d6 (bootstrap)، 2c9cc1afd3be0477a5421dab0a19ea4ea1a18074 (edit)، 4b7ce305514c3c037d2d2630cf2bc270011c1310 (cancel). تست/Build/CI اجرا نشده است.
+
+
+### ممیزی خرید تأمین‌کننده و محافظت همگام‌سازی WooCommerce — 2026-12-06
+- private/services/supplier-inventory-ledger.php اضافه شد. apply_supplier_ingredient_receipts ورود مواد اولیه و محاسبه weighted average را یکپارچه می‌کند؛ هر دو مسیر فاکتور چندقلمی و خرید تکی از سرویس مشترک استفاده می‌کنند. سرویس transaction را مالک نمی‌شود و ردیف مواد را با شناسه مرتب و FOR UPDATE قفل می‌کند.
+- سازگاری موجودی منفی حفظ شد: خرید جدید می‌تواند موجودی منفی مجاز ناشی از فروش با سیاست allow_negative را به سمت صفر/مثبت برگرداند؛ بهای قبلی منفی به صفر clamp می‌شود، مشابه رفتار قبلی.
+- در WooCommerce sync، pull نام/قیمت قبلاً payload محصول را از snapshot ابتدای sync کامل بازنویسی می‌کرد و می‌توانست stock هم‌زمان تغییرکرده را از بین ببرد. اکنون پس از دریافت remote، محصول POS با FOR UPDATE دوباره خوانده می‌شود و فقط فیلدهای catalog واقعاً pull‌شده merge می‌شوند؛ transaction DB کوتاه است و درخواست شبکه داخل transaction انجام نمی‌شود.
+- Commitها: 251d20c20f4329765f9135ca150f6055e3ce286e (supplier service)، a1b437a438b5ce342b282af5e3edb02d5b00716d (bootstrap)، 2520f46559b7c0be3bb6660bcc727004a167ff22 (purchase/invoice integration)، f405fb949245b96e3b5426573a1b5c82795d7ed0 (negative stock compatibility)، ec91c70d1d01d4db873ea809fd0fb6b4fe77bc43 و 8b40de5e12654ed9b36ae4bff9b844ecbb805c93 (WooCommerce stale-payload protection).
+- بازخوانی سورس انجام شده؛ تست خرید چندقلمی، میانگین بهای خرید، موجودی منفی، رقابت هم‌زمان و اتصال واقعی WooCommerce اجرا نشده‌اند.
