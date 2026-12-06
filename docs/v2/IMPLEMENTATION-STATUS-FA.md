@@ -585,3 +585,11 @@
 - legacy import manager-only و بدون تاریخچه سفارش است. خالی بودن دیتابیس قبلاً فقط با records/orders سنجیده می‌شد؛ اکنون `pos_counters` و جدول‌های POS/terminal قفل و همه بررسی می‌شوند تا با restore یا import موازی رقابت نکند.
 - stock محصول در legacy import به‌عنوان مقدار اولیه legacy منتقل می‌شود؛ تغییر موجودی روزمره همچنان باید از endpoint حسابرسی‌شده stock انجام شود.
 - Commit: `478b22121866fcd9ff5b6827d70aa617b3faf4d3`. تست import/restore یا رقابت هم‌زمان اجرا نشده است.
+
+
+## استخراج سرویس پایه WooCommerce — 2026-12-06
+- helperهای رمزگذاری/رمزگشایی credential، cURL request، و خواندن/نوشتن mapping محصول به `private/services/woocommerce-client.php` منتقل شدند.
+- `private/routes/woocommerce.php` فقط orchestration endpointها و کنترل نقش/CSRF را نگه می‌دارد؛ مسیرهای API و response contract حفظ شده‌اند. فایل route از 280 به 240 خط کاهش یافت.
+- Commitها: `e186d1f1c92ba7e601cedced55b467309cf4410e`, `bab7808febcc8b4d7f00a78c43e43ab82a49b414`.
+- ریسک‌های باز: mapping read-modify-write بدون lock، احتمال overwrite شدن stock در link/conflict، و stale `woocommerceId` هنگام جابه‌جایی mapping. تست اتصال واقعی یا رقابت هم‌زمان انجام نشده است.
+- سورس service و route از GitHub دوباره دریافت شد؛ تست/Build/lint/typecheck/CI اجرا نشده است.
