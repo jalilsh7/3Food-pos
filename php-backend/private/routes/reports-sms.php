@@ -299,13 +299,29 @@ if ($method === 'POST' && $path === '/sms/send') {
     $event = trim((string)($body['event'] ?? 'manual'));
     $variables = $body['variables'] ?? [];
     $testMode = (string)($body['testMode'] ?? '');
-    $standardTest = $testMode === 'standard' && $event === 'manual' && $bodyId === '';
+    $customerId = trim((string)($body['customerId'] ?? ''));
+    $consentEvents = ['campaign','birthday_prompt'];
+    $standardTest = $testMode === 'standard' && in_array($event, ['manual', ...$consentEvents], true) && $bodyId === '';
     if ($testMode !== '' && !$standardTest) {
         json_response(['ok'=>false,'error'=>'invalid_sms_test_mode','message'=>'حالت تست فقط برای ارسال دستی از خط اختصاصی عادی مجاز است'],422);
     }
     $statusEvents = ['order_created','order_preparing','order_ready','order_dispatched','order_delivered','order_cancelled','order_invoice'];
     if (!preg_match('/^\\+?[0-9]{10,15}$/D', $to)) {
         json_response(['ok'=>false,'error'=>'invalid_sms_recipient','message'=>'شماره موبایل معتبر نیست'],422);
+    }
+    if (in_array($event, $consentEvents, true)) {
+        if ($customerId === '' || strlen($customerId) > 100 || !preg_match('/^[A-Za-z0-9_-]+$/D', $customerId)) {
+            json_response(['ok'=>false,'error'=>'sms_consent_customer_required','message'=>'برای ارسال تبلیغاتی باید مشتری مشخص باشد'],422);
+        }
+        $consentStmt = $pdo->prepare("SELECT payload FROM pos_records WHERE resource='customers' AND id=? LIMIT 1");
+        $consentStmt->execute([$customerId]);
+        $customerRaw = $consentStmt->fetchColumn();
+        $customer = is_string($customerRaw) ? json_decode($customerRaw, true) : null;
+        $customerPhone = is_array($customer) ? threefood_normalize_iran_mobile((string)($customer['phone'] ?? '')) : null;
+        $targetPhone = threefood_normalize_iran_mobile($to);
+        if (!is_array($customer) || ($customer['smsConsent'] ?? false) !== true || $customerPhone === null || $customerPhone !== $targetPhone) {
+            json_response(['ok'=>false,'error'=>'sms_consent_not_granted','message'=>'رضایت پیامکی معتبر برای این شماره مشتری ثبت نشده است؛ ارسال انجام نشد'],403);
+        }
     }
     // Order-status notifications must never fall back to free-text/ordinary SMS.
     if (in_array($event, $statusEvents, true)) {
