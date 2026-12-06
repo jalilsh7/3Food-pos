@@ -59,22 +59,14 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
     $oldProductQuantities = aggregate_order_effect_quantities($oldEffects, 'product');
     foreach ($oldEffects as $effect) {
         if ($effect['effect_type'] !== 'customer') continue;
-        $oldCustomerId = (string)$effect['resource_id'];
-        $oldCustomerStmt = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'customers' AND id = ? FOR UPDATE");
-        $oldCustomerStmt->execute([$oldCustomerId]);
-        $rawCustomer = $oldCustomerStmt->fetchColumn();
-        $customer = is_string($rawCustomer) ? json_decode($rawCustomer, true) : null;
-        if (!is_array($customer)) throw new RuntimeException('Missing customer while reversing order');
-        $restoredPoints = (int)($customer['points'] ?? 0) + (int)$effect['points_spent'];
-        if ($restoredPoints < (int)$effect['points_earned']) {
-            $pdo->rollBack();
-            json_response(['ok' => false, 'error' => 'loyalty_points_already_spent', 'message' => 'امتیاز حاصل از سفارش قبلاً خرج شده است؛ ابتدا حساب مشتری را بررسی کنید'], 409);
+        $reversal = reverse_customer_order_effect($pdo, $effect, (int)$actor['id']);
+        if (!$reversal['ok']) {
+            if (($reversal['error'] ?? '') === 'loyalty_points_already_spent') {
+                $pdo->rollBack();
+                json_response(['ok' => false, 'error' => 'loyalty_points_already_spent', 'message' => 'امتیاز حاصل از سفارش قبلاً خرج شده است؛ ابتدا حساب مشتری را بررسی کنید'], 409);
+            }
+            throw new RuntimeException('Missing customer while reversing order');
         }
-        $customer['points'] = $restoredPoints - (int)$effect['points_earned'];
-        $customer['totalSpent'] = max(0, (int)($customer['totalSpent'] ?? 0) - (int)$effect['money_delta']);
-        $customer['visits'] = max(0, (int)($customer['visits'] ?? 0) - (int)$effect['visits_delta']);
-        $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'customers' AND id = ?")
-            ->execute([json_encode($customer, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $oldCustomerId]);
     }
     mark_order_effects_reversed($pdo, $oldEffects, (int)$actor['id']);
     $items = $body['items'] ?? null;
