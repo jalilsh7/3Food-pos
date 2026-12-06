@@ -624,3 +624,10 @@ import { GrillApp } from "@/features/pos/app";
 - legacy import فقط مدیر+CSRF، بدون تاریخچه سفارش‌ها و روی دیتابیس خالی است. مسیر برای جلوگیری از رقابت با restore/import دیگر اکنون counter و همه جدول‌های POS/terminal را lock/check می‌کند. Commit: `478b22121866fcd9ff5b6827d70aa617b3faf4d3`.
 - stock محصول در legacy import مقدار اولیه داده legacy است، نه adjustment عادی؛ موجودی روزمره باید از endpoint مستقل stock تغییر کند.
 - UI منو، variationها و Woo mapping هنوز ممیزی کامل نشده‌اند. تست/Build/lint/typecheck/CI اجرا نشده است.
+
+
+### استخراج adapter پایه WooCommerce — 2026-12-06
+- `private/services/woocommerce-client.php` مالک credential AES-256-GCM، cURL request و persistence mapping است؛ `routes/woocommerce.php` endpoint orchestration/authorization را نگه می‌دارد. API contract حفظ شده است.
+- Commitها: `e186d1f1c92ba7e601cedced55b467309cf4410e`, `bab7808febcc8b4d7f00a78c43e43ab82a49b414`.
+- موارد مهم باز برای ادامه: mapping JSON بدون row lock (احتمال lost update)، link/conflict ممکن است payload قدیمی محصول را کامل ذخیره و stock هم‌زمان را overwrite کند، relink باید شناسه WooCommerce قدیمی را از محصول قبلی پاک کند و uniqueness mapping را کنترل کند.
+- هیچ تست/Build/lint/typecheck/CI اجرا نشده؛ قبل از تغییر این مسیرها، contract فعلی و تراکنش‌ها را بازخوانی کنید.
