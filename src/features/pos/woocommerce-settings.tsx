@@ -29,6 +29,7 @@ export function WooCommerceSettingsPanel() {
   const [search,setSearch]=useState("");
   const [selection,setSelection]=useState<Record<string,string>>({});
   const [note,setNote]=useState("");
+  const [showKeyGuide,setShowKeyGuide]=useState(false);
   useEffect(()=>{let alive=true;void phpApi.getWooCommerceSettings().then(r=>{if(alive){setConnected(r.connected);if(r.url)setUrl(r.url);}}).catch(()=>{});return()=>{alive=false;};},[]);
   async function save(){
     if(busy)return;setBusy(true);setNote("");
@@ -69,7 +70,25 @@ export function WooCommerceSettingsPanel() {
   return <Card>
     <h3 className="font-semibold">اتصال محصولات WooCommerce</h3>
     <p className="mt-1 text-xs text-muted">محصولات سایت را به‌صورت دستی به صندوق متصل کنید. پیشنهاد خودکار بر اساس SKU و نام فقط پیشنهاد می‌دهد و بدون تأیید شما اتصال ثبت نمی‌کند. موجودی همیشه از صندوق مدیریت می‌شود.</p>
-    <p className="mt-2 text-sm" role="status">{connected?"اتصال تنظیم شده است":"اتصال هنوز تنظیم نشده است"}</p>
+    <div className="mt-3 rounded-xl border border-line p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><p className="text-sm font-semibold">راهنمای دریافت کلیدهای اتصال</p><p className="text-xs text-muted">کلیدها باید از پیشخوان وردپرس سایت اصلی 3food.ir ساخته شوند.</p></div>
+        <Btn tone="ghost" onClick={()=>setShowKeyGuide(v=>!v)}>{showKeyGuide?"بستن راهنما":"مشاهده راهنما"}</Btn>
+      </div>
+      {showKeyGuide?<div className="mt-3 space-y-3 text-sm">
+        <ol className="list-decimal space-y-2 pr-5">
+          <li>وارد پیشخوان وردپرس سایت اصلی شوید؛ نه زیردامنه صندوق.</li>
+          <li>از منوی ووکامرس وارد «پیکربندی» شوید.</li>
+          <li>تب «پیشرفته» و سپس بخش «REST API» را باز کنید.</li>
+          <li>«افزودن کلید» را بزنید؛ توضیحی مانند «3Food POS» وارد کنید و یک کاربر مدیر را انتخاب کنید.</li>
+          <li>مجوز دسترسی را روی «خواندن/نوشتن (Read/Write)» بگذارید و کلید را بسازید.</li>
+          <li>Consumer Key و Consumer Secret را کپی کرده و در فیلدهای همین صفحه وارد کنید.</li>
+        </ol>
+        <a className="inline-flex items-center rounded-lg border border-line px-3 py-2 font-medium underline" href={`${url.replace(/\\/$/,"")}/wp-admin/admin.php?page=wc-settings&tab=advanced&section=keys`} target="_blank" rel="noopener noreferrer">رفتن به صفحه کلیدهای REST API در وردپرس</a>
+        <p className="text-xs text-muted">آدرس بالا بر اساس آدرس سایت واردشده ساخته می‌شود. کلید مخفی معمولاً فقط هنگام ساخت نمایش داده می‌شود؛ هر دو مقدار را همان موقع کپی کنید. این اطلاعات را برای کسی ارسال نکنید.</p>
+      </div>:null}
+    </div>
+    <p className="mt-2 text-sm" role="status">{connected?"اطلاعات اتصال ذخیره شده است؛ برای اطمینان از دسترسی، دریافت محصولات یا همگام‌سازی را اجرا کنید.":"اتصال هنوز تنظیم نشده است"}</p>
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <Field label="آدرس سایت"><input className={inputCls} type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://3food.ir"/></Field>
       <Field label="Consumer Key"><input className={inputCls} type="password" autoComplete="off" value={consumerKey} onChange={e=>setConsumerKey(e.target.value)}/></Field>
