@@ -28,7 +28,8 @@ if ($method === 'GET' && $path === '/bootstrap') {
             // Provider credentials must never be returned by the POS data API.
             if ($resource === 'settings') {
                 unset($value['smsUser'], $value['smsKey'], $value['smsFrom']);
-                // Preserve the manager-selected ingredient shortage policy.
+                // Preserve inventory mode and shortage policy; old installations default to automatic deduction.
+                if (!in_array(($value['inventoryMode'] ?? 'deduct'), ['deduct', 'manual', 'sales_only'], true)) $value['inventoryMode'] = 'deduct';
                 if (!in_array(($value['stockPolicy'] ?? 'warn_and_allow'), ['block', 'warn_and_allow', 'allow_negative'], true)) $value['stockPolicy'] = 'warn_and_allow';
             }
             // Cashiers need current stock for checkout warnings, but never ingredient cost data.
@@ -307,8 +308,9 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
                 (!is_string($item['stockPolicy']) || !in_array($item['stockPolicy'], $allowedStockPolicies, true))) {
                 json_response(['ok' => false, 'error' => 'invalid_stock_policy', 'message' => 'سیاست موجودی انتخاب‌شده معتبر نیست'], 422);
             }
-            // Preserve a valid manager-selected policy; default older installations safely.
-            $item['stockPolicy'] = $item['stockPolicy'] ?? 'warn_and_allow';
+            // Keep inventory mode configurable while retaining safe legacy defaults.
+            if (!in_array(($item['inventoryMode'] ?? 'deduct'), ['deduct', 'manual', 'sales_only'], true)) $item['inventoryMode'] = 'deduct';
+            if (!in_array(($item['stockPolicy'] ?? 'warn_and_allow'), ['block', 'warn_and_allow', 'allow_negative'], true)) $item['stockPolicy'] = 'warn_and_allow';
             if (array_key_exists('taxPercent', $item)) {
                 if (!is_numeric($item['taxPercent']) || !is_finite((float)$item['taxPercent']) ||
                     (float)$item['taxPercent'] < 0 || (float)$item['taxPercent'] > 100) {
