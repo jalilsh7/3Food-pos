@@ -58,7 +58,14 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
     $oldEffectsStmt->execute([$id]);
     $oldEffects = $oldEffectsStmt->fetchAll();
     $oldIngredientIds = [];
-    foreach ($oldEffects as $effect) if ($effect['effect_type'] === 'ingredient') $oldIngredientIds[] = (string)$effect['resource_id'];
+    $oldProductQuantities = [];
+    foreach ($oldEffects as $effect) {
+        if ($effect['effect_type'] === 'ingredient') $oldIngredientIds[] = (string)$effect['resource_id'];
+        if ($effect['effect_type'] === 'product') {
+            $oldProductId = (string)$effect['resource_id'];
+            $oldProductQuantities[$oldProductId] = ($oldProductQuantities[$oldProductId] ?? 0) + (int)$effect['quantity'];
+        }
+    }
     $oldIngredientIds = array_values(array_unique($oldIngredientIds));
     sort($oldIngredientIds, SORT_STRING);
     $oldIngredientSelect = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'ingredients' AND id = ? FOR UPDATE");
@@ -136,6 +143,7 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
     if (!is_array($items) || count($items) < 1 || count($items) > 100 || !is_array($totals)) json_response(['ok' => false, 'error' => 'invalid_order', 'message' => 'اقلام یا مبلغ سفارش معتبر نیست'], 422);
     $serverSubtotal = 0;
     $ingredientNeeds = [];
+    $productNeeds = [];
     $canonicalItems = [];
     $productSnapshots = [];
     $productsById = [];
@@ -151,6 +159,7 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
         $productId = (string)$line['productId'];
         $productsById[$productId] = $product;
         $productSnapshots[$productId] = hash('sha256', (string)$productRaw);
+        $productNeeds[$productId] = ($productNeeds[$productId] ?? 0) + (int)$line['qty'];
         // Apply the same strict server-side recipe validation as order creation;
         // malformed legacy recipes must never silently bypass inventory deduction.
         $recipe = $product['recipe'] ?? [];
@@ -372,6 +381,26 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
             }
         }
 
+        // Restore the exact product quantities recorded by the previous version
+        // of this order, then apply the edited quantities only in automatic mode.
+        // Keep both old and new product rows locked in a stable order.
+        $affectedProductIds = array_values(array_unique(array_merge(array_keys($oldProductQuantities), array_keys($productNeeds))));
+        sort($affectedProductIds, SORT_STRING);
+        $productStockUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'products' AND id = ?");
+        foreach ($affectedProductIds as $affectedProductId) {
+            $productLock->execute([$affectedProductId]);
+            $rawProduct = $productLock->fetchColumn();
+            $lockedProduct = is_string($rawProduct) ? json_decode($rawProduct, true) : null;
+            if (!is_array($lockedProduct)) throw new RuntimeException('Product missing while editing order stock');
+            $stock = (int)($lockedProduct['stock'] ?? 0) + (int)($oldProductQuantities[$affectedProductId] ?? 0);
+            if ($inventoryMode === 'deduct') {
+                $stock -= (int)($productNeeds[$affectedProductId] ?? 0);
+            }
+            if ($stock < -1000000000 || $stock > 1000000000) throw new RuntimeException('Invalid product stock while editing order');
+            $lockedProduct['stock'] = $stock;
+            $productStockUpdate->execute([json_encode($lockedProduct, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $affectedProductId]);
+        }
+
         $pointsToSpend = 0;
         $pointsEarned = 0;
 
@@ -532,6 +561,9 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
         if ($inventoryMode === 'deduct') {
         foreach ($ingredientNeeds as $ingredientId => $needed) {
             if ((float)$needed > 0) $effectInsert->execute([$id, 'ingredient', $ingredientId, round((float)$needed, 3), 0, 0, 0, 0]);
+        }
+        foreach ($productNeeds as $productId => $quantity) {
+            if ((int)$quantity > 0) $effectInsert->execute([$id, 'product', $productId, (int)$quantity, 0, 0, 0, 0]);
         }
         }
         if ($customerId !== '') {
