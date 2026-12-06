@@ -671,7 +671,7 @@ function PosScreen({ role }: { role: Role }) {
           <div role="status" className="mb-3 rounded-xl border border-warn bg-warn-bg p-3 text-sm text-warn">
             <p className="font-bold">هشدار کمبود موجودی</p>
             <p className="mt-1">{stockShortages.map((item) => `${item.name}: موجودی ${item.stock.toLocaleString("fa-IR")}، نیاز سفارش ${item.required.toLocaleString("fa-IR")} ${item.unit}`).join(" · ")}</p>
-            <p className="mt-1">ثبت سفارش متوقف نمی‌شود؛ فروش ادامه پیدا می‌کند و کسری موجودی در انبار ثبت خواهد شد.</p>
+            <p className="mt-1">{settings.stockPolicy === "block" ? "ثبت سفارش در صورت کمبود مواد اولیه متوقف می‌شود." : "فروش ادامه پیدا می‌کند و کسری موجودی در انبار ثبت خواهد شد."}</p>
           </div>
         ) : null}
         {cart.length === 0 ? <Empty text="آیتمی انتخاب نشده" /> : null}
