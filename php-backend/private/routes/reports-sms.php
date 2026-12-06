@@ -301,6 +301,11 @@ if ($method === 'POST' && $path === '/sms/send') {
     $testMode = (string)($body['testMode'] ?? '');
     $customerId = trim((string)($body['customerId'] ?? ''));
     $consentEvents = ['campaign','birthday_prompt'];
+    $statusEvents = ['order_created','order_preparing','order_ready','order_dispatched','order_delivered','order_cancelled','order_invoice'];
+    $knownEvents = array_merge(['manual','points_earned','discount_used'], $consentEvents, $statusEvents);
+    if (!in_array($event, $knownEvents, true)) {
+        json_response(['ok'=>false,'error'=>'invalid_sms_event','message'=>'نوع رویداد پیامک معتبر نیست'],422);
+    }
     if (($event === 'manual' || in_array($event, $consentEvents, true)) && $actor['role'] !== 'manager') {
         json_response(['ok'=>false,'error'=>'sms_manual_forbidden','message'=>'ارسال دستی و کمپین فقط برای مدیر مجاز است'],403);
     }
@@ -308,7 +313,6 @@ if ($method === 'POST' && $path === '/sms/send') {
     if ($testMode !== '' && !$standardTest) {
         json_response(['ok'=>false,'error'=>'invalid_sms_test_mode','message'=>'حالت تست فقط برای ارسال دستی از خط اختصاصی عادی مجاز است'],422);
     }
-    $statusEvents = ['order_created','order_preparing','order_ready','order_dispatched','order_delivered','order_cancelled','order_invoice'];
     if (!preg_match('/^\\+?[0-9]{10,15}$/D', $to)) {
         json_response(['ok'=>false,'error'=>'invalid_sms_recipient','message'=>'شماره موبایل معتبر نیست'],422);
     }
@@ -427,7 +431,7 @@ if ($method === 'POST' && $path === '/sms/send') {
             // SmartSMS REST docs: accepted requests return RetStatus=1, StrRetStatus=Ok and a non-empty Value ID.
             $accepted = $retStatus === 1 && $strStatus === 'ok' && $value !== '';
         }
-        audit($pdo, (int)$actor['id'], 'sms_sent', 'sms', null, ['to'=>$to,'ok'=>$accepted,'mode'=>$bodyId!==''?'shared_service':($standardTest?'standard_test':'standard'),'body_id'=>$bodyId!==''?$bodyId:null,'event'=>$event]);
+        audit($pdo, (int)$actor['id'], 'sms_sent', 'sms', null, ['to'=>$to,'ok'=>$accepted,'mode'=>$bodyId!==''?'shared_service':($standardTest?'standard_test':'standard'),'body_id'=>$bodyId!==''?$bodyId:null,'event'=>$event,'customer_id'=>in_array($event,$consentEvents,true)?$customerId:null]);
         json_response(['ok'=>true,'sent'=>$accepted,'detail'=>$accepted?'پذیرش درخواست ارسال توسط سرویس ثبت شد':('پاسخ سرویس: '.substr($rawValue,0,180)),'providerResponse'=>$rawValue,'effectiveText'=>$bodyId===''?$message:null,'httpStatus'=>$httpStatus,'providerEndpoint'=>$bodyId!==''?'BaseServiceNumber':'SmartSMS/Send','mode'=>$bodyId!==''?'shared_service':'standard','bodyId'=>$bodyId!==''?$bodyId:null,'variableCount'=>count($variables)]);
     } catch (Throwable $e) {
         error_log('[3Food POS] SMS provider request failed: '.$e->getMessage());
