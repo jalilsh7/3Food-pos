@@ -503,3 +503,12 @@ import { GrillApp } from "@/features/pos/app";
 - `records-bootstrap.php` در ذخیره محصول، `stock` ارسالی را در upsert عمومی می‌پذیرد؛ مسیر product row-lock و endpoint اختصاصی stock در بررسی فعلی یافت نشد. مسیر لغو سفارش محصول را با `FOR UPDATE` تغییر می‌دهد؛ پس ذخیره هم‌زمان مشخصات محصول می‌تواند موجودی جدید را بازنویسی کند.
 - راه‌حل ناقص ممنوع: باید endpoint اختصاصی تغییر دستی stock با manager/CSRF/transaction/`FOR UPDATE`/audit ساخته شود، CRUD عمومی stock را از payload ورودی حفظ کند (نه اینکه مقدار قدیمی کلاینت را ذخیره کند)، و UI و API client به مسیر جدید متصل شوند. پس از آن مسیرهای import/backup و WooCommerce هم بررسی شوند.
 - تا تکمیل یکپارچه، در CRUD عمومی محصول تغییری ندهید. تست/Build طبق دستور کاربر اجرا نشود.
+
+
+### بسته تکمیل‌شده: موجودی مستقل محصول — 2026-12-06
+- Commitهای کد: 7029e4644361381dbd7ea976503a7b44117cb745, 5ec129768ae03a66b11e8a066b41cf28af1f5846, c6d7c84adf4600c8e4c730ce5c5b9425054c068d, b9019bbbdbc20164653e4c74f62ca71f89ee17dc, eaf851d5ae2b50272ca79128b5eae38caadc2fd4.
+- مسیر POST /products/{id}/stock در inventory-backup.php با manager/CSRF/transaction/row-lock/audit اضافه شد. افزایش و کاهش دستی از delta صحیح و غیرصفر استفاده می‌کند؛ افزایش می‌تواند موجودی منفی ناشی از فروش قبلی را به‌تدریج اصلاح کند، اما کاهش دستی موجودی را زیر صفر نمی‌برد.
+- CRUD عمومی محصول دیگر stock ارسالی مرورگر را مرجع نمی‌گیرد؛ رکورد موجود قفل و stock جاری حفظ می‌شود، محصول تازه با صفر شروع می‌کند.
+- API client و UI منو متصل شدند؛ موجودی در فرم مشخصات قابل ویرایش مستقیم نیست و اقدام مستقل تغییر موجودی دارد.
+- README Backend و قرارداد API و اسناد معماری/ممیزی/وضعیت به‌روزرسانی شده‌اند.
+- باز مانده: مسیر import/restore، WooCommerce و تمام ترتیب‌های قفل create/edit/cancel از نظر اثر بر stock باید در بسته‌های بعدی ممیزی شوند؛ استخراج ledger service نیز باز است. هیچ تست، Build، lint، typecheck یا CI اجرا نشده است.
