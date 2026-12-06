@@ -577,3 +577,11 @@
 - شمارنده `usedCount` از payload کلاینت پذیرفته نمی‌شود؛ در ویرایش، مقدار فعلی سرور حفظ می‌شود تا فرم قدیمی شمارنده ledger را بازنویسی نکند.
 - Commitها: `43ed906219461eefcd013466a43a996dddaa7a4e`, `a7685c835a63875e19616d8ab5beca2e66c89d9a`.
 - تست/Build/lint/typecheck/CI اجرا نشده است.
+
+
+## ممیزی backup/restore و انتقال اولیه داده محصول — 2026-12-06
+- backup کامل، records/products، سفارش‌ها، order effects، discount redemptions و counters را صادر می‌کند؛ اعتبارنامه رمزگذاری‌شده SMS و secret عامل کارتخوان export نمی‌شوند.
+- restore روی دیتابیس خالی، در transaction و با قفل جدول‌ها انجام می‌شود؛ agentهای کارتخوان غیرفعال restore می‌شوند و پرداخت‌های درحال اجرا به `unknown` تبدیل می‌شوند.
+- legacy import manager-only و بدون تاریخچه سفارش است. خالی بودن دیتابیس قبلاً فقط با records/orders سنجیده می‌شد؛ اکنون `pos_counters` و جدول‌های POS/terminal قفل و همه بررسی می‌شوند تا با restore یا import موازی رقابت نکند.
+- stock محصول در legacy import به‌عنوان مقدار اولیه legacy منتقل می‌شود؛ تغییر موجودی روزمره همچنان باید از endpoint حسابرسی‌شده stock انجام شود.
+- Commit: `478b22121866fcd9ff5b6827d70aa617b3faf4d3`. تست import/restore یا رقابت هم‌زمان اجرا نشده است.
