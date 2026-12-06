@@ -61,7 +61,7 @@ export function UsersScreen() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="pos-users-screen space-y-4">
       <PageHeading title="مدیریت کاربران" description="حساب‌ها، نقش‌ها و سطح دسترسی اعضای تیم را مدیریت کنید." />
       <Card>
         <h3 className="mb-3 font-semibold">ساخت حساب جدید</h3>
