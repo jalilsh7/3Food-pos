@@ -430,7 +430,7 @@ function PosScreen({ role }: { role: Role }) {
     const ingredient = ingredients.find((item) => item.id === ingredientId);
     return ingredient && ingredient.stock < required ? [{ name: ingredient.name, stock: ingredient.stock, required, unit: ingredient.unit }] : [];
   });
-  const showStockWarning = stockShortages.length > 0 && settings.stockPolicy !== "allow_negative";
+  const showStockWarning = (settings.inventoryMode ?? "deduct") === "deduct" && stockShortages.length > 0 && settings.stockPolicy !== "allow_negative";
   const customer = customers.find((c) => normalizeIranPhone(c.phone) === normalizeIranPhone(phone)) ?? null;
   function updateCustomerPhone(value: string) {
     setPhone(value);
