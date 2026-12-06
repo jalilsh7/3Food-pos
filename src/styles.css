@@ -916,3 +916,41 @@ button.bg-ink:hover {
   .pos-field-label { font-size: 0.74rem; }
   .pos-main form > .pos-btn { min-height: 2.65rem; }
 }
+
+
+/* Core screen layout rhythm — presentation only. */
+.pos-sales-screen,
+.pos-orders-screen,
+.pos-menu-screen,
+.pos-stock-screen { min-width: 0; }
+.pos-sales-screen { align-items: start; }
+.pos-sales-screen > div,
+.pos-orders-screen > *,
+.pos-menu-screen > *,
+.pos-stock-screen > * { min-width: 0; }
+.pos-orders-screen > .pos-card {
+  padding: 1.1rem 1.2rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.pos-orders-screen > .pos-card:hover {
+  border-color: color-mix(in srgb, var(--color-chili) 20%, var(--color-line));
+}
+.pos-menu-screen > .pos-card,
+.pos-stock-screen > .pos-card {
+  overflow: visible;
+}
+.pos-menu-screen > .pos-card + .pos-card,
+.pos-stock-screen > .pos-card + .pos-card { margin-top: 0.1rem; }
+.pos-stock-screen > .grid > .pos-card {
+  min-height: 5.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.pos-stock-screen > .grid > .pos-card p:last-child {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .pos-orders-screen > .pos-card { padding: 0.9rem; }
+  .pos-sales-screen { gap: 0.8rem; }
+}
