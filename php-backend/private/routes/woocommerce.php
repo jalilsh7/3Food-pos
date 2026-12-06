@@ -27,7 +27,7 @@ if ($path === '/woocommerce/sync-settings' && $method === 'GET') {
         'direction'=>in_array(($settings['direction']??'both'),['woo_to_pos','pos_to_woo','both'],true)?$settings['direction']:'both',
         'autoEnabled'=>(bool)($settings['autoEnabled']??false),
         'intervalMinutes'=>max(15,min(1440,(int)($settings['intervalMinutes']??60))),
-        'syncFields'=>array_values(array_intersect((array)($settings['syncFields']??['name','price','sku','description','image','categories']),['name','price','sku','description','image','categories']))
+        'syncFields'=>array_values(array_intersect((array)($settings['syncFields']??['name','price']),['name','price','sku','description','image','categories']))
     ]]);
 }
 if ($path === '/woocommerce/sync-settings' && $method === 'POST') {
