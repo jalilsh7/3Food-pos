@@ -63,36 +63,71 @@ if ($path === '/woocommerce/links' && $method === 'POST') {
     $wcVariationId=(int)($body['woocommerceVariationId']??0);
     $posProductId=trim((string)($body['posProductId']??''));
     if($wcProductId<1||$posProductId===''||strlen($posProductId)>100) json_response(['ok'=>false,'error'=>'invalid_product_link','message'=>'محصول سایت و صندوق را انتخاب کنید'],422);
-    $stmt=$pdo->prepare("SELECT payload FROM pos_records WHERE resource='products' AND id=? LIMIT 1");
-    $stmt->execute([$posProductId]); $payload=$stmt->fetchColumn();
-    if(!is_string($payload)) json_response(['ok'=>false,'error'=>'pos_product_not_found','message'=>'محصول انتخاب‌شده در صندوق پیدا نشد'],404);
-    $links=threefood_wc_links_read($pdo);
-    $key=$wcProductId.':'.$wcVariationId;
-    foreach($links as $existingKey=>$link){if(($link['posProductId']??'')===$posProductId && $existingKey!==$key) json_response(['ok'=>false,'error'=>'pos_product_already_linked','message'=>'این محصول صندوق قبلاً به محصول دیگری متصل شده است'],409);}
     try {
         $cfg=threefood_wc_read($pdo,(string)$config['app_key']);
         if(empty($cfg['url'])||empty($cfg['key'])||empty($cfg['secret'])) json_response(['ok'=>false,'error'=>'woocommerce_not_configured','message'=>'ابتدا اتصال ووکامرس را ذخیره کنید'],409);
         $endpoint=$wcVariationId>0?'products/'.$wcProductId.'/variations/'.$wcVariationId:'products/'.$wcProductId;
+        // Keep remote I/O outside the database transaction.
         $remote=threefood_wc_request($cfg,'GET',$endpoint);
-        $product=json_decode($payload,true); if(!is_array($product)) $product=[];
         $remotePrice=$remote['regular_price']??$remote['price']??'';
-        $links[$key]=[
-            'woocommerceProductId'=>$wcProductId,'woocommerceVariationId'=>$wcVariationId,
-            'posProductId'=>$posProductId,'updatedAt'=>gmdate('c'),
-            'baseline'=>['name'=>(string)($product['name']??''),'price'=>(string)($product['price']??0),'wooName'=>(string)($remote['name']??''),'wooPrice'=>(string)$remotePrice],
-            'conflicts'=>[]
-        ];
+        $pdo->beginTransaction();
+        try {
+            $meta=$pdo->prepare("SELECT payload FROM pos_records WHERE resource='system_meta' AND id='woocommerce_product_links' FOR UPDATE");
+            $meta->execute(); $rawLinks=$meta->fetchColumn();
+            $links=is_string($rawLinks)?json_decode($rawLinks,true):[];
+            if(!is_array($links))$links=[];
+            $productStmt=$pdo->prepare("SELECT payload FROM pos_records WHERE resource='products' AND id=? FOR UPDATE");
+            $productStmt->execute([$posProductId]); $payload=$productStmt->fetchColumn();
+            $product=is_string($payload)?json_decode($payload,true):null;
+            if(!is_array($product)) throw new DomainException('pos_product_not_found');
+            $key=$wcProductId.':'.$wcVariationId;
+            foreach($links as $existingKey=>$existingLink){
+                if(($existingLink['posProductId']??'')===$posProductId && $existingKey!==$key)
+                    throw new DomainException('pos_product_already_linked');
+            }
+            $previous=$links[$key]??null;
+            if(is_array($previous)&&($previous['posProductId']??'')!==$posProductId){
+                $oldId=(string)$previous['posProductId'];
+                $stillLinked=false;
+                foreach($links as $otherKey=>$otherLink){
+                    if($otherKey!==$key&&($otherLink['posProductId']??'')===$oldId&&(int)($otherLink['woocommerceVariationId']??0)===0){$stillLinked=true;break;}
+                }
+                if(!$stillLinked){
+                    $oldStmt=$pdo->prepare("SELECT payload FROM pos_records WHERE resource='products' AND id=? FOR UPDATE");
+                    $oldStmt->execute([$oldId]); $oldRaw=$oldStmt->fetchColumn();
+                    $oldProduct=is_string($oldRaw)?json_decode($oldRaw,true):null;
+                    if(is_array($oldProduct)&&((int)($oldProduct['woocommerceId']??0)===$wcProductId)){
+                        unset($oldProduct['woocommerceId']);
+                        $oldSave=$pdo->prepare("UPDATE pos_records SET payload=?,updated_by=? WHERE resource='products' AND id=?");
+                        $oldSave->execute([json_encode($oldProduct,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),(int)$actor['id'],$oldId]);
+                    }
+                }
+            }
+            $links[$key]=[
+                'woocommerceProductId'=>$wcProductId,'woocommerceVariationId'=>$wcVariationId,
+                'posProductId'=>$posProductId,'updatedAt'=>gmdate('c'),
+                'baseline'=>['name'=>(string)($product['name']??''),'price'=>(string)($product['price']??0),'wooName'=>(string)($remote['name']??''),'wooPrice'=>(string)$remotePrice],
+                'conflicts'=>[]
+            ];
+            if($wcVariationId===0)$product['woocommerceId']=$wcProductId;
+            $save=$pdo->prepare("UPDATE pos_records SET payload=?,updated_by=? WHERE resource='products' AND id=?");
+            $save->execute([json_encode($product,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),(int)$actor['id'],$posProductId]);
+            threefood_wc_links_save($pdo,$links,(int)$actor['id']);
+            $pdo->commit();
+        } catch(Throwable $writeError) {
+            if($pdo->inTransaction())$pdo->rollBack();
+            if($writeError instanceof DomainException && $writeError->getMessage()==='pos_product_not_found')
+                json_response(['ok'=>false,'error'=>'pos_product_not_found','message'=>'محصول انتخاب‌شده در صندوق پیدا نشد'],404);
+            if($writeError instanceof DomainException && $writeError->getMessage()==='pos_product_already_linked')
+                json_response(['ok'=>false,'error'=>'pos_product_already_linked','message'=>'این محصول صندوق قبلاً به محصول دیگری متصل شده است'],409);
+            throw $writeError;
+        }
+        audit($pdo,(int)$actor['id'],'woocommerce_product_linked','integration','woocommerce',['woocommerce_product_id'=>$wcProductId,'woocommerce_variation_id'=>$wcVariationId,'pos_product_id'=>$posProductId]);
+        json_response(['ok'=>true,'link'=>$links[$key]]);
     } catch(Throwable $e) {
-        error_log('[3Food POS] WooCommerce link baseline failed: '.$e->getMessage());
-        json_response(['ok'=>false,'error'=>'woocommerce_link_baseline_failed','message'=>'دریافت اطلاعات اولیه محصول سایت انجام نشد'],502);
+        error_log('[3Food POS] WooCommerce product link failed: '.$e->getMessage());
+        json_response(['ok'=>false,'error'=>'woocommerce_link_baseline_failed','message'=>'اتصال محصول انجام نشد؛ اطلاعات سایت و صندوق را بررسی کنید'],502);
     }
-    threefood_wc_links_save($pdo,$links,(int)$actor['id']);
-    $product=json_decode($payload,true); if(!is_array($product)) $product=[];
-    if($wcVariationId===0) $product['woocommerceId']=$wcProductId;
-    $save=$pdo->prepare("UPDATE pos_records SET payload=?,updated_by=? WHERE resource='products' AND id=?");
-    $save->execute([json_encode($product,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),(int)$actor['id'],$posProductId]);
-    audit($pdo,(int)$actor['id'],'woocommerce_product_linked','integration','woocommerce',['woocommerce_product_id'=>$wcProductId,'woocommerce_variation_id'=>$wcVariationId,'pos_product_id'=>$posProductId]);
-    json_response(['ok'=>true,'link'=>$links[$key]]);
 }
 
 if ($path === '/woocommerce/conflicts' && $method === 'POST') {
