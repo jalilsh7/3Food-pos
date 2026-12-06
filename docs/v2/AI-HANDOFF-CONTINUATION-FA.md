@@ -497,3 +497,9 @@ import { GrillApp } from "@/features/pos/app";
 - مسیر دستی ingredient در `inventory-backup.php` به‌صورت محدود بررسی شد: manager + CSRF، transaction، row lock، delta validation، عدم اجازه موجودی منفی و audit دارد. در این فایل endpoint دستی product وجود ندارد؛ آن مسیر باید در records API/UI پیدا و بررسی شود.
 - ledger persistence/reversal هنوز داخل routeهاست؛ پیش از استخراج، باید ترتیب lockهای product/ingredient/customer و رفتار transaction در create/edit/cancel کنار هم بررسی شود.
 - هیچ تست، Build، lint، typecheck یا CI اجرا نشده است.
+
+
+### یافته باز مهم — موجودی محصول در CRUD عمومی — 2026-12-06
+- `records-bootstrap.php` در ذخیره محصول، `stock` ارسالی را در upsert عمومی می‌پذیرد؛ مسیر product row-lock و endpoint اختصاصی stock در بررسی فعلی یافت نشد. مسیر لغو سفارش محصول را با `FOR UPDATE` تغییر می‌دهد؛ پس ذخیره هم‌زمان مشخصات محصول می‌تواند موجودی جدید را بازنویسی کند.
+- راه‌حل ناقص ممنوع: باید endpoint اختصاصی تغییر دستی stock با manager/CSRF/transaction/`FOR UPDATE`/audit ساخته شود، CRUD عمومی stock را از payload ورودی حفظ کند (نه اینکه مقدار قدیمی کلاینت را ذخیره کند)، و UI و API client به مسیر جدید متصل شوند. پس از آن مسیرهای import/backup و WooCommerce هم بررسی شوند.
+- تا تکمیل یکپارچه، در CRUD عمومی محصول تغییری ندهید. تست/Build طبق دستور کاربر اجرا نشود.
