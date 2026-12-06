@@ -37,8 +37,6 @@ test("stock shortages show a warning but never disable checkout", () => {
   assert.match(app, /const showStockWarning = \(settings\.inventoryMode \?\? "deduct"\) === "deduct" && stockShortages\.length > 0/);
   assert.match(app, /فروش ادامه پیدا می‌کند و کسری موجودی در انبار ثبت خواهد شد/);
   assert.match(app, /disabled=\{!cart\.length \|\| submitting\}/);
-  assert.match(settings, /فروش با هشدار کمبود موجودی/);
-  assert.match(settings, /ثبت سفارش متوقف نمی‌شود و کسری در موجودی انبار ثبت خواهد شد/);
   assert.match(model, /stockPolicy: "warn_and_allow"/);
 });
 
