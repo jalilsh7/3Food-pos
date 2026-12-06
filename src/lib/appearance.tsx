@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { phpApi, type AppearanceSettings } from "@/lib/api/php-client";
+// eslint-disable-next-line react-refresh/only-export-components
 export const DEFAULT_APPEARANCE: AppearanceSettings = { primary:"#14532d",secondary:"#0f766e",mode:"light",fontFamily:"byekan",fontSize:15,cardRadius:16,buttonRadius:12,logoUrl:null };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const APPEARANCE_PRESETS = [
  { id:"royal", name:"سبز سلطنتی", description:"اصیل، مطمئن و مناسب فضای رستورانی", primary:"#14532d", secondary:"#0f766e" },
  { id:"ocean", name:"آبی اقیانوسی", description:"آرام، حرفه‌ای و شفاف", primary:"#1d4ed8", secondary:"#0891b2" },
