@@ -8,6 +8,7 @@ const model = source("../src/lib/pos/model.ts");
 const formatters = source("../src/lib/pos/formatters.ts");
 const reports = source("../src/features/pos/reports-screen.tsx");
 const settings = source("../src/features/pos/settings-screen.tsx");
+const posData = source("../src/features/pos/pos-data.ts");
 const createOrder = source("../php-backend/private/routes/orders-create.php");
 const editOrder = source("../php-backend/private/routes/orders-edit.php");
 const orderStatus = source("../php-backend/private/routes/orders-status.php");
@@ -37,7 +38,7 @@ test("stock shortages show a warning but never disable checkout", () => {
   assert.match(app, /const showStockWarning = \(settings\.inventoryMode \?\? "deduct"\) === "deduct" && stockShortages\.length > 0/);
   assert.match(app, /فروش ادامه پیدا می‌کند و کسری موجودی در انبار ثبت خواهد شد/);
   assert.match(app, /disabled=\{!cart\.length \|\| submitting\}/);
-  assert.match(model, /stockPolicy: "warn_and_allow"/);
+  assert.match(posData, /stockPolicy: "warn_and_allow"/);
 });
 
 test("order creation records negative stock and a reversible ingredient effect", () => {
