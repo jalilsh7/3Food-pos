@@ -81,24 +81,9 @@ if (preg_match('#^/orders/(\d+)/status$#', $path, $m) && $method === 'PATCH') {
             $productQuantities = aggregate_order_effect_quantities($effects, 'product');
             apply_product_stock_deltas($pdo, $productQuantities, (int)$actor['id']);
             $ingredientQuantities = aggregate_order_effect_quantities($effects, 'ingredient');
-            $ingredientIds = array_keys($ingredientQuantities);
-            $ingredientSelect = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'ingredients' AND id = ? FOR UPDATE");
-            $ingredientUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'ingredients' AND id = ?");
-            foreach ($ingredientIds as $ingredientId) {
-                $ingredientSelect->execute([$ingredientId]);
-                $rawIngredient = $ingredientSelect->fetchColumn();
-                $ingredient = is_string($rawIngredient) ? json_decode($rawIngredient, true) : null;
-                if (!is_array($ingredient)) throw new RuntimeException('Ingredient missing while reversing order ' . $id);
-                // An order may consume the same ingredient through multiple products
-                // or recipe lines. Restore the full aggregated quantity exactly once.
-                $restoredStock = round((float)($ingredient['stock'] ?? 0) + $ingredientQuantities[$ingredientId], 3);
-                // Negative stock is a valid shortage signal in V2. Cancellation must
-                // restore this order's quantity even if other sales leave stock below zero.
-                if (!is_finite($restoredStock) || $restoredStock > 1000000000 || $restoredStock < -1000000000) {
-                    throw new RuntimeException('Invalid ingredient stock while reversing order ' . $id);
-                }
-                $ingredient['stock'] = $restoredStock;
-                $ingredientUpdate->execute([json_encode($ingredient, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $ingredientId]);
+            $ingredientStockResult = apply_ingredient_stock_effects($pdo, $ingredientQuantities, [], (int)$actor['id'], 'allow_negative');
+            if (!$ingredientStockResult['ok']) {
+                throw new RuntimeException('Ingredient missing while reversing order ' . $id);
             }
             $customerEffects = array_values(array_filter($effects, static fn(array $effect): bool => $effect['effect_type'] === 'customer'));
             foreach ($customerEffects as $effect) {
