@@ -20,7 +20,7 @@ const EVENT_LABEL: Record<SmsEvent, string> = {
   points_earned: "کسب امتیاز", discount_used: "استفاده از کد",
 };
 
-export function SmsScreen({ sendRaw, saveCentralRecord }: { sendRaw: (phone: string, text: string) => Promise<boolean>; saveCentralRecord: <T extends { id: string | number }>(resource: string, item: T, commit: () => void) => Promise<boolean> }) {
+export function SmsScreen({ sendRaw, saveCentralRecord }: { sendRaw: (phone: string, text: string, purpose?: "manual" | "campaign" | "birthday_prompt", customerId?: string) => Promise<boolean>; saveCentralRecord: <T extends { id: string | number }>(resource: string, item: T, commit: () => void) => Promise<boolean> }) {
   const allTemplates = usePos((s) => s.templates);
   const templates = useMemo(() => {
     const events: SmsEvent[] = ["order_created", "order_preparing", "order_ready", "order_dispatched", "order_delivered", "order_cancelled", "order_invoice"];
@@ -76,7 +76,7 @@ export function SmsScreen({ sendRaw, saveCentralRecord }: { sendRaw: (phone: str
     if(campaignText.length>950){window.alert("متن پیامک باید حداکثر ۹۵۰ نویسه باشد.");return;}
     if(!window.confirm(`پیامک برای ${campaignRecipients.length.toLocaleString("fa-IR")} مشتری ارسال شود؟`))return;
     setCampaignBusy(true);let sent=0,failed=0;
-    for(const customer of campaignRecipients){const ok=await sendRaw(customer.phone,campaignText);if(ok)sent++;else failed++;setCampaignProgress(`${(sent+failed).toLocaleString("fa-IR")} از ${campaignRecipients.length.toLocaleString("fa-IR")} · موفق ${sent.toLocaleString("fa-IR")} · ناموفق ${failed.toLocaleString("fa-IR")}`);}
+    for(const customer of campaignRecipients){const ok=await sendRaw(customer.phone,campaignText,"campaign",customer.id);if(ok)sent++;else failed++;setCampaignProgress(`${(sent+failed).toLocaleString("fa-IR")} از ${campaignRecipients.length.toLocaleString("fa-IR")} · موفق ${sent.toLocaleString("fa-IR")} · ناموفق ${failed.toLocaleString("fa-IR")}`);}
     setCampaignBusy(false);setCampaignProgress(`پایان کمپین — موفق ${sent.toLocaleString("fa-IR")}، ناموفق ${failed.toLocaleString("fa-IR")}`);
   }
   return (
@@ -139,7 +139,7 @@ export function SmsScreen({ sendRaw, saveCentralRecord }: { sendRaw: (phone: str
             setBirthdayPromptBusy(true);
             let sent = 0, failed = 0;
             for (const customer of targets) {
-              if (await sendRaw(customer.phone, settings.birthdaySmsPrompt ?? "")) sent++; else failed++;
+              if (await sendRaw(customer.phone, settings.birthdaySmsPrompt ?? "", "birthday_prompt", customer.id)) sent++; else failed++;
               setBirthdayPromptProgress(`موفق ${sent.toLocaleString("fa-IR")} · ناموفق ${failed.toLocaleString("fa-IR")} از ${targets.length.toLocaleString("fa-IR")}`);
             }
             setBirthdayPromptBusy(false);
