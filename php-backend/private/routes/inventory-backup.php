@@ -1,5 +1,52 @@
 <?php
 // Route module loaded in the API dispatcher scope to preserve shared request context.
+if (preg_match('#^/products/([A-Za-z0-9_-]+)/stock$#D', $path, $stockMatch) && $method === 'POST') {
+    $actor = require_role($pdo, ['manager']);
+    require_csrf();
+    $body = request_json();
+    $deltaRaw = $body['delta'] ?? null;
+    if (!is_int($deltaRaw) && !is_float($deltaRaw) && !(is_string($deltaRaw) && is_numeric($deltaRaw))) {
+        json_response(['ok' => false, 'error' => 'invalid_stock_delta', 'message' => 'مقدار تغییر موجودی معتبر نیست'], 422);
+    }
+    $delta = (float)$deltaRaw;
+    if (!is_finite($delta) || $delta == 0.0 || floor($delta) !== $delta || abs($delta) > 1000000) {
+        json_response(['ok' => false, 'error' => 'invalid_stock_delta', 'message' => 'تغییر موجودی محصول باید عدد صحیح، غیرصفر و حداکثر یک میلیون باشد'], 422);
+    }
+    $productId = $stockMatch[1];
+    try {
+        $pdo->beginTransaction();
+        $select = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'products' AND id = ? FOR UPDATE");
+        $select->execute([$productId]);
+        $row = $select->fetch();
+        if (!$row) {
+            $pdo->rollBack();
+            json_response(['ok' => false, 'error' => 'product_not_found', 'message' => 'محصول پیدا نشد'], 404);
+        }
+        $item = json_decode((string)$row['payload'], true);
+        if (!is_array($item) || !is_numeric($item['stock'] ?? null) || floor((float)$item['stock']) !== (float)$item['stock']) {
+            $pdo->rollBack();
+            json_response(['ok' => false, 'error' => 'product_stock_invalid', 'message' => 'اطلاعات موجودی محصول معتبر نیست'], 409);
+        }
+        $before = (int)$item['stock'];
+        $after = $before + (int)$delta;
+        if ($after < 0 || $after > 1000000000) {
+            $pdo->rollBack();
+            json_response(['ok' => false, 'error' => 'insufficient_stock', 'message' => 'موجودی محصول برای این تغییر کافی نیست یا از سقف مجاز بیشتر می‌شود'], 409);
+        }
+        $item['stock'] = $after;
+        $payload = json_encode($item, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $update = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'products' AND id = ?");
+        $update->execute([$payload, (int)$actor['id'], $productId]);
+        audit($pdo, (int)$actor['id'], 'product_stock_adjusted', 'product', $productId, ['delta' => (int)$delta, 'before' => $before, 'after' => $after]);
+        $pdo->commit();
+        json_response(['ok' => true, 'item' => $item]);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('[3Food POS] Product stock adjustment failed: ' . $e->getMessage());
+        json_response(['ok' => false, 'error' => 'stock_adjustment_failed', 'message' => 'تغییر موجودی محصول ذخیره نشد'], 500);
+    }
+}
+
 if (preg_match('#^/ingredients/([A-Za-z0-9_-]+)/stock$#D', $path, $stockMatch) && $method === 'POST') {
     $actor = require_role($pdo, ['manager']);
     require_csrf();
