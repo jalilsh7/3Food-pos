@@ -484,3 +484,10 @@
 - حذف در صورت وجود ارجاع از سفارش‌های ثبت‌شده، ledger اثر محصول، محصول فرزند دارای recipe inheritance یا اتصال WooCommerce با خطای 409 رد می‌شود؛ راهکار رابط/عملیاتی غیرفعال‌کردن محصول است.
 - Commitها: 390bb98507ad8c1cd6d4a6dc29eaea69aeab0cba و c5cbc397514facff6c0bdf9b5667465458867ea3.
 - این محافظت با بازخوانی سورس کنترل شده؛ تست API و رقابت هم‌زمان اجرا نشده است.
+
+
+### تفکیک routeهای انبار از backup/restore — 2026-12-06
+- مسیرهای تغییر دستی موجودی محصول و مواد اولیه از inventory-backup.php به ماژول مستقل private/routes/inventory.php منتقل شدند.
+- inventory-backup.php اکنون فقط مسیرهای backup/export، backup/restore و انتقال داده legacy را نگه می‌دارد. public/api/index.php هر دو ماژول را ثبت می‌کند.
+- Commitها: 6e67eb8920f103e706f86f364cd0edc8988ad39a (ساخت inventory.php)، 9a6f5785dc8bc1748de0e07a33934466526bf2a9 (تفکیک backup)، d44d21b7ac27945720c19fa93f1e67535bd6193a (ثبت route).
+- این تفکیک با بازخوانی فایل‌ها کنترل شده؛ هیچ تست یا build اجرا نشده است.
