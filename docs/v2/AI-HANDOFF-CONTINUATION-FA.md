@@ -464,3 +464,11 @@ import { GrillApp } from "@/features/pos/app";
 - Backup format version تغییر نکرده است. Round-trip backup/restore تست نشده است.
 - مسیر دستی تغییر موجودی محصول، استخراج service/domain سفارش و ممیزی کامل انبار همچنان باز هستند.
 - تست، Build، lint، typecheck و CI اجرا نشده‌اند.
+
+
+### استخراج سرویس بهای تمام‌شده رسپی — 2026-12-06
+- `product_unit_cost()` از `api-bootstrap.php` به `php-backend/private/services/recipe-cost.php` منتقل شد.
+- bootstrap سرویس را با `require_once` بارگذاری می‌کند تا امضای تابع و فراخوانی‌های فعلی سفارش حفظ شود.
+- Commitها: `724407bd035b29390bdc31e31940ffb14d4f7a0e` و `64f913c1ff3e98ae096819c724da75146e9088f0`.
+- resolver رسپی، مصرف مواد و منطق دفتر اثرات هنوز به سرویس‌های جدا منتقل نشده‌اند؛ این کار باید مرحله‌ای ادامه یابد.
+- تست/Build/lint/typecheck/CI اجرا نشده‌اند.
