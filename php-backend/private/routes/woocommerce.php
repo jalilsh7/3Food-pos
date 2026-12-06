@@ -201,7 +201,7 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
             }
             $conflicts=is_array($link['conflicts']??null)?$link['conflicts']:[];
             $fields=$variationId>0?['price']:(($remote['type']??'')==='simple'?['name','price']:['name']);
-            $remotePatch=[]; $localChanged=false;
+            $remotePatch=[]; $localChanged=false; $catalogPull=[];
             foreach($fields as $field){
                 if(isset($conflicts[$field])){$conflictCount++;continue;}
                 $posValue=$field==='name'?$posName:$posPrice;
@@ -222,8 +222,8 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
                     if($field==='name')$remotePatch['name']=$posValue; else $remotePatch['regular_price']=$posValue;
                     $base[$field]=$posValue; $base['woo'.ucfirst($field)]=$posValue;
                 } elseif($wooChanged&&!$posChanged){
-                    if($field==='name'){$p['name']=$wooValue;$posName=$wooValue;$base['name']=$wooValue;}
-                    else {$numeric=is_numeric($wooValue)?(int)round((float)$wooValue):null;if($numeric!==null){$p['price']=max(0,$numeric);$posPrice=(string)$p['price'];$base['price']=$posPrice;}}
+                    if($field==='name'){$p['name']=$wooValue;$posName=$wooValue;$base['name']=$wooValue;$catalogPull['name']=$wooValue;}
+                    else {$numeric=is_numeric($wooValue)?(int)round((float)$wooValue):null;if($numeric!==null){$p['price']=max(0,$numeric);$posPrice=(string)$p['price'];$base['price']=$posPrice;$catalogPull['price']=$p['price'];}}
                     $base['woo'.ucfirst($field)]=$wooValue; $localChanged=true;
                 } elseif($same){
                     $base[$field]=$posValue; $base['woo'.ucfirst($field)]=$wooValue;
@@ -248,8 +248,7 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
                     $currentRaw=$currentStmt->fetchColumn();
                     $currentProduct=is_string($currentRaw)?json_decode($currentRaw,true):null;
                     if(!is_array($currentProduct)) throw new RuntimeException('Linked POS product disappeared during sync');
-                    if($posName!==$remoteName) $currentProduct['name']=$remoteName;
-                    if(isset($p['price']) && $posPrice!==(string)$p['price']) $currentProduct['price']=$p['price'];
+                    foreach($catalogPull as $field=>$value) $currentProduct[$field]=$value;
                     $write->execute([json_encode($currentProduct,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),(int)$actor['id'],$id]);
                     $pdo->commit();
                     $p=$currentProduct;
