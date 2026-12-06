@@ -870,3 +870,49 @@ button.bg-ink:hover {
   .pos-nav-list { scrollbar-width: thin; }
   .pos-main .grid { min-width: 0; }
 }
+
+
+/* Shared component refinement — labels, controls and balanced action hierarchy. */
+.pos-field { display: block; min-width: 0; }
+.pos-field-label {
+  display: block;
+  margin-bottom: 0.1rem;
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.7;
+}
+.pos-main .pos-input,
+.pos-main input.pos-input,
+.pos-main select.pos-input,
+.pos-main textarea.pos-input {
+  min-height: 2.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.7rem;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  padding: 0.65rem 0.8rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+.pos-main .pos-input::placeholder { color: color-mix(in srgb, var(--color-muted) 78%, transparent); }
+.pos-main .pos-input:focus {
+  border-color: color-mix(in srgb, var(--color-chili) 58%, var(--color-line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-chili) 10%, transparent);
+}
+.pos-main .pos-input:disabled { background: var(--surface-raised); }
+.pos-main form > .pos-btn,
+.pos-main form > button { flex-shrink: 0; }
+.pos-main .pos-card > h3:first-child,
+.pos-main .pos-card > div > h3:first-child {
+  line-height: 1.65;
+}
+.pos-main .pos-btn:active { transform: translateY(1px); }
+[data-theme="dark"] .pos-main .pos-input {
+  background: var(--color-surface);
+  border-color: var(--color-line);
+}
+[data-theme="dark"] .pos-main .pos-input:disabled { background: var(--surface-raised); }
+@media (max-width: 640px) {
+  .pos-field-label { font-size: 0.74rem; }
+  .pos-main form > .pos-btn { min-height: 2.65rem; }
+}
