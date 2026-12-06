@@ -245,6 +245,13 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
         $syncStockToWooCommerce=true;
         $stmt=$pdo->query("SELECT id,payload FROM pos_records WHERE resource='products' ORDER BY created_at ASC");
         $local=[]; foreach($stmt->fetchAll() as $row){$p=json_decode((string)$row['payload'],true);if(is_array($p))$local[(string)$row['id']]=$p;}
+        $syncSettingsRaw=$pdo->query("SELECT payload FROM pos_records WHERE resource='system_meta' AND id='woocommerce_sync_settings' LIMIT 1")->fetchColumn();
+        $syncSettings=is_string($syncSettingsRaw)?json_decode($syncSettingsRaw,true):[];
+        if(!is_array($syncSettings))$syncSettings=[];
+        $syncDirection=in_array(($syncSettings['direction']??'both'),['woo_to_pos','pos_to_woo','both'],true)?$syncSettings['direction']:'both';
+        $allowPush=$syncDirection!=='woo_to_pos'; $allowPull=$syncDirection!=='pos_to_woo';
+        $syncFields=array_values(array_intersect((array)($syncSettings['syncFields']??['name','price']),['name','price']));
+        if(!$syncFields)$syncFields=['name','price'];
         $links=threefood_wc_links_read($pdo); $updated=0; $pulled=0; $conflictCount=0;
         $write=$pdo->prepare("UPDATE pos_records SET payload=?,updated_by=? WHERE resource='products' AND id=?");
         foreach($links as $key=>&$link){
@@ -262,7 +269,7 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
                 $link['conflicts']=[]; continue;
             }
             $conflicts=is_array($link['conflicts']??null)?$link['conflicts']:[];
-            $fields=$variationId>0?['price']:(($remote['type']??'')==='simple'?['name','price']:['name']);
+            $fields=$variationId>0?array_values(array_intersect(['price'],$syncFields)):(($remote['type']??'')==='simple'?$syncFields:array_values(array_intersect(['name'],$syncFields)));
             $remotePatch=[]; $localChanged=false; $catalogPull=[];
             foreach($fields as $field){
                 if(isset($conflicts[$field])){$conflictCount++;continue;}
@@ -280,10 +287,10 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
                 if($posChanged&&$wooChanged&&!$same){
                     $conflicts[$field]=['pos'=>$posValue,'woocommerce'=>$wooValue,'detectedAt'=>gmdate('c')]; $conflictCount++; continue;
                 }
-                if($posChanged&&!$wooChanged){
+                if($posChanged&&!$wooChanged){\n                    if(!$allowPush) continue;
                     if($field==='name')$remotePatch['name']=$posValue; else $remotePatch['regular_price']=$posValue;
                     $base[$field]=$posValue; $base['woo'.ucfirst($field)]=$posValue;
-                } elseif($wooChanged&&!$posChanged){
+                } elseif($wooChanged&&!$posChanged){\n                    if(!$allowPull) continue;
                     if($field==='name'){$p['name']=$wooValue;$posName=$wooValue;$base['name']=$wooValue;$catalogPull['name']=$wooValue;}
                     else {$numeric=is_numeric($wooValue)?(int)round((float)$wooValue):null;if($numeric!==null){$p['price']=max(0,$numeric);$posPrice=(string)$p['price'];$base['price']=$posPrice;$catalogPull['price']=$p['price'];}}
                     $base['woo'.ucfirst($field)]=$wooValue; $localChanged=true;
@@ -291,7 +298,7 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
                     $base[$field]=$posValue; $base['woo'.ucfirst($field)]=$wooValue;
                 }
             }
-            if($remotePatch){
+            if($allowPush&&$remotePatch){
                 if($variationId===0){
                     if(($remote['type']??'')!=='simple') unset($remotePatch['regular_price']);
                 }
@@ -299,7 +306,7 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
                 foreach($remotePatch as $field=>$value){$f=$field==='regular_price'?'price':'name';$base[$f]=(string)$value;$base['woo'.ucfirst($f)]=(string)$value;}
                 $updated++;
             }
-            if($localChanged){
+            if($allowPull&&$localChanged){
                 // WooCommerce may update only catalog fields. Re-read the current POS
                 // payload under a row lock so a concurrent sale cannot have its stock
                 // overwritten by the stale catalog snapshot loaded at sync start.
