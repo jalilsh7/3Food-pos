@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { phpApi, type AppearanceSettings } from "@/lib/api/php-client";
 // eslint-disable-next-line react-refresh/only-export-components
-export const DEFAULT_APPEARANCE: AppearanceSettings = { brandName:"صندوق فروشگاهی",primary:"#14532d",secondary:"#0f766e",mode:"light",fontFamily:"byekan",fontSize:15,cardRadius:16,buttonRadius:12,logoUrl:null };
+export const DEFAULT_APPEARANCE: AppearanceSettings = { brandName:"صندوق فروشگاهی",primary:"#087f68",secondary:"#4b9b87",mode:"light",fontFamily:"byekan",fontSize:15,cardRadius:16,buttonRadius:12,logoUrl:null };
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const APPEARANCE_PRESETS = [
@@ -29,10 +29,10 @@ function applyAppearance(s:AppearanceSettings){
  root.style.colorScheme=dark?"dark":"light";
  const fonts={byekan:'"IRANYekanWeb FarsiNum", Tahoma, sans-serif'};
  root.style.setProperty("--color-chili",safeColor(s.primary,DEFAULT_APPEARANCE.primary));root.style.setProperty("--color-leaf",resolvedSecondary);
- root.style.setProperty("--color-bg",dark?"#111a16":"#f3f7f3");root.style.setProperty("--color-surface",dark?"#1b2821":"#ffffff");root.style.setProperty("--color-ink",dark?"#f0f6f1":"#17251d");
- root.style.setProperty("--color-muted",dark?"#b2c2b7":"#68786d");root.style.setProperty("--color-line",dark?"#52685a":"#e0e9e1");root.style.setProperty("--color-price",dark?"#86efac":safeColor(s.primary,DEFAULT_APPEARANCE.primary));
+ root.style.setProperty("--color-bg",dark?"#111a16":"#f7f9f8");root.style.setProperty("--color-surface",dark?"#1b2821":"#ffffff");root.style.setProperty("--color-ink",dark?"#f0f6f1":"#182522");
+ root.style.setProperty("--color-muted",dark?"#b2c2b7":"#71807b");root.style.setProperty("--color-line",dark?"#52685a":"#e7edeb");root.style.setProperty("--color-price",dark?"#86efac":safeColor(s.primary,DEFAULT_APPEARANCE.primary));
  root.style.setProperty("--color-leaf-ink",dark?"#14362e":"#f0fdfa");root.style.setProperty("--color-warn",dark?"#fdba74":"#9a3412");root.style.setProperty("--color-warn-bg",dark?"#3b2a1f":"#fff1e6");
- root.style.setProperty("--color-overlay",dark?"rgb(0 0 0 / 0.64)":"rgb(23 37 29 / 0.42)");root.style.setProperty("--shadow-card",dark?"0 14px 36px rgb(0 0 0 / 0.22)":"0 12px 34px rgb(20 45 30 / 0.06)");
+ root.style.setProperty("--color-overlay",dark?"rgb(0 0 0 / 0.64)":"rgb(23 37 29 / 0.42)");root.style.setProperty("--shadow-card",dark?"0 14px 36px rgb(0 0 0 / 0.22)":"0 2px 12px rgb(22 48 41 / 0.045), 0 1px 2px rgb(22 48 41 / 0.035)");
  root.style.setProperty("--radius-card",`${Math.min(28,Math.max(8,s.cardRadius))}px`);root.style.setProperty("--radius-2xl",`${Math.min(28,Math.max(8,s.cardRadius))}px`);
  root.style.setProperty("--radius-xl",`${Math.min(24,Math.max(6,s.buttonRadius))}px`);root.style.setProperty("--font-sans",fonts[s.fontFamily]??fonts.byekan);
  root.style.setProperty("--app-font-size",`${Math.min(20,Math.max(13,s.fontSize))}px`);root.dataset.theme=dark?"dark":"light";
