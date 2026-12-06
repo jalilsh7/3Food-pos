@@ -250,7 +250,7 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
         unset($link);
         threefood_wc_links_save($pdo,$links,(int)$actor['id']);
         audit($pdo,(int)$actor['id'],'woocommerce_products_synced','integration','woocommerce',['pushed'=>$updated,'pulled'=>$pulled,'conflicts'=>$conflictCount]);
-        json_response(['ok'=>true,'created'=>0,'updated'=>$updated,'imported'=>$pulled,'pulled'=>$pulled,'conflicts'=>$conflictCount,'stockSource'=>'pos']);
+        json_response(['ok'=>true,'created'=>0,'updated'=>$updated,'imported'=>$pulled,'pulled'=>$pulled,'conflicts'=>$conflictCount,'stockSource'=>$syncStockToWooCommerce?'pos':'sales_only']);
     } catch(Throwable $e){
         error_log('[3Food POS] WooCommerce sync failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'woocommerce_sync_failed','message'=>'همگام‌سازی ووکامرس انجام نشد؛ اتصال و دسترسی API را بررسی کنید'],502);
