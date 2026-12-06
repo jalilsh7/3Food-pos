@@ -65,12 +65,12 @@
 | مسیر | مسئولیت |
 |---|---|
 | `php-backend/public/api/index.php` | ورودی عمومی API، بررسی درخواست و dispatch |
-| `php-backend/private/api-bootstrap.php` | bootstrap مشترک API، توابع زیرساختی و اتصال سرویس‌ها |
+| `php-backend/private/api-bootstrap.php` | bootstrap مشترک API، توابع زیرساختی و بارگذاری سرویس‌های دامنه |
 | `php-backend/private/routes/auth-users.php` | احراز هویت، کاربران و مجوزها |
 | `php-backend/private/routes/records-bootstrap.php` | دریافت/ذخیره داده‌ها و تنظیمات اصلی |
 | `php-backend/private/routes/orders.php` | تجمیع/مسیر سفارش‌ها |
-| `php-backend/private/routes/orders-create.php` | ثبت سفارش و اثرات تراکنشی آن |
-| `php-backend/private/routes/orders-edit.php` | ویرایش سفارش و بازگردانی/اعمال اثرات |
+| `php-backend/private/routes/orders-create.php` | ثبت سفارش و orchestration اثرات تراکنشی آن |
+| `php-backend/private/routes/orders-edit.php` | ویرایش سفارش و orchestration بازگردانی/اعمال اثرات |
 | `php-backend/private/routes/orders-status.php` | تغییر وضعیت سفارش |
 | `php-backend/private/routes/appearance.php` | تنظیمات ظاهری |
 | `php-backend/private/routes/inventory-backup.php` | عملیات مرتبط با انبار و پشتیبان‌گیری |
@@ -80,10 +80,16 @@
 | `php-backend/private/birthday-sms.php` و `birthday-sms-inbox.php` | پردازش پیامک‌های مناسبتی/ورودی |
 | `php-backend/private/config.example.php` | نمونه تنظیمات؛ فاقد اطلاعات محرمانه واقعی |
 
+### سرویس‌های دامنه مستقل
+| مسیر | مسئولیت |
+|---|---|
+| `php-backend/private/services/recipe-cost.php` | محاسبه بهای تمام‌شده واحد محصول بر اساس رسپی مؤثر و گزینه‌های انتخاب‌شده؛ از طریق `api-bootstrap.php` بارگذاری می‌شود تا قراردادهای فعلی سفارش حفظ شوند |
+
 ### قواعد Backend
 - route handler فقط مسئول حوزه خودش باشد؛ توابع عمومی مشترک در bootstrap یا ماژول زیرساختی مناسب نگهداری شوند.
 - وضعیت فعلی سفارش: `orders.php` سه فایل create/edit/status را در scope مشترک dispatcher بارگذاری می‌کند. این جداسازی فایل‌ها هنوز service/domain مستقل نیست؛ استخراج سرویس‌های سفارش، موجودی، رسپی و دفتر اثرات باید مرحله‌ای و با حفظ قراردادها انجام شود.
 - در بازبینی 2026-12-06، مسیر ویرایش سفارش برای بازگردانی اثر محصول قدیمی، اعمال مقدار جدید بر اساس `inventoryMode` و ثبت ledger محصول اصلاح شد (commit `635c188`). این اصلاح هنوز با تست اجرایی تأیید نشده است.
+- سرویس محاسبه بهای تمام‌شده از bootstrap به `private/services/recipe-cost.php` منتقل شد؛ bootstrap فقط آن را بارگذاری می‌کند. این نخستین استخراج واقعی سرویس دامنه در این محدوده است؛ resolver رسپی و محاسبه مصرف مواد هنوز داخل routeهای سفارش هستند.
 - اعتبارسنجی، مجوز و محاسبات حساس در سرور انجام شود؛ به داده ارسالی مرورگر اعتماد نشود.
 - سفارش، پرداخت، موجودی و دفتر اثرات باید در تراکنش و با invariantهای فعلی سازگار بمانند.
 - خطاهای داخلی، SQL، مسیر فایل و secrets در پاسخ عمومی افشا نشوند.
