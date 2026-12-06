@@ -518,3 +518,10 @@
 - محاسبه بهای تمام‌شده پس از قفل/اعمال مواد باقی مانده تا مقدارگذاری تاریخی سفارش با همان snapshot انبار انجام شود.
 - Commitها: e585e87f30bbb8067d56cdd0a95aa95c97828c25 (service)، c79dae27592ddd7290c491c26f1865be4a0cf957 (bootstrap)، 8743fa7ac3fee1a952b74e70df3c264f5d090915 (create)، 6360e71b0f45150e50ec9cd8ff048a17f6b3495d (edit)، 647cbd632e92754925836be24a90a581bb5aca8e (cancel).
 - بازبینی فقط با خواندن سورس انجام شده؛ تست تراکنش، رقابت هم‌زمان، Build و CI اجرا نشده‌اند.
+
+
+### استخراج بازگردانی اثرهای باشگاه مشتریان — 2026-12-06
+- private/services/customer-loyalty-ledger.php اضافه شد؛ تابع reverse_customer_order_effect ردیف مشتری را با FOR UPDATE می‌خواند، امکان بازگردانی امتیاز را بررسی می‌کند و points/totalSpent/visits را در همان transaction به‌روزرسانی می‌کند.
+- orders-edit.php و orders-status.php از تابع مشترک استفاده می‌کنند؛ خطای خرج‌شدن قبلی امتیاز همچنان با 409 و همان error code برمی‌گردد.
+- ثبت اثر جدید مشتری و محاسبه امتیاز در create/edit فعلاً در routeها باقی مانده؛ استخراج کامل چرخه loyalty هنوز تمام نشده است.
+- Commitها: 3c3b0cf488784b229c6cfd33647771bf4a39f9c0 (service)، 888b32530051cc76cddc7ddb67ceb9eb6a4e63d6 (bootstrap)، 2c9cc1afd3be0477a5421dab0a19ea4ea1a18074 (edit)، 4b7ce305514c3c037d2d2630cf2bc270011c1310 (cancel). تست/Build/CI اجرا نشده است.
