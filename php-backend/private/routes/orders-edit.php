@@ -6,6 +6,11 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
     $body = request_json();
     $id = (int)$editMatch[1];
     $pdo->beginTransaction();
+    $inventorySettingsStmt = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'settings' AND id = 'main' LIMIT 1");
+    $inventorySettingsStmt->execute();
+    $inventorySettingsRaw = $inventorySettingsStmt->fetchColumn();
+    $inventorySettings = is_string($inventorySettingsRaw) ? json_decode($inventorySettingsRaw, true) : [];
+    $inventoryMode = in_array(($inventorySettings['inventoryMode'] ?? 'deduct'), ['deduct','manual','sales_only'], true) ? $inventorySettings['inventoryMode'] : 'deduct';
     $editOrderStmt = $pdo->prepare('SELECT * FROM pos_orders WHERE id = ? FOR UPDATE');
     $editOrderStmt->execute([$id]);
     $existingOrder = $editOrderStmt->fetch();
@@ -409,12 +414,9 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
             $discountUpdate->execute([json_encode($lockedDiscount, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $discountRecordId]);
         }
 
-        $stockSettingsStmt = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'settings' AND id = 'main' LIMIT 1");
-        $stockSettingsStmt->execute();
-        $stockSettingsRaw = $stockSettingsStmt->fetchColumn();
-        $stockSettings = is_string($stockSettingsRaw) ? json_decode($stockSettingsRaw, true) : [];
-        $shortagePolicy = in_array(($stockSettings['stockPolicy'] ?? 'warn_and_allow'), ['block','warn_and_allow','allow_negative'], true) ? $stockSettings['stockPolicy'] : 'warn_and_allow';
+        $shortagePolicy = in_array(($inventorySettings['stockPolicy'] ?? 'warn_and_allow'), ['block','warn_and_allow','allow_negative'], true) ? $inventorySettings['stockPolicy'] : 'warn_and_allow';
 
+        if ($inventoryMode === 'deduct') {
         // Lock ingredients in a stable order to reduce deadlocks between concurrent checkouts.
         ksort($ingredientNeeds, SORT_STRING);
         // Lock and deduct every recipe ingredient in the same transaction as order creation.
@@ -439,6 +441,7 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
                 (int)$actor['id'],
                 $ingredientId,
             ]);
+        }
         }
 
         // Capture recipe cost only after every affected ingredient row is locked.
@@ -526,8 +529,10 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
         // Persist the exact stock and loyalty effects so cancellation can reverse
         // them once, inside the same transaction as the status change.
         $effectInsert = $pdo->prepare('INSERT INTO pos_order_effects (order_id, effect_type, resource_id, quantity, points_spent, points_earned, money_delta, visits_delta) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE quantity = VALUES(quantity), points_spent = VALUES(points_spent), points_earned = VALUES(points_earned), money_delta = VALUES(money_delta), visits_delta = VALUES(visits_delta), reversed_at = NULL, reversed_by = NULL');
+        if ($inventoryMode === 'deduct') {
         foreach ($ingredientNeeds as $ingredientId => $needed) {
             if ((float)$needed > 0) $effectInsert->execute([$id, 'ingredient', $ingredientId, round((float)$needed, 3), 0, 0, 0, 0]);
+        }
         }
         if ($customerId !== '') {
             $effectInsert->execute([$id, 'customer', $customerId, 0, $pointsToSpend, $pointsEarned, (int)$totals['total'], 1]);
