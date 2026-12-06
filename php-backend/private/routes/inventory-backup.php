@@ -208,9 +208,18 @@ if ($method === 'POST' && $path === '/migration/import') {
     }
     try {
         $pdo->beginTransaction();
-        $existingRecords = (int)$pdo->query('SELECT COUNT(*) FROM pos_records')->fetchColumn();
-        $existingOrders = (int)$pdo->query('SELECT COUNT(*) FROM pos_orders')->fetchColumn();
-        if ($existingRecords > 0 || $existingOrders > 0) {
+        // Serialize initial imports/restores and lock every operational table
+        // before deciding that this database is still empty.
+        $pdo->query('SELECT counter_key FROM pos_counters WHERE counter_key = "order_number" FOR UPDATE')->fetchColumn();
+        $pdo->query('SELECT id FROM pos_records FOR UPDATE')->fetchAll();
+        $pdo->query('SELECT id FROM pos_orders FOR UPDATE')->fetchAll();
+        $pdo->query('SELECT id FROM pos_order_effects FOR UPDATE')->fetchAll();
+        $pdo->query('SELECT id FROM pos_discount_redemptions FOR UPDATE')->fetchAll();
+        $pdo->query('SELECT id FROM app_terminal_agents FOR UPDATE')->fetchAll();
+        $pdo->query('SELECT id FROM pos_payment_terminals FOR UPDATE')->fetchAll();
+        $pdo->query('SELECT id FROM pos_terminal_payments FOR UPDATE')->fetchAll();
+        $occupied = (int)$pdo->query('SELECT (SELECT COUNT(*) FROM pos_records) + (SELECT COUNT(*) FROM pos_orders) + (SELECT COUNT(*) FROM pos_order_effects) + (SELECT COUNT(*) FROM pos_discount_redemptions) + (SELECT COUNT(*) FROM app_terminal_agents) + (SELECT COUNT(*) FROM pos_payment_terminals) + (SELECT COUNT(*) FROM pos_terminal_payments)')->fetchColumn();
+        if ($occupied > 0) {
             $pdo->rollBack();
             json_response(['ok' => false, 'error' => 'import_not_empty', 'message' => 'دیتابیس قبلاً داده دارد؛ انتقال اولیه فقط روی دیتابیس خالی مجاز است'], 409);
         }
