@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 
 const source = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const app = source("../src/features/pos/app.tsx");
-const model = source("../src/lib/pos/model.ts");
 const formatters = source("../src/lib/pos/formatters.ts");
 const reports = source("../src/features/pos/reports-screen.tsx");
 const settings = source("../src/features/pos/settings-screen.tsx");
