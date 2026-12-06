@@ -151,6 +151,7 @@ export type Settings = {
   phone: string;
   taxPercent: number;
   taxEnabled: boolean;
+  inventoryMode: "deduct" | "manual" | "sales_only";
   stockPolicy: "block" | "warn_and_allow" | "allow_negative";
   orderDelayMinutes?: number;
   orderStatusEnabled?: Partial<Record<OrderStatus, boolean>>;
