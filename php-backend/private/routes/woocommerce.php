@@ -237,7 +237,29 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
                 foreach($remotePatch as $field=>$value){$f=$field==='regular_price'?'price':'name';$base[$f]=(string)$value;$base['woo'.ucfirst($f)]=(string)$value;}
                 $updated++;
             }
-            if($localChanged){$write->execute([json_encode($p,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),(int)$actor['id'],$id]);$local[$id]=$p;$pulled++;}
+            if($localChanged){
+                // WooCommerce may update only catalog fields. Re-read the current POS
+                // payload under a row lock so a concurrent sale cannot have its stock
+                // overwritten by the stale catalog snapshot loaded at sync start.
+                $pdo->beginTransaction();
+                try {
+                    $currentStmt=$pdo->prepare("SELECT payload FROM pos_records WHERE resource='products' AND id=? FOR UPDATE");
+                    $currentStmt->execute([$id]);
+                    $currentRaw=$currentStmt->fetchColumn();
+                    $currentProduct=is_string($currentRaw)?json_decode($currentRaw,true):null;
+                    if(!is_array($currentProduct)) throw new RuntimeException('Linked POS product disappeared during sync');
+                    if($posName!==$remoteName) $currentProduct['name']=$remoteName;
+                    if(isset($p['price']) && $posPrice!==(string)$p['price']) $currentProduct['price']=$p['price'];
+                    $write->execute([json_encode($currentProduct,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),(int)$actor['id'],$id]);
+                    $pdo->commit();
+                    $p=$currentProduct;
+                    $local[$id]=$currentProduct;
+                    $pulled++;
+                } catch(Throwable $syncWriteError) {
+                    if($pdo->inTransaction())$pdo->rollBack();
+                    throw $syncWriteError;
+                }
+            }
             $link['baseline']=$base; $link['conflicts']=$conflicts; $link['lastSyncedAt']=gmdate('c');
             // POS owns stock except in sales-only mode, where inventory is intentionally unmanaged.
             // In that mode never overwrite WooCommerce stock as a side effect of catalog sync.
