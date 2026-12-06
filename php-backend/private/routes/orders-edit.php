@@ -178,18 +178,13 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
             $productSnapshots[$parentId] = hash('sha256', (string)$parentRaw);
             $productsById[$parentId] = $parent;
         }
-        foreach ($recipe as $recipeLine) {
-            if (!is_array($recipeLine) || !is_string($recipeLine['ingredientId'] ?? null) ||
-                !preg_match('/^[A-Za-z0-9_-]{1,100}$/D', $recipeLine['ingredientId']) ||
-                !is_numeric($recipeLine['qty'] ?? null)) {
-                json_response(['ok' => false, 'error' => 'invalid_product_recipe', 'message' => 'دستور ساخت یکی از محصولات ناقص است؛ ابتدا منوی محصول را اصلاح کنید'], 409);
-            }
-            $ingredientId = $recipeLine['ingredientId'];
-            $recipeQty = (float)$recipeLine['qty'];
-            if (!is_finite($recipeQty) || $recipeQty <= 0 || $recipeQty > 1000000 || round($recipeQty, 3) !== $recipeQty) {
-                json_response(['ok' => false, 'error' => 'invalid_product_recipe_quantity', 'message' => 'مقدار ماده اولیه در دستور ساخت معتبر نیست'], 409);
-            }
-            $ingredientNeeds[$ingredientId] = ($ingredientNeeds[$ingredientId] ?? 0) + ($recipeQty * (int)$line['qty']);
+        $recipeNeedsResult = accumulate_order_recipe_ingredients($ingredientNeeds, $recipe, (int)$line['qty']);
+        if (empty($recipeNeedsResult['ok'])) {
+            json_response([
+                'ok' => false,
+                'error' => (string)($recipeNeedsResult['error'] ?? 'invalid_product_recipe'),
+                'message' => (string)($recipeNeedsResult['message'] ?? 'دستور ساخت محصول معتبر نیست'),
+            ], 409);
         }
         $basePrice = filter_var($product['price'] ?? null, FILTER_VALIDATE_INT);
         if ($basePrice === false || $basePrice < 0) json_response(['ok' => false, 'error' => 'invalid_product_price'], 409);
