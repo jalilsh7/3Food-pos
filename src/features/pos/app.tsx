@@ -367,7 +367,7 @@ async function sendRaw(phone: string, text: string, purpose: "manual" | "campaig
   return await postSms(normalized, text, purpose, "", [], "standard", customerId);
 }
 
-async function postSms(phone: string, text: string, event: string, bodyId: string, variables: string[] = [], testMode?: "standard") {
+async function postSms(phone: string, text: string, event: string, bodyId: string, variables: string[] = [], testMode?: "standard", customerId?: string) {
   let log: SmsLog = {
     id: uid("sm"),
     at: new Date().toISOString(),
@@ -378,7 +378,7 @@ async function postSms(phone: string, text: string, event: string, bodyId: strin
     detail: "ارسال انجام نشد",
   };
   try {
-    const data = await phpApi.sendSms({ to: phone, text, bodyId, event, ...(bodyId ? { variables } : {}), ...(testMode ? { testMode } : {}) });
+    const data = await phpApi.sendSms({ to: phone, text, bodyId, event, ...(bodyId ? { variables } : {}), ...(testMode ? { testMode } : {}), ...(customerId ? { customerId } : {}) });
     log = { ...log, ok: data.sent, detail: data.detail, mode: bodyId ? "خدماتی" : "عادی", bodyId: bodyId || undefined, variables: bodyId ? variables : undefined, providerResponse: data.providerResponse, httpStatus: data.httpStatus, providerEndpoint: data.providerEndpoint, responseAt: new Date().toISOString() };
   } catch (err) {
     log = { ...log, detail: err instanceof Error ? err.message : "خطا در ارسال پیامک" };
