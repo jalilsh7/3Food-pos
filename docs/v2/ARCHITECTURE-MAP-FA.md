@@ -253,3 +253,11 @@ docs/
 ### مرزبندی WooCommerce — 2026-12-06
 - `services/woocommerce-client.php` adapter/persistence helperهای مستقل از route را مالک است؛ `routes/woocommerce.php` مجوز و orchestration API را نگه می‌دارد.
 - مسیرهای `/woocommerce/*` و schema پاسخ حفظ شده‌اند. چرخه mapping/sync هنوز کامل به service/domain مستقل منتقل نشده است و ریسک‌های رقابت mapping و بازنویسی payload محصول در ممیزی ماتریس ثبت شده‌اند.
+
+
+### ایمن‌سازی نوشتن mapping و حل تعارض WooCommerce — 2026-12-06
+- مسیر `POST /woocommerce/links` پس از دریافت remote و خارج از transaction، mapping را با `FOR UPDATE` می‌خواند و هم‌زمان ردیف محصول POS را قفل می‌کند؛ baseline از payload تازه ساخته می‌شود و ذخیره mapping و `woocommerceId` محصول در یک transaction انجام می‌شود.
+- هنگام جایگزینی مقصد یک لینک، شناسه WooCommerce از محصول قبلی پاک می‌شود؛ مگر آنکه همان محصول هنوز لینک اصلی دیگری داشته باشد. لینک تکراری یک محصول POS به کلید WooCommerce متفاوت رد می‌شود.
+- مسیر حل تعارض نیز پس از I/O شبکه، mapping و محصول را دوباره داخل transaction قفل و تازه‌خوانی می‌کند؛ فقط فیلد name یا price تغییر می‌کند و سایر فیلدها از جمله stock حفظ می‌شوند. اگر snapshot تعارض در فاصله درخواست تغییر کرده باشد، پاسخ 409 `conflict_changed` برمی‌گردد.
+- درخواست‌های HTTP درون transaction اجرا نمی‌شوند. ریسک باقی‌مانده: در انتخاب `pos` برای حل تعارض، PUT remote پیش از قفل/اعتبارسنجی نهایی انجام می‌شود؛ در رقابت بسیار نزدیک ممکن است remote تغییر کند ولی ثبت محلی با 409 رد شود. این مسیر نیازمند تست اتصال واقعی و بررسی جبرانی مستقل است.
+- Commitها: `d0bd263c83ee1eeb89ab981f4df051055ecbddb1` (link)، `c6f2de49757f0cf3b23a3f8396de8a67e111cc41` (conflict). سورس مجدداً fetch شد؛ هیچ تست، PHP lint، Build، typecheck یا CI اجرا نشده است.
