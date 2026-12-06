@@ -617,3 +617,10 @@ import { GrillApp } from "@/features/pos/app";
 - API ذخیره `discounts` manager-only است؛ code uppercase/trim می‌شود؛ duplicate code، type/value، limits، audience و تاریخ‌ها اعتبارسنجی می‌شوند.
 - `usedCount` از کلاینت پذیرفته نمی‌شود و مقدار فعلی سرور حفظ می‌شود. Commitها: `43ed906219461eefcd013466a43a996dddaa7a4e`, `a7685c835a63875e19616d8ab5beca2e66c89d9a`.
 - تست API و رقابت هم‌زمان ایجاد کد انجام نشده؛ تست/Build/lint/typecheck/CI همچنان اجرا نشود مگر کاربر صریحاً درخواست کند.
+
+
+### ممیزی import و backup/restore — 2026-12-06
+- backup export شامل records، orders، order effects، discount redemptions و counters است؛ SMS gateway credentials و secret عامل کارتخوان export نمی‌شوند. Restore روی دیتابیس خالی و در transaction انجام می‌شود؛ agentها disabled و پرداخت queued/processing به unknown تبدیل می‌شوند.
+- legacy import فقط مدیر+CSRF، بدون تاریخچه سفارش‌ها و روی دیتابیس خالی است. مسیر برای جلوگیری از رقابت با restore/import دیگر اکنون counter و همه جدول‌های POS/terminal را lock/check می‌کند. Commit: `478b22121866fcd9ff5b6827d70aa617b3faf4d3`.
+- stock محصول در legacy import مقدار اولیه داده legacy است، نه adjustment عادی؛ موجودی روزمره باید از endpoint مستقل stock تغییر کند.
+- UI منو، variationها و Woo mapping هنوز ممیزی کامل نشده‌اند. تست/Build/lint/typecheck/CI اجرا نشده است.
