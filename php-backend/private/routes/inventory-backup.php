@@ -29,7 +29,7 @@ if (preg_match('#^/products/([A-Za-z0-9_-]+)/stock$#D', $path, $stockMatch) && $
         }
         $before = (int)$item['stock'];
         $after = $before + (int)$delta;
-        if ($after < 0 || $after > 1000000000) {
+        if (((int)$delta < 0 && $after < 0) || $after > 1000000000 || $after < -1000000000) {
             $pdo->rollBack();
             json_response(['ok' => false, 'error' => 'insufficient_stock', 'message' => 'موجودی محصول برای این تغییر کافی نیست یا از سقف مجاز بیشتر می‌شود'], 409);
         }
