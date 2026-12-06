@@ -80,7 +80,7 @@ export function SmsScreen({ sendRaw, saveCentralRecord }: { sendRaw: (phone: str
     setCampaignBusy(false);setCampaignProgress(`پایان کمپین — موفق ${sent.toLocaleString("fa-IR")}، ناموفق ${failed.toLocaleString("fa-IR")}`);
   }
   return (
-    <div className="space-y-4">
+    <div className="pos-sms-screen space-y-4">
       <PageHeading title="الگوهای پیامک وضعیت سفارش" description="ارسال اعلان هر وضعیت به مشتری و مدیر به‌صورت مستقل قابل تنظیم است؛ همه اعلان‌ها از الگوی خدماتی تأییدشده ارسال می‌شوند." />
       <Card>
         <p className="mt-2 text-xs text-muted">اتصال و کلید API از بخش تنظیمات فروشگاه ثبت می‌شود و فقط به‌صورت رمزگذاری‌شده در سرور نگهداری خواهد شد. برای الگوی خدماتی، شناسه واقعی الگوی تأییدشده و ترتیب متغیرها را وارد کنید.</p>
