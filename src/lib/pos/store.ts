@@ -38,6 +38,7 @@ function seed(): PosState {
       phone: "",
       taxPercent: 0,
       taxEnabled: true,
+      inventoryMode: "deduct",
       stockPolicy: "warn_and_allow",
       orderDelayMinutes: 20,
       pointsPerToman: 100000,
