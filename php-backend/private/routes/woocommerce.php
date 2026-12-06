@@ -16,6 +16,36 @@ if ($path === '/woocommerce/settings' && $method === 'POST') {
     catch(Throwable $e){ error_log('[3Food POS] WooCommerce credential save failed: '.$e->getMessage()); json_response(['ok'=>false,'error'=>'woocommerce_save_failed','message'=>'ذخیره اتصال ووکامرس انجام نشد'],500); }
 }
 
+
+// Persist WooCommerce synchronization preferences in existing system_meta storage.
+if ($path === '/woocommerce/sync-settings' && $method === 'GET') {
+    require_role($pdo,['manager']);
+    $raw=$pdo->query("SELECT payload FROM pos_records WHERE resource='system_meta' AND id='woocommerce_sync_settings' LIMIT 1")->fetchColumn();
+    $settings=is_string($raw)?json_decode($raw,true):[];
+    if(!is_array($settings))$settings=[];
+    json_response(['ok'=>true,'settings'=>[
+        'direction'=>in_array(($settings['direction']??'both'),['woo_to_pos','pos_to_woo','both'],true)?$settings['direction']:'both',
+        'autoEnabled'=>(bool)($settings['autoEnabled']??false),
+        'intervalMinutes'=>max(15,min(1440,(int)($settings['intervalMinutes']??60))),
+        'syncFields'=>array_values(array_intersect((array)($settings['syncFields']??['name','price','sku','description','image','categories']),['name','price','sku','description','image','categories']))
+    ]]);
+}
+if ($path === '/woocommerce/sync-settings' && $method === 'POST') {
+    $actor=require_role($pdo,['manager']); require_csrf(); $body=request_json();
+    $direction=(string)($body['direction']??'both');
+    $interval=max(15,min(1440,(int)($body['intervalMinutes']??60)));
+    $allowed=['name','price','sku','description','image','categories'];
+    $fields=array_values(array_unique(array_intersect((array)($body['syncFields']??[]),$allowed)));
+    if(!in_array($direction,['woo_to_pos','pos_to_woo','both'],true)||!$fields)
+        json_response(['ok'=>false,'error'=>'invalid_sync_settings','message'=>'تنظیمات همگام‌سازی معتبر نیست'],422);
+    $settings=['direction'=>$direction,'autoEnabled'=>!empty($body['autoEnabled']),'intervalMinutes'=>$interval,'syncFields'=>$fields,'updatedAt'=>gmdate('c')];
+    $payload=json_encode($settings,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+    $stmt=$pdo->prepare("INSERT INTO pos_records (id,resource,payload,updated_by) VALUES ('woocommerce_sync_settings','system_meta',?,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload),updated_by=VALUES(updated_by)");
+    $stmt->execute([$payload,(int)$actor['id']]);
+    audit($pdo,(int)$actor['id'],'woocommerce_sync_settings_saved','integration','woocommerce',['direction'=>$direction,'autoEnabled'=>$settings['autoEnabled'],'intervalMinutes'=>$interval]);
+    json_response(['ok'=>true,'settings'=>$settings,'note'=>'برای اجرای خودکار، Cron هاست باید به اسکریپت زمان‌بندی ووکامرس متصل شود.']);
+}
+
 // Product catalog and explicit POS-to-WooCommerce links.
 if ($path === '/woocommerce/catalog' && $method === 'GET') {
     require_role($pdo,['manager']);
