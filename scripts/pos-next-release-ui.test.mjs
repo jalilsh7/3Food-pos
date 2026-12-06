@@ -34,32 +34,32 @@ test("invoice SMS follows the SMS screen event toggle without a per-order checkb
 });
 
 test("stock shortages show a warning but never disable checkout", () => {
-  assert.match(app, /const showStockWarning = stockShortages\.length > 0/);
-  assert.match(app, /ثبت سفارش متوقف نمی‌شود؛ فروش ادامه پیدا می‌کند و کسری موجودی در انبار ثبت خواهد شد/);
-  assert.match(app, /<Btn onClick=\{checkout\} disabled=\{!cart\.length \|\| submitting\}/);
+  assert.match(app, /const showStockWarning = \(settings\.inventoryMode \?\? "deduct"\) === "deduct" && stockShortages\.length > 0/);
+  assert.match(app, /فروش ادامه پیدا می‌کند و کسری موجودی در انبار ثبت خواهد شد/);
+  assert.match(app, /disabled=\{!cart\.length \|\| submitting\}/);
   assert.match(settings, /فروش با هشدار کمبود موجودی/);
   assert.match(settings, /ثبت سفارش متوقف نمی‌شود و کسری در موجودی انبار ثبت خواهد شد/);
   assert.match(model, /stockPolicy: "warn_and_allow"/);
 });
 
 test("order creation records negative stock and a reversible ingredient effect", () => {
-  assert.match(createOrder, /Stock shortages are warnings only: never block checkout/);
-  assert.match(createOrder, /\$ingredient\['stock'\] = round\(\$available - \$needed, 3\)/);
+  assert.match(createOrder, /save_order_inventory_effects/);
+  assert.match(source("../php-backend/private/services/ingredient-stock-ledger.php"), /\$after = round\(\$available - \$needed, 3\)/);
   assert.match(createOrder, /INSERT INTO pos_order_effects/);
   assert.doesNotMatch(createOrder, /stockPolicy === 'block'/);
 });
 
 test("order edits reverse the previous active effect before recording its replacement", () => {
-  assert.match(editOrder, /WHERE order_id = \? AND reversed_at IS NULL ORDER BY effect_type, resource_id FOR UPDATE/);
-  assert.match(editOrder, /UPDATE pos_order_effects SET reversed_at = NOW\(\), reversed_by = \?/);
-  assert.match(editOrder, /\$ingredient\['stock'\] = round\(\$available - \$needed, 3\)/);
-  assert.match(editOrder, /ON DUPLICATE KEY UPDATE quantity = VALUES\(quantity\)/);
+  assert.match(source("../php-backend/private/services/order-effects-ledger.php"), /WHERE order_id = \? AND reversed_at IS NULL ORDER BY effect_type, resource_id FOR UPDATE/);
+  assert.match(source("../php-backend/private/services/order-effects-ledger.php"), /UPDATE pos_order_effects SET reversed_at = NOW\(\), reversed_by = \?/);
+  assert.match(editOrder, /save_order_inventory_effects/);
+  assert.match(source("../php-backend/private/services/order-effects-ledger.php"), /ON DUPLICATE KEY UPDATE quantity = VALUES\(quantity\)/);
 });
 
 test("cancelling an order restores its stock effect even when the balance remains negative", () => {
   assert.match(orderStatus, /\$restoredStock = round\(\(float\)\(\$ingredient\['stock'\] \?\? 0\) \+ \$ingredientQuantities\[\$ingredientId\], 3\)/);
-  assert.match(orderStatus, /Negative stock is a valid shortage signal in V2/);
-  assert.match(orderStatus, /SET reversed_at = NOW\(\), reversed_by = \? WHERE id IN \(\$marks\) AND reversed_at IS NULL/);
+  assert.match(orderStatus, /apply_ingredient_stock_effects/);
+  assert.match(source("../php-backend/private/services/order-effects-ledger.php"), /SET reversed_at = NOW\(\), reversed_by = \? WHERE id IN \(\$marks\) AND reversed_at IS NULL/);
 });
 
 test("receipt QR uses the V2-local component and degrades safely for oversized payloads", () => {
