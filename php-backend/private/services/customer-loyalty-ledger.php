@@ -35,3 +35,32 @@ function reverse_customer_order_effect(PDO $pdo, array $effect, int $actorId): a
     ]);
     return ['ok' => true, 'customer' => $customer];
 }
+
+
+/**
+ * Apply the new loyalty effect for an order to an already locked customer row.
+ * The caller owns the transaction and must have selected the customer FOR UPDATE.
+ */
+function apply_customer_order_effect(PDO $pdo, array $customer, string $customerId, int $pointsSpent, int $pointsEarned, int $moneyDelta, int $visitsDelta, int $actorId): array {
+    if (!$pdo->inTransaction()) {
+        throw new LogicException('Customer ledger application requires an active transaction');
+    }
+    if (!preg_match('/^[A-Za-z0-9_-]{1,100}$/D', $customerId) ||
+        $pointsSpent < 0 || $pointsEarned < 0 || $moneyDelta < 0 || $visitsDelta < 0) {
+        throw new InvalidArgumentException('Invalid customer order effect');
+    }
+    $currentPoints = max(0, (int)($customer['points'] ?? 0));
+    if ($pointsSpent > $currentPoints) {
+        return ['ok' => false, 'error' => 'insufficient_points'];
+    }
+    $customer['points'] = $currentPoints - $pointsSpent + $pointsEarned;
+    $customer['totalSpent'] = max(0, (int)($customer['totalSpent'] ?? 0) + $moneyDelta);
+    $customer['visits'] = max(0, (int)($customer['visits'] ?? 0) + $visitsDelta);
+    $update = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'customers' AND id = ?");
+    $update->execute([
+        json_encode($customer, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+        $actorId,
+        $customerId,
+    ]);
+    return ['ok' => true, 'customer' => $customer];
+}
