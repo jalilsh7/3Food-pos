@@ -825,3 +825,48 @@ button.bg-ink:hover {
 [data-theme="dark"] .pos-page-heading-mark {
   background: color-mix(in srgb, var(--color-chili) 18%, var(--color-surface));
 }
+
+
+/* Balanced-density page patterns */
+.pos-main {
+  min-width: 0;
+  color: var(--color-ink);
+}
+.pos-main > * { min-width: 0; }
+.pos-main .space-y-3 > :not([hidden]) ~ :not([hidden]),
+.pos-main .space-y-4 > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-y-reverse: 0;
+}
+.pos-main h1,
+.pos-main h2,
+.pos-main h3 { letter-spacing: -0.015em; }
+.pos-main .pos-page-heading h1,
+.pos-main .pos-page-heading h2 {
+  font-weight: 750;
+  color: var(--color-ink);
+}
+.pos-main [role="tablist"],
+.pos-main .rounded-2xl.border.border-line.bg-surface.p-2 {
+  border-radius: 0.9rem;
+  background: #fff;
+  border-color: var(--color-line);
+}
+.pos-main button:focus-visible,
+.pos-nav button:focus-visible,
+.pos-topbar button:focus-visible {
+  outline: 3px solid rgb(8 127 104 / 0.24);
+  outline-offset: 2px;
+}
+.pos-main input[type="checkbox"],
+.pos-main input[type="radio"] { accent-color: var(--color-chili); }
+.pos-main .text-muted { color: var(--color-muted); }
+.pos-main .border-line { border-color: var(--color-line); }
+.pos-main .bg-surface { background-color: var(--color-surface); }
+.pos-main .rounded-2xl { border-radius: 1rem; }
+.pos-main .rounded-xl { border-radius: 0.75rem; }
+@media (max-width: 768px) {
+  .pos-layout { padding-top: 0.75rem; }
+  .pos-nav { border-radius: 0.9rem; }
+  .pos-nav-list { scrollbar-width: thin; }
+  .pos-main .grid { min-width: 0; }
+}
