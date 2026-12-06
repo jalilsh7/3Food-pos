@@ -22,6 +22,9 @@ export function WooCommerceSettingsPanel() {
   const [consumerKey,setConsumerKey]=useState("");
   const [consumerSecret,setConsumerSecret]=useState("");
   const [connected,setConnected]=useState(false);
+  const [connectionChecking,setConnectionChecking]=useState(false);
+  const [connectionCheckedAt,setConnectionCheckedAt]=useState<string|null>(null);
+  const [connectionMessage,setConnectionMessage]=useState("");
   const [busy,setBusy]=useState(false);
   const [syncBusy,setSyncBusy]=useState(false);
   const [catalogBusy,setCatalogBusy]=useState(false);
@@ -30,10 +33,24 @@ export function WooCommerceSettingsPanel() {
   const [selection,setSelection]=useState<Record<string,string>>({});
   const [note,setNote]=useState("");
   const [showKeyGuide,setShowKeyGuide]=useState(false);\n  const [syncDirection,setSyncDirection]=useState<"woo_to_pos"|"pos_to_woo"|"both">("both");\n  const [autoSync,setAutoSync]=useState(false);\n  const [syncInterval,setSyncInterval]=useState(60);\n  const [syncFields,setSyncFields]=useState<string[]>(["name","price"]);\n  const [syncSettingsBusy,setSyncSettingsBusy]=useState(false);
-  useEffect(()=>{let alive=true;void phpApi.getWooCommerceSettings().then(r=>{if(alive){setConnected(r.connected);if(r.url)setUrl(r.url);}}).catch(()=>{});void phpApi.getWooCommerceSyncSettings().then(r=>{if(alive){setSyncDirection(r.settings.direction);setAutoSync(r.settings.autoEnabled);setSyncInterval(r.settings.intervalMinutes);setSyncFields(r.settings.syncFields);}}).catch(()=>{});return()=>{alive=false;};},[]);
+  async function checkConnection(){
+    if(connectionChecking)return;
+    setConnectionChecking(true);setConnectionMessage("");
+    try{
+      const r=await phpApi.getWooCommerceSettings();
+      setConnected(!!r.connected);
+      if(r.url)setUrl(r.url);
+      setConnectionCheckedAt(new Date().toISOString());
+      setConnectionMessage(r.connected?"ارتباط با REST API ووکامرس برقرار است.":"اطلاعات اتصال ذخیره شده، اما پاسخ معتبر از سایت دریافت نشد. آدرس سایت، کلیدها و دسترسی REST API را بررسی کنید.");
+    }catch(e){
+      setConnected(false);setConnectionCheckedAt(new Date().toISOString());
+      setConnectionMessage(e instanceof Error?e.message:"بررسی اتصال ناموفق بود.");
+    }finally{setConnectionChecking(false);}
+  }
+  useEffect(()=>{let alive=true;void phpApi.getWooCommerceSettings().then(r=>{if(alive){setConnected(!!r.connected);if(r.url)setUrl(r.url);setConnectionCheckedAt(new Date().toISOString());setConnectionMessage(r.connected?"ارتباط با REST API ووکامرس برقرار است.":"اتصال برقرار نیست یا هنوز تنظیم نشده است.");}}).catch(e=>{if(alive){setConnected(false);setConnectionCheckedAt(new Date().toISOString());setConnectionMessage(e instanceof Error?e.message:"بررسی اتصال ناموفق بود.");}});void phpApi.getWooCommerceSyncSettings().then(r=>{if(alive){setSyncDirection(r.settings.direction);setAutoSync(r.settings.autoEnabled);setSyncInterval(r.settings.intervalMinutes);setSyncFields(r.settings.syncFields);}}).catch(()=>{});return()=>{alive=false;};},[]);
   async function save(){
     if(busy)return;setBusy(true);setNote("");
-    try{await phpApi.saveWooCommerceSettings({url:url.trim(),consumerKey:consumerKey.trim(),consumerSecret:consumerSecret.trim()});setConnected(true);setConsumerKey("");setConsumerSecret("");setNote("اطلاعات اتصال به‌صورت رمزگذاری‌شده ذخیره شد.");}
+    try{await phpApi.saveWooCommerceSettings({url:url.trim(),consumerKey:consumerKey.trim(),consumerSecret:consumerSecret.trim()});setConsumerKey("");setConsumerSecret("");setNote("اطلاعات اتصال ذخیره شد؛ در حال بررسی دسترسی واقعی سایت...");await checkConnection();}
     catch(e){setNote(e instanceof Error?e.message:"ذخیره اتصال انجام نشد.");}
     finally{setBusy(false);}
   }
@@ -94,7 +111,19 @@ export function WooCommerceSettingsPanel() {
         <p className="text-xs text-muted">آدرس بالا بر اساس آدرس سایت واردشده ساخته می‌شود. کلید مخفی معمولاً فقط هنگام ساخت نمایش داده می‌شود؛ هر دو مقدار را همان موقع کپی کنید. این اطلاعات را برای کسی ارسال نکنید.</p>
       </div>:null}
     </div>
-    <p className="mt-2 text-sm" role="status">{connected?"اطلاعات اتصال ذخیره شده است؛ برای اطمینان از دسترسی، دریافت محصولات یا همگام‌سازی را اجرا کنید.":"اتصال هنوز تنظیم نشده است"}</p>
+    <div className="mt-3 rounded-xl border border-line p-3" aria-live="polite">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <span className={`inline-block h-2.5 w-2.5 rounded-full ${connected?"bg-emerald-500":"bg-red-500"}`}/>
+          <strong className="text-sm">{connected?"اتصال برقرار است":"اتصال برقرار نیست"}</strong>
+          <span className={`rounded-full px-2 py-1 text-xs ${connected?"bg-emerald-500/10 text-emerald-700":"bg-red-500/10 text-red-700"}`}>{connected?"Connected":"Disconnected"}</span>
+        </div>
+        <Btn tone="ghost" onClick={()=>void checkConnection()} disabled={connectionChecking}>{connectionChecking?"در حال بررسی...":"بررسی اتصال"}</Btn>
+      </div>
+      <p className="mt-2 text-xs text-muted">{connectionMessage||"برای بررسی دسترسی واقعی سایت، دکمه بررسی اتصال را بزنید."}</p>
+      {connectionCheckedAt?<p className="mt-1 text-xs text-muted">آخرین بررسی: {new Date(connectionCheckedAt).toLocaleString("fa-IR")}</p>:null}
+      <p className="mt-1 text-xs text-muted">آزمون با ارسال درخواست امن به REST API ووکامرس انجام می‌شود؛ صرف ذخیره بودن کلیدها به معنی برقرار بودن اتصال نیست.</p>
+    </div>
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <Field label="آدرس سایت"><input className={inputCls} type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://3food.ir"/></Field>
       <Field label="Consumer Key"><input className={inputCls} type="password" autoComplete="off" value={consumerKey} onChange={e=>setConsumerKey(e.target.value)}/></Field>
