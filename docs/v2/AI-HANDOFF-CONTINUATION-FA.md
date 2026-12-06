@@ -489,3 +489,11 @@ import { GrillApp } from "@/features/pos/app";
 - Commitها: `1ff348facc266353e2e4fefdb1e8e7e9d785dc1a`, `37d0666d83b1668146a155432aaabf834cd908e8`, `b10df50985aeb5b076ad2a4d318fa33af23f34dc`, `4e6fbc98046027dad31217b7004ac308acae1e55`.
 - گام بعد: استخراج محاسبه مصرف افزودنی‌ها و ledger موجودی، با حفظ transaction و ترتیب lockها.
 - تست/Build/lint/typecheck/CI اجرا نشده‌اند.
+
+
+### استخراج سرویس افزودنی‌های انتخابی و بازبینی دستی موجودی — 2026-12-06
+- `accumulate_order_option_ingredients()` در `private/services/recipe-cost.php` اضافه شد؛ validation گزینه‌ها، قیمت افزوده، label و aggregation مصرف مواد افزودنی را انجام می‌دهد.
+- `orders-create.php` و `orders-edit.php` از سرویس مشترک استفاده می‌کنند. Commitها: `428caffda0413a161e9a989fb028002566c231f5`, `be258c0b3ffb5c32eb9bbaf8e0936f7966179ce4`, `4143a63b0dbe57c2bcd3ffaf6d7ffc12eaa0d75e`.
+- مسیر دستی ingredient در `inventory-backup.php` به‌صورت محدود بررسی شد: manager + CSRF، transaction، row lock، delta validation، عدم اجازه موجودی منفی و audit دارد. در این فایل endpoint دستی product وجود ندارد؛ آن مسیر باید در records API/UI پیدا و بررسی شود.
+- ledger persistence/reversal هنوز داخل routeهاست؛ پیش از استخراج، باید ترتیب lockهای product/ingredient/customer و رفتار transaction در create/edit/cancel کنار هم بررسی شود.
+- هیچ تست، Build، lint، typecheck یا CI اجرا نشده است.
