@@ -269,6 +269,8 @@ function SmsGatewaySettingsPanel() {
         "Username present: "+report.usernamePresent,
         "API key present: "+report.apiKeyPresent,
         "Sender present: "+report.senderPresent,
+        "Service SMS ready: "+report.serviceReady,
+        "Standard SMS ready: "+report.standardReady,
         "Diagnosis: "+report.reason,
         "",
         "No credentials, API keys, recipient numbers, or message contents are included."
