@@ -268,7 +268,8 @@ if ($method === 'POST' && $path === '/orders') {
                 json_response(['ok'=>false,'error'=>'terminal_payment_not_approved','message'=>'برای ثبت پرداخت کارتی، تأیید معتبر کارتخوان با همین مبلغ الزامی است'],409);
             }
         }
-        // Lock product rows and ensure price, recipe and options did not change after quoting.
+        // Lock product rows in a stable order and ensure price, recipe and options did not change after quoting.
+        ksort($productSnapshots, SORT_STRING);
         $productLock = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'products' AND id = ? FOR UPDATE");
         foreach ($productSnapshots as $productId => $snapshotHash) {
             $productLock->execute([$productId]);
