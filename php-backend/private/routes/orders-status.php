@@ -87,21 +87,14 @@ if (preg_match('#^/orders/(\d+)/status$#', $path, $m) && $method === 'PATCH') {
             }
             $customerEffects = array_values(array_filter($effects, static fn(array $effect): bool => $effect['effect_type'] === 'customer'));
             foreach ($customerEffects as $effect) {
-                $customerLock = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'customers' AND id = ? FOR UPDATE");
-                $customerLock->execute([(string)$effect['resource_id']]);
-                $rawCustomer = $customerLock->fetchColumn();
-                $customer = is_string($rawCustomer) ? json_decode($rawCustomer, true) : null;
-                if (!is_array($customer)) throw new RuntimeException('Customer missing while reversing order ' . $id);
-                $restoredPoints = (int)($customer['points'] ?? 0) + (int)$effect['points_spent'];
-                if ($restoredPoints < (int)$effect['points_earned']) {
-                    $pdo->rollBack();
-                    json_response(['ok' => false, 'error' => 'loyalty_points_already_spent', 'message' => 'امتیاز حاصل از این سفارش قبلاً خرج شده است؛ برای جلوگیری از منفی‌شدن موجودی امتیاز، ابتدا حساب مشتری را بررسی کنید'], 409);
+                $reversal = reverse_customer_order_effect($pdo, $effect, (int)$actor['id']);
+                if (!$reversal['ok']) {
+                    if (($reversal['error'] ?? '') === 'loyalty_points_already_spent') {
+                        $pdo->rollBack();
+                        json_response(['ok' => false, 'error' => 'loyalty_points_already_spent', 'message' => 'امتیاز حاصل از این سفارش قبلاً خرج شده است؛ برای جلوگیری از منفی‌شدن موجودی امتیاز، ابتدا حساب مشتری را بررسی کنید'], 409);
+                    }
+                    throw new RuntimeException('Customer missing while reversing order ' . $id);
                 }
-                $customer['points'] = $restoredPoints - (int)$effect['points_earned'];
-                $customer['totalSpent'] = max(0, (int)($customer['totalSpent'] ?? 0) - (int)$effect['money_delta']);
-                $customer['visits'] = max(0, (int)($customer['visits'] ?? 0) - (int)$effect['visits_delta']);
-                $customerUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'customers' AND id = ?");
-                $customerUpdate->execute([json_encode($customer, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], (string)$effect['resource_id']]);
             }
             mark_order_effects_reversed($pdo, $effects, (int)$actor['id']);
         }
