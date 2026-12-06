@@ -161,26 +161,22 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
         $productSnapshots[$productId] = hash('sha256', (string)$productRaw);
         $productNeeds[$productId] = ($productNeeds[$productId] ?? 0) + (int)$line['qty'];
         // Apply the same strict server-side recipe validation as order creation;
-        // malformed legacy recipes must never silently bypass inventory deduction.
-        $recipe = $product['recipe'] ?? [];
-        if (($product['recipeMode'] ?? 'own') === 'inherit') {
-            $parentId = (string)($product['recipeParentProductId'] ?? '');
-            if ($parentId === '' || $parentId === $productId || !preg_match('/^[A-Za-z0-9_-]{1,100}$/D', $parentId)) {
-                json_response(['ok' => false, 'error' => 'invalid_recipe_parent', 'message' => 'محصول مادر رسپی معتبر نیست'], 409);
-            }
-            $parentStmt = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'products' AND id = ? LIMIT 1");
-            $parentStmt->execute([$parentId]);
-            $parentRaw = $parentStmt->fetchColumn();
-            $parent = is_string($parentRaw) ? json_decode($parentRaw, true) : null;
-            if (!is_array($parent) || ($parent['recipeMode'] ?? 'own') === 'inherit' || !is_array($parent['recipe'] ?? null)) {
-                json_response(['ok' => false, 'error' => 'invalid_recipe_parent', 'message' => 'رسپی محصول مادر معتبر نیست یا زنجیره ارث‌بری مجاز نیست'], 409);
-            }
+        // Keep route orchestration thin; validation and one-level inheritance live in the recipe service.
+        $resolvedRecipe = resolve_order_product_recipe($pdo, $product, $productId);
+        if (empty($resolvedRecipe['ok'])) {
+            json_response([
+                'ok' => false,
+                'error' => (string)($resolvedRecipe['error'] ?? 'invalid_product_recipe'),
+                'message' => (string)($resolvedRecipe['message'] ?? 'دستور ساخت محصول معتبر نیست'),
+            ], 409);
+        }
+        $recipe = $resolvedRecipe['recipe'];
+        if ($resolvedRecipe['parent_id'] !== null) {
+            $parentId = $resolvedRecipe['parent_id'];
+            $parentRaw = $resolvedRecipe['parent_raw'];
+            $parent = $resolvedRecipe['parent'];
             $productSnapshots[$parentId] = hash('sha256', (string)$parentRaw);
             $productsById[$parentId] = $parent;
-            $recipe = $parent['recipe'];
-        }
-        if (!is_array($recipe) || count($recipe) > 100) {
-            json_response(['ok' => false, 'error' => 'invalid_product_recipe', 'message' => 'دستور ساخت یکی از محصولات معتبر نیست'], 409);
         }
         foreach ($recipe as $recipeLine) {
             if (!is_array($recipeLine) || !is_string($recipeLine['ingredientId'] ?? null) ||
