@@ -279,18 +279,9 @@ if ($method === 'POST' && $path === '/orders') {
             }
         }
         if ($inventoryMode === 'deduct') {
-        // Product-level stock belongs to the POS. Keep it independent from ingredient inventory.
-        $productStockUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'products' AND id = ?");
-        foreach ($productNeeds as $productId => $quantity) {
-            $productLock->execute([$productId]);
-            $rawProduct = $productLock->fetchColumn();
-            $lockedProduct = is_string($rawProduct) ? json_decode($rawProduct, true) : null;
-            if (!is_array($lockedProduct)) throw new RuntimeException('Product missing while deducting stock');
-            $stock = (int)($lockedProduct['stock'] ?? 0) - (int)$quantity;
-            if ($stock < -1000000000 || $stock > 1000000000) throw new RuntimeException('Invalid product stock');
-            $lockedProduct['stock'] = $stock;
-            $productStockUpdate->execute([json_encode($lockedProduct, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $productId]);
-        }
+            $productStockDeltas = [];
+            foreach ($productNeeds as $productId => $quantity) $productStockDeltas[$productId] = -(int)$quantity;
+            apply_product_stock_deltas($pdo, $productStockDeltas, (int)$actor['id']);
         }
 
         $pointsToSpend = 0;
