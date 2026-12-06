@@ -1,0 +1,148 @@
+# نقشه معماری و مالکیت فایل‌ها — 3Food POS V2
+
+> این سند نقشه عملیاتی ساختار فعلی مخزن است؛ فهرست فایل‌ها بر اساس شاخه `main` در تاریخ 2026-12-06 تهیه شده است. این نقشه به معنی ایده‌آل یا نهایی بودن تمام مرزبندی‌های فعلی نیست. هر تغییر معماری باید به‌تدریج و با حفظ رفتار موجود انجام شود.
+
+## 1) مرزهای اصلی سیستم
+
+- **رابط کاربری (Frontend):** React + TypeScript در `src/`. مسئول نمایش، تعامل کاربر، وضعیت موقت رابط و فراخوانی API است.
+- **لایه ارتباط با سرور:** `src/lib/api/php-client.ts`. قرارداد HTTP سمت مرورگر با API PHP؛ نباید منطق تجاری یا دسترسی مستقیم دیتابیس در آن قرار گیرد.
+- **منطق و مدل مشترک Frontend:** `src/lib/pos/`. مدل داده، store و formatterهای دامنه.
+- **API عمومی:** `php-backend/public/api/index.php`. ورودی HTTP و dispatch؛ منطق هر قابلیت باید در ماژول route مربوط قرار بگیرد.
+- **منطق خصوصی Backend:** `php-backend/private/`. bootstrap، پیکربندی نمونه و route handlerها. فایل واقعی config و secrets نباید commit شوند.
+- **پایگاه داده:** `php-backend/schema.sql` برای نصب تازه و `php-backend/migrations/` برای ارتقای دیتابیس‌های موجود.
+- **ابزار و بسته‌بندی:** `scripts/`، `terminal-agent/` و workflowهای `.github/`.
+- **مستندات:** `docs/v2/` مرجع تصمیم‌ها، وضعیت کار، قراردادها و راهنمای توسعه V2.
+
+## 2) نقشه فایل‌های Frontend
+
+### نقطه ورود و مسیریابی
+| فایل | مسئولیت | قاعده تغییر |
+|---|---|---|
+| `src/main.tsx` | نقطه ورود برنامه | فقط bootstrap و اتصال provider/router؛ منطق صفحه اضافه نشود |
+| `src/router.tsx` | ساخت router | تغییر مسیرها با توجه به route tree |
+| `src/routeTree.gen.ts` | خروجی تولیدشده مسیرها | دستی ویرایش نشود؛ منبع تولید را تغییر دهید |
+| `src/routes/` | تعریف routeهای برنامه | route فقط اتصال مسیر به صفحه/قابلیت باشد |
+
+### قابلیت‌های POS
+| فایل | مسئولیت |
+|---|---|
+| `src/features/pos/app.tsx` | پوسته و هماهنگ‌کننده اصلی POS و جریان‌های اصلی رابط |
+| `src/features/pos/pos-data.ts` | داده/تعریف‌های مورد استفاده رابط POS |
+| `src/features/pos/bits.tsx` | اجزای کوچک و مشترک رابط POS |
+| `src/features/pos/auth-screens.tsx` | صفحات ورود و احراز هویت |
+| `src/features/pos/appearance-settings.tsx` | تنظیمات ظاهر |
+| `src/features/pos/settings-screen.tsx` | تنظیمات عمومی فروشگاه و تنظیمات اصلی |
+| `src/features/pos/sms-screen.tsx` | تنظیمات، رویدادها و کمپین پیامک |
+| `src/features/pos/woocommerce-settings.tsx` | تنظیمات و اتصال WooCommerce |
+| `src/features/pos/terminal-settings.tsx` | تنظیمات پایانه/کارتخوان |
+| `src/features/pos/codes-screen.tsx` | کدها و تخفیف‌ها |
+| `src/features/pos/customers-screen.tsx` | مشتریان |
+| `src/features/pos/expenses-screen.tsx` | هزینه‌ها |
+| `src/features/pos/reports-screen.tsx` | گزارش‌ها |
+| `src/features/pos/suppliers-screen.tsx` | تأمین‌کنندگان |
+| `src/features/pos/users-screen.tsx` | کاربران و نقش‌ها در رابط |
+| `src/features/pos/receipt.tsx` | نمایش/چاپ رسید |
+| `src/features/pos/receipt-qr.tsx` | QR رسید |
+
+### مدل و زیرساخت Frontend
+| فایل | مسئولیت |
+|---|---|
+| `src/lib/pos/model.ts` | نوع‌ها و مدل دامنه POS؛ تغییر مدل باید با API و ذخیره‌سازی هماهنگ شود |
+| `src/lib/pos/store.ts` | store و سازگاری state؛ محل تعریف قواعد UI تجاری جدید نیست |
+| `src/lib/pos/formatters.ts` | قالب‌بندی مقادیر |
+| `src/lib/api/php-client.ts` | ارتباط با API PHP و تبدیل درخواست/پاسخ |
+| `src/lib/appearance.tsx` | زیرساخت ظاهر و تم |
+| `src/lib/iranian-date.ts` | تاریخ شمسی |
+| `src/lib/xlsx-export.ts` | خروجی Excel |
+| `src/lib/error-component.tsx` | نمایش خطا |
+| `src/lib/multiplayer/` | قابلیت‌های همگام‌سازی/چندکاربره |
+| `src/lib/vendor/` | کدهای vendor؛ فقط با دلیل روشن تغییر کند |
+
+**قاعده مهم:** `app.tsx` در حال حاضر فایل هماهنگ‌کننده بزرگی است. قابلیت جدید را بدون ضرورت داخل آن انباشته نکنید. ابتدا مرزهای موجود را بررسی کنید؛ منطق مستقل را در فایل/ماژول دامنه خودش قرار دهید و فقط اتصال آن را در app نگه دارید. استخراج بخش‌های قدیمی از app باید تدریجی، قابل بازبینی و بدون تغییر رفتار باشد.
+
+## 3) نقشه Backend
+
+| مسیر | مسئولیت |
+|---|---|
+| `php-backend/public/api/index.php` | ورودی عمومی API، بررسی درخواست و dispatch |
+| `php-backend/private/api-bootstrap.php` | bootstrap مشترک API، توابع زیرساختی و اتصال سرویس‌ها |
+| `php-backend/private/routes/auth-users.php` | احراز هویت، کاربران و مجوزها |
+| `php-backend/private/routes/records-bootstrap.php` | دریافت/ذخیره داده‌ها و تنظیمات اصلی |
+| `php-backend/private/routes/orders.php` | تجمیع/مسیر سفارش‌ها |
+| `php-backend/private/routes/orders-create.php` | ثبت سفارش و اثرات تراکنشی آن |
+| `php-backend/private/routes/orders-edit.php` | ویرایش سفارش و بازگردانی/اعمال اثرات |
+| `php-backend/private/routes/orders-status.php` | تغییر وضعیت سفارش |
+| `php-backend/private/routes/appearance.php` | تنظیمات ظاهری |
+| `php-backend/private/routes/inventory-backup.php` | عملیات مرتبط با انبار و پشتیبان‌گیری |
+| `php-backend/private/routes/reports-sms.php` | گزارش‌ها و عملیات پیامکی |
+| `php-backend/private/routes/terminals.php` | پایانه‌های پرداخت |
+| `php-backend/private/routes/woocommerce.php` | اتصال و همگام‌سازی WooCommerce |
+| `php-backend/private/birthday-sms.php` و `birthday-sms-inbox.php` | پردازش پیامک‌های مناسبتی/ورودی |
+| `php-backend/private/config.example.php` | نمونه تنظیمات؛ فاقد اطلاعات محرمانه واقعی |
+
+### قواعد Backend
+- route handler فقط مسئول حوزه خودش باشد؛ توابع عمومی مشترک در bootstrap یا ماژول زیرساختی مناسب نگهداری شوند.
+- اعتبارسنجی، مجوز و محاسبات حساس در سرور انجام شود؛ به داده ارسالی مرورگر اعتماد نشود.
+- سفارش، پرداخت، موجودی و دفتر اثرات باید در تراکنش و با invariantهای فعلی سازگار بمانند.
+- خطاهای داخلی، SQL، مسیر فایل و secrets در پاسخ عمومی افشا نشوند.
+- API موجود یک قرارداد است؛ تغییر آن باید هم‌زمان در PHP، `php-client.ts` و مستند قرارداد ثبت شود.
+
+## 4) دیتابیس و ارتقا
+
+- `php-backend/schema.sql`: ساختار دیتابیس نصب تازه.
+- `php-backend/migrations/002-*.sql` تا `011-*.sql`: مهاجرت‌های نسخه‌دار موجود.
+- `php-backend/migrations/README-FA.md`: روش اجرای migrationها.
+
+قواعد:
+1. migration اعمال‌شده را ویرایش یا حذف نکنید؛ migration جدید با شماره بعدی بسازید.
+2. migration باید برای دیتابیس دارای داده واقعی امن و تا حد امکان قابل اجرای مجدد/تشخیص وضعیت باشد.
+3. تغییر schema نصب تازه و مسیر ارتقای نصب موجود را با هم هماهنگ کنید.
+4. migration مخرب، حذف ستون/داده یا تبدیل غیرقابل بازگشت نیازمند برنامه انتقال، backup و تأیید مالک است.
+5. مدل Frontend، payload API، schema و migration را یک مجموعه تغییر مرتبط در نظر بگیرید.
+
+## 5) ساختار هدف برای توسعه آینده
+
+این ساختار هدف تدریجی است، نه مجوز برای جابه‌جایی یک‌باره فایل‌ها:
+
+```text
+src/
+  features/
+    pos/
+      orders/
+      inventory/
+      products/
+      customers/
+      reports/
+      settings/
+      sms/
+      integrations/
+  lib/
+    api/
+    domain/
+    shared/
+php-backend/
+  public/api/
+  private/
+    routes/
+    services/
+    domain/
+  migrations/
+docs/
+  v2/
+```
+
+- ابتدا ماژول‌های جدید را با مرزبندی درست ایجاد کنید.
+- استخراج فایل‌های فعلی فقط وقتی انجام شود که یک تغییر واقعی به آن نیاز دارد یا بدهی فنی مانع توسعه شده است.
+- در هر استخراج، مسیر importها، قراردادها، رفتار و rollback را حفظ کنید.
+- از ایجاد پوشه‌های خالی یا معماری لایه‌ای نمایشی که استفاده واقعی ندارد خودداری کنید.
+
+## 6) مرجع‌های لازم قبل از تغییر
+
+1. `AGENTS.md` — قوانین اجباری عامل توسعه.
+2. `docs/v2/AI-DEVELOPMENT-RULES-FA.md` — روال کامل کار، ثبت اطلاعات و تحویل.
+3. همین فایل — مالکیت فایل‌ها و مرزبندی معماری.
+4. `docs/v2/IMPLEMENTATION-STATUS-FA.md` — وضعیت واقعی قابلیت‌ها و کارهای باز.
+5. `docs/v2/V2-PROJECT-HANDBOOK-FA.md` — تصمیم‌های محصول و فنی.
+6. قرارداد مرتبط مثل `docs/v2/php-api-client-contract.md` و راهنمای migration.
+
+در صورت تعارض، امنیت و قراردادهای عملیاتی اولویت دارند؛ تصمیم جدید محصول فقط با ثبت صریح در مستندات مرجع معتبر است.
