@@ -108,7 +108,7 @@ function resolve_order_product_recipe(PDO $pdo, array $product, string $productI
  * @return array{ok: bool, error?: string, message?: string}
  */
 function accumulate_order_recipe_ingredients(array &$ingredientNeeds, array $recipe, int $productQuantity): array {
-    if ($productQuantity < 1 || $productQuantity > 999 || !array_is_list($recipe) || count($recipe) > 100) {
+    if ($productQuantity < 1 || $productQuantity > 999 || !is_array($recipe) || count($recipe) > 100) {
         return ['ok' => false, 'error' => 'invalid_product_recipe', 'message' => 'دستور ساخت یکی از محصولات معتبر نیست'];
     }
     foreach ($recipe as $recipeLine) {
