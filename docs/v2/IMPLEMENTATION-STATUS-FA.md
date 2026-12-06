@@ -399,3 +399,13 @@
 - نتیجه ممیزی ماژول: نیازمند اصلاح؛ تفکیک service/domain هنوز انجام نشده است. ممیزی مشتری/وفاداری، race conditions و هم‌زمانی، تمامی policyهای موجودی و رفتار تغییر mode برای سفارش‌های قدیمی هنوز کامل نشده‌اند.
 - تست، Build، lint و CI اجرا نشده‌اند؛ صحت اجرایی تأیید نشده است.
 - قدم بعدی: ادامه ممیزی انبار/رسپی و مسیرهای تغییر دستی موجودی، سپس استخراج تدریجی serviceهای مستقل بدون تغییر API.
+
+
+## ممیزی محدود انبار و اتصال WooCommerce — 2026-12-06
+- مسیر `php-backend/private/routes/inventory-backup.php` بررسی شد؛ تغییر دستی موجودی مواد اولیه در endpoint مستقل `/ingredients/{id}/stock` با role manager، قفل ردیف، transaction و audit انجام می‌شود. بخش backup/restore همان فایل هنوز با endpoint موجودی هم‌مکان است و برای ممیزی/تفکیک جداگانه باقی می‌ماند.
+- فایل `php-backend/private/routes/woocommerce.php` بررسی شد؛ تنظیم credential رمزگذاری‌شده، HTTP request، catalog، mapping، conflict و sync در یک فایل تجمیع شده‌اند. از نظر مسئولیت فایل، این بخش نیازمند استخراج مرحله‌ای adapter و service است.
+- یافته رفتاری: sync ووکامرس همیشه stock POS را push می‌کرد، حتی وقتی `inventoryMode=sales_only` بود؛ این با معنای حالت «فقط شمارش فروش و گزارش‌گیری» سازگار نبود.
+- اصلاح: در حالت `sales_only` همگام‌سازی نام/قیمت و سایر اطلاعات کاتالوگ می‌تواند ادامه یابد اما push موجودی WooCommerce انجام نمی‌شود. در حالت `deduct` و `manual`، موجودی POS همچنان منبع sync باقی می‌ماند. پاسخ API نیز `stockSource=sales_only` را گزارش می‌کند.
+- Commitها: `7e4800dd69ce5ed8968d5412e58f515610adfd1e` و `438828ed48812b5d0449d84493d62cc54c8f351b`.
+- این بررسی و اصلاح به معنی ممیزی کامل انبار یا integration نیست؛ مسیر تغییر دستی موجودی محصول، رفتار mappingهای variation، retry و conflictهای هم‌زمان هنوز باید بررسی شوند.
+- تست، Build، lint و CI اجرا نشده‌اند؛ صحت اجرایی تأیید نشده است.
