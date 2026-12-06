@@ -588,6 +588,8 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
                 $orderUsage->execute([$id]);
                 $ledgerUsage = $pdo->prepare("SELECT 1 FROM pos_order_effects WHERE effect_type = 'product' AND resource_id = ? LIMIT 1");
                 $ledgerUsage->execute([$id]);
+                $recipeChildUsage = $pdo->prepare("SELECT 1 FROM pos_records WHERE resource = 'products' AND id <> ? AND JSON_UNQUOTE(JSON_EXTRACT(payload, '$.recipeParentProductId')) = ? LIMIT 1");
+                $recipeChildUsage->execute([$id, $id]);
                 $linksRaw = $pdo->query("SELECT payload FROM pos_records WHERE resource = 'system_meta' AND id = 'woocommerce_product_links' LIMIT 1")->fetchColumn();
                 $links = is_string($linksRaw) ? json_decode($linksRaw, true) : [];
                 $isWooCommerceLinked = false;
@@ -599,7 +601,7 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
                         }
                     }
                 }
-                if ($orderUsage->fetchColumn() !== false || $ledgerUsage->fetchColumn() !== false || $isWooCommerceLinked) {
+                if ($orderUsage->fetchColumn() !== false || $ledgerUsage->fetchColumn() !== false || $recipeChildUsage->fetchColumn() !== false || $isWooCommerceLinked) {
                     $pdo->rollBack();
                     json_response(['ok' => false, 'error' => 'product_has_history', 'message' => 'این محصول در سفارش‌ها، سوابق موجودی یا اتصال ووکامرس استفاده شده است؛ به‌جای حذف، آن را غیرفعال کنید'], 409);
                 }
