@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Btn, Card, Field, PageHeading, inputCls } from "./bits";
 import { money, uid, type DiscountCode } from "@/lib/pos/model";
+import { tehranDate } from "@/lib/pos/formatters";
 import { usePos } from "@/lib/pos/store";
 
 type CodesScreenProps = {
@@ -9,7 +10,8 @@ type CodesScreenProps = {
 };
 
 function emptyCode(): DiscountCode {
-  return { id: uid("d"), code: "", type: "percent", value: 10, maxDiscount: 50000, minOrder: 0, maxUses: 0, usedCount: 0, perCustomer: 1, startsAt: new Date().toISOString().slice(0, 10), endsAt: "2026-12-31", audience: "all" };
+  const today = tehranDate();
+  return { id: uid("d"), code: "", type: "percent", value: 10, maxDiscount: 50000, minOrder: 0, maxUses: 0, usedCount: 0, perCustomer: 1, startsAt: today, endsAt: `${today.slice(0, 4)}-12-31`, audience: "all" };
 }
 
 export function CodesScreen({ saveRecord, deleteRecord }: CodesScreenProps) {
@@ -51,7 +53,7 @@ export function CodesScreen({ saveRecord, deleteRecord }: CodesScreenProps) {
       ) : null}
         </Card>
       ))}
-      {draft && !discounts.some((item) => item.id === draft.id) ? {draft ? (
+      {draft && !discounts.some((item) => item.id === draft.id) ? (
         <Card>
           <div className="grid gap-2 sm:grid-cols-2">
             <Field label="کد"><input className={inputCls} value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value.toUpperCase() })} /></Field>
@@ -72,7 +74,8 @@ export function CodesScreen({ saveRecord, deleteRecord }: CodesScreenProps) {
           </div>
           <div className="mt-3 flex gap-2"><Btn onClick={() => { if (draft.code) void saveRecord("discounts", draft, () => saveDiscount(draft)).then((ok) => { if (ok) setDraft(null); }); }}>ذخیره</Btn><Btn tone="ghost" onClick={() => setDraft(null)}>بستن</Btn></div>
         </Card>
-      ) : null} : null}    </div>
+      ) : null}
+    </div>
   );
 }
 
