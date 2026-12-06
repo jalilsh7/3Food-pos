@@ -77,24 +77,11 @@ if (preg_match('#^/orders/(\d+)/status$#', $path, $m) && $method === 'PATCH') {
             }
             // Reverse only effects recorded for this order. FOR UPDATE plus the
             // order-row lock and reversed_at guard make this operation one-shot.
-            $effectsStmt = $pdo->prepare('SELECT id, effect_type, resource_id, quantity, points_spent, points_earned, money_delta, visits_delta FROM pos_order_effects WHERE order_id = ? AND reversed_at IS NULL ORDER BY effect_type, resource_id FOR UPDATE');
-            $effectsStmt->execute([$id]);
-            $effects = $effectsStmt->fetchAll();
-            $productQuantities = [];
-            foreach ($effects as $effect) {
-                if ($effect['effect_type'] !== 'product') continue;
-                $productId = (string)$effect['resource_id'];
-                $productQuantities[$productId] = ($productQuantities[$productId] ?? 0) + (int)$effect['quantity'];
-            }
+            $effects = lock_active_order_effects($pdo, $id);
+            $productQuantities = aggregate_order_effect_quantities($effects, 'product');
             apply_product_stock_deltas($pdo, $productQuantities, (int)$actor['id']);
-            $ingredientQuantities = [];
-            foreach ($effects as $effect) {
-                if ($effect['effect_type'] !== 'ingredient') continue;
-                $ingredientId = (string)$effect['resource_id'];
-                $ingredientQuantities[$ingredientId] = ($ingredientQuantities[$ingredientId] ?? 0.0) + (float)$effect['quantity'];
-            }
+            $ingredientQuantities = aggregate_order_effect_quantities($effects, 'ingredient');
             $ingredientIds = array_keys($ingredientQuantities);
-            sort($ingredientIds, SORT_STRING);
             $ingredientSelect = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'ingredients' AND id = ? FOR UPDATE");
             $ingredientUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'ingredients' AND id = ?");
             foreach ($ingredientIds as $ingredientId) {
@@ -131,12 +118,7 @@ if (preg_match('#^/orders/(\d+)/status$#', $path, $m) && $method === 'PATCH') {
                 $customerUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'customers' AND id = ?");
                 $customerUpdate->execute([json_encode($customer, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], (string)$effect['resource_id']]);
             }
-            if ($effects) {
-                $effectIds = array_map(static fn(array $effect): int => (int)$effect['id'], $effects);
-                $marks = implode(',', array_fill(0, count($effectIds), '?'));
-                $markStmt = $pdo->prepare("UPDATE pos_order_effects SET reversed_at = NOW(), reversed_by = ? WHERE id IN ($marks) AND reversed_at IS NULL");
-                $markStmt->execute(array_merge([(int)$actor['id']], $effectIds));
-            }
+            mark_order_effects_reversed($pdo, $effects, (int)$actor['id']);
         }
 
 
