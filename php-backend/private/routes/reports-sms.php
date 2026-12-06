@@ -342,6 +342,10 @@ if ($method === 'POST' && $path === '/sms/send') {
             json_response(['ok'=>false,'error'=>'status_template_mismatch','message'=>'الگوی فعال این وضعیت با شناسه یا تعداد متغیرهای ارسالی مطابقت ندارد؛ ارسال انجام نشد'],409);
         }
     }
+    // SmartSMS REST requires the approved opt-out suffix at the end of ordinary messages.
+    if ($bodyId === '' && $message !== '' && !preg_match('/لغو11$/u', rtrim($message))) {
+        $message = rtrim($message) . ' لغو11';
+    }
     if ($bodyId === '' && ($message === '' || utf8_length($message)>1000)) {
         json_response(['ok'=>false,'error'=>'invalid_sms','message'=>'متن پیامک معتبر نیست'],422);
     }
@@ -424,7 +428,7 @@ if ($method === 'POST' && $path === '/sms/send') {
             $accepted = $retStatus === 1 && $strStatus === 'ok' && $value !== '';
         }
         audit($pdo, (int)$actor['id'], 'sms_sent', 'sms', null, ['to'=>$to,'ok'=>$accepted,'mode'=>$bodyId!==''?'shared_service':($standardTest?'standard_test':'standard'),'body_id'=>$bodyId!==''?$bodyId:null,'event'=>$event]);
-        json_response(['ok'=>true,'sent'=>$accepted,'detail'=>$accepted?'پذیرش درخواست ارسال توسط سرویس ثبت شد':('پاسخ سرویس: '.substr($rawValue,0,180)),'providerResponse'=>$rawValue,'httpStatus'=>$httpStatus,'providerEndpoint'=>$bodyId!==''?'BaseServiceNumber':'SmartSMS/Send','mode'=>$bodyId!==''?'shared_service':'standard','bodyId'=>$bodyId!==''?$bodyId:null,'variableCount'=>count($variables)]);
+        json_response(['ok'=>true,'sent'=>$accepted,'detail'=>$accepted?'پذیرش درخواست ارسال توسط سرویس ثبت شد':('پاسخ سرویس: '.substr($rawValue,0,180)),'providerResponse'=>$rawValue,'effectiveText'=>$bodyId===''?$message:null,'httpStatus'=>$httpStatus,'providerEndpoint'=>$bodyId!==''?'BaseServiceNumber':'SmartSMS/Send','mode'=>$bodyId!==''?'shared_service':'standard','bodyId'=>$bodyId!==''?$bodyId:null,'variableCount'=>count($variables)]);
     } catch (Throwable $e) {
         error_log('[3Food POS] SMS provider request failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'sms_provider_unavailable','message'=>'ارتباط با سرویس پیامک برقرار نشد؛ وضعیت درخواست نامشخص است و ارسال مجدد خودکار انجام نشد'],502);
