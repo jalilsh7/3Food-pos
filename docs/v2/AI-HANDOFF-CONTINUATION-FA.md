@@ -445,3 +445,13 @@ import { GrillApp } from "@/features/pos/app";
 - در 2026-12-06 مسیر ویرایش سفارش اصلاح شد تا اثر موجودی محصول قبلی را بازگرداند، موجودی محصول جدید را مطابق inventoryMode اعمال کند و ledger جدید را ثبت کند. Commit: `635c188b4d3a2d4786e8207cb57fc1adb8549803`.
 - این اصلاح فقط با بازخوانی فایل از GitHub و کنترل وجود قطعات تغییر انجام شده؛ تست اجرایی نشده است.
 - قدم بعدی ممیزی: inventory/manual adjustments، resolver رسپی، محاسبه بهای تمام‌شده، و مرزهای service/domain سفارش. از refactor انبوه خودداری شود.
+
+
+### تکمیل ممیزی محدود انبار/WooCommerce — 2026-12-06
+
+- در `orders-edit.php` اثر موجودی محصول قبلی و جدید اصلاح شد؛ commit: `635c188b4d3a2d4786e8207cb57fc1adb8549803`.
+- در `woocommerce.php` وقتی `inventoryMode=sales_only` است، sync کاتالوگ ادامه دارد اما stock به WooCommerce push نمی‌شود؛ commitها: `7e4800dd69ce5ed8968d5412e58f515610adfd1e` و `438828ed48812b5d0449d84493d62cc54c8f351b`.
+- ماتریس ممیزی، نقشه معماری و Implementation Status برای یافته‌ها به‌روز شده‌اند.
+- هنوز adapter/service مستقل WooCommerce و service/domain مستقل سفارش ایجاد نشده‌اند؛ این‌ها بدهی معماری ثبت‌شده‌اند، نه کار تکمیل‌شده.
+- مسیر دستی تغییر موجودی محصول و بخش backup/restore هنوز ممیزی کامل نشده‌اند.
+- هیچ تست/Build/lint/CI اجرا نشده است.
