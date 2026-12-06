@@ -238,6 +238,12 @@ export const phpApi = {
       { method: "POST", csrf: true, body: { delta } },
     ),
 
+  adjustProductStock: <TItem extends { id: string }>(id: string, delta: number) =>
+    request<ApiEnvelope<{ item: TItem }>>(
+      `/products/${encodeURIComponent(id)}/stock`,
+      { method: "POST", csrf: true, body: { delta } },
+    ),
+
   deleteRecord: (resource: string, id: string) =>
     request<ApiEnvelope<Record<string, never>>>(
       `/records/${encodeURIComponent(resource)}?id=${encodeURIComponent(id)}`,
