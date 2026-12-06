@@ -56,3 +56,48 @@ function product_unit_cost(PDO $pdo, array $product, array $selectedOptionIds = 
     }
     return (int)round($baseCost+$optionCost);
 }
+
+/**
+ * Resolve and validate the effective recipe for an order line.
+ * Recipe inheritance is intentionally limited to one parent level.
+ *
+ * @return array{recipe: array, parent_id: ?string, parent_raw: ?string, parent: ?array}
+ */
+function resolve_order_product_recipe(PDO $pdo, array $product, string $productId): array {
+    $recipe = $product['recipe'] ?? [];
+    $parentId = null;
+    $parentRaw = null;
+    $parent = null;
+
+    if (($product['recipeMode'] ?? 'own') === 'inherit') {
+        $parentId = (string)($product['recipeParentProductId'] ?? '');
+        if ($parentId === '' || $parentId === $productId || !preg_match('/^[A-Za-z0-9_-]{1,100}$/D', $parentId)) {
+            return ['ok' => false, 'error' => 'invalid_recipe_parent', 'message' => 'محصول مادر رسپی معتبر نیست'];
+        }
+        $parentStmt = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'products' AND id = ? LIMIT 1");
+        $parentStmt->execute([$parentId]);
+        $parentRaw = $parentStmt->fetchColumn();
+        $parent = is_string($parentRaw) ? json_decode($parentRaw, true) : null;
+        if (!is_array($parent) || ($parent['recipeMode'] ?? 'own') === 'inherit' || !is_array($parent['recipe'] ?? null)) {
+            return ['ok' => false, 'error' => 'invalid_recipe_parent', 'message' => 'رسپی محصول مادر معتبر نیست یا زنجیره ارث‌بری مجاز نیست'];
+        }
+        $recipe = $parent['recipe'];
+    }
+
+    if (!is_array($recipe) || count($recipe) > 100) {
+        return ['ok' => false, 'error' => 'invalid_product_recipe', 'message' => 'دستور ساخت یکی از محصولات معتبر نیست'];
+    }
+    foreach ($recipe as $recipeLine) {
+        if (!is_array($recipeLine) || !is_string($recipeLine['ingredientId'] ?? null) ||
+            !preg_match('/^[A-Za-z0-9_-]{1,100}$/D', $recipeLine['ingredientId']) ||
+            !is_numeric($recipeLine['qty'] ?? null)) {
+            return ['ok' => false, 'error' => 'invalid_product_recipe', 'message' => 'دستور ساخت یکی از محصولات ناقص است؛ ابتدا منوی محصول را اصلاح کنید'];
+        }
+        $recipeQty = (float)$recipeLine['qty'];
+        if (!is_finite($recipeQty) || $recipeQty <= 0 || $recipeQty > 1000000 || round($recipeQty, 3) !== $recipeQty) {
+            return ['ok' => false, 'error' => 'invalid_product_recipe_quantity', 'message' => 'مقدار ماده اولیه در دستور ساخت معتبر نیست'];
+        }
+    }
+
+    return ['ok' => true, 'recipe' => $recipe, 'parent_id' => $parentId, 'parent_raw' => $parentRaw, 'parent' => $parent];
+}
