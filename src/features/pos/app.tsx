@@ -63,6 +63,16 @@ async function adjustCentralStock<TItem extends { id: string }>(id: string, delt
     return false;
   }
 }
+async function adjustProductStock(id: string, delta: number, commit: (item: Product) => void) {
+  try {
+    const result = await phpApi.adjustProductStock<Product>(id, delta);
+    commit(result.item);
+    return true;
+  } catch (error) {
+    window.alert(error instanceof Error ? error.message : "تغییر موجودی محصول در سرور انجام نشد");
+    return false;
+  }
+}
 async function deleteCentralRecord(resource: string, id: string, commit: () => void) {
   try {
     await phpApi.deleteRecord(resource, id);
@@ -1073,7 +1083,20 @@ function MenuScreen() {
         <Card key={p.id} className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div><p className="font-semibold">{p.name}</p><p className="text-sm text-muted">{money(p.price)} — تمام‌شده {money(p.cost)} — موجودی {Number(p.stock ?? 0).toLocaleString("fa-IR")}</p></div>
-            <div className="flex gap-2"><Btn tone="ghost" onClick={() => setDraft(p)}>ویرایش</Btn><Btn tone="ghost" onClick={() => void deleteCentralRecord("products", p.id, () => removeProduct(p.id))}>حذف</Btn></div>
+            <div className="flex flex-wrap gap-2">
+              <Btn tone="ghost" onClick={() => {
+                const raw = window.prompt("مقدار تغییر موجودی را وارد کنید؛ برای افزایش عدد مثبت و برای کاهش عدد منفی بنویسید.", "1");
+                if (raw === null) return;
+                const delta = Number(raw.trim());
+                if (!Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 1000000) {
+                  window.alert("مقدار باید عدد صحیح، غیرصفر و حداکثر یک میلیون باشد.");
+                  return;
+                }
+                void adjustProductStock(p.id, delta, (item) => saveProduct(item));
+              }}>تغییر موجودی</Btn>
+              <Btn tone="ghost" onClick={() => setDraft(p)}>ویرایش</Btn>
+              <Btn tone="ghost" onClick={() => void deleteCentralRecord("products", p.id, () => removeProduct(p.id))}>حذف</Btn>
+            </div>
           </div>
           {draft && draft.id === p.id ? (
         <Card>
@@ -1082,7 +1105,7 @@ function MenuScreen() {
             <Field label="دسته"><select className={inputCls} value={draft.categoryId} onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
             <Field label="قیمت فروش"><input className={inputCls} type="number" value={draft.price} onChange={(e) => setDraft({ ...draft, price: Number(e.target.value) })} /></Field>
             <Field label="قیمت تمام‌شده"><input className={inputCls} type="number" value={draft.cost} onChange={(e) => setDraft({ ...draft, cost: Number(e.target.value) })} /></Field>
-            <Field label="موجودی مستقل صندوق"><input className={inputCls} type="number" min="0" step="1" value={draft.stock ?? 0} onChange={(e) => setDraft({ ...draft, stock: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></Field>
+            <p className="text-sm text-muted sm:col-span-2">موجودی فعلی: {Number(draft.stock ?? 0).toLocaleString("fa-IR")} — برای تغییر موجودی از دکمه «تغییر موجودی» در کارت محصول استفاده کنید.</p>
           </div>
           <label className="flex items-center gap-2 text-sm sm:col-span-2">
             <input type="checkbox" checked={draft.active} onChange={(e) => setDraft({ ...draft, active: e.target.checked })} />
@@ -1171,7 +1194,7 @@ function MenuScreen() {
             <Field label="دسته"><select className={inputCls} value={draft.categoryId} onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
             <Field label="قیمت فروش"><input className={inputCls} type="number" value={draft.price} onChange={(e) => setDraft({ ...draft, price: Number(e.target.value) })} /></Field>
             <Field label="قیمت تمام‌شده"><input className={inputCls} type="number" value={draft.cost} onChange={(e) => setDraft({ ...draft, cost: Number(e.target.value) })} /></Field>
-            <Field label="موجودی مستقل صندوق"><input className={inputCls} type="number" min="0" step="1" value={draft.stock ?? 0} onChange={(e) => setDraft({ ...draft, stock: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></Field>
+            <p className="text-sm text-muted sm:col-span-2">موجودی فعلی: {Number(draft.stock ?? 0).toLocaleString("fa-IR")} — برای تغییر موجودی از دکمه «تغییر موجودی» در کارت محصول استفاده کنید.</p>
           </div>
           <label className="flex items-center gap-2 text-sm sm:col-span-2">
             <input type="checkbox" checked={draft.active} onChange={(e) => setDraft({ ...draft, active: e.target.checked })} />
