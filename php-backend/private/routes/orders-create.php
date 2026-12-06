@@ -329,32 +329,23 @@ if ($method === 'POST' && $path === '/orders') {
 
         $shortagePolicy = in_array(($inventorySettings['stockPolicy'] ?? 'warn_and_allow'), ['block','warn_and_allow','allow_negative'], true) ? $inventorySettings['stockPolicy'] : 'warn_and_allow';
 
-        if ($inventoryMode === 'deduct') {
-        // Lock ingredients in a stable order to reduce deadlocks between concurrent checkouts.
-        ksort($ingredientNeeds, SORT_STRING);
-        // Lock and deduct every recipe ingredient in the same transaction as order creation.
-        $ingredientSelect = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'ingredients' AND id = ? FOR UPDATE");
-        $ingredientUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'ingredients' AND id = ?");
-        foreach ($ingredientNeeds as $ingredientId => $needed) {
-            $ingredientSelect->execute([$ingredientId]);
-            $rawIngredient = $ingredientSelect->fetchColumn();
-            $ingredient = is_string($rawIngredient) ? json_decode($rawIngredient, true) : null;
-            if (!is_array($ingredient)) {
-                $pdo->rollBack();
-                json_response(['ok' => false, 'error' => 'ingredient_not_found', 'message' => 'یکی از مواد اولیه دستور محصول در انبار پیدا نشد'], 409);
-            }
-            $available = (float)($ingredient['stock'] ?? 0);
-            if ($shortagePolicy === 'block' && $available < $needed) {
-                $pdo->rollBack();
-                json_response(['ok' => false, 'error' => 'ingredient_stock_shortage', 'message' => 'موجودی یکی از مواد اولیه برای ثبت سفارش کافی نیست'], 409);
-            }
-            $ingredient['stock'] = round($available - $needed, 3);
-            $ingredientUpdate->execute([
-                json_encode($ingredient, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
-                (int)$actor['id'],
-                $ingredientId,
-            ]);
-        }
+        $ingredientStockResult = apply_ingredient_stock_effects(
+            $pdo,
+            [],
+            $inventoryMode === 'deduct' ? $ingredientNeeds : [],
+            (int)$actor['id'],
+            $shortagePolicy
+        );
+        if (!$ingredientStockResult['ok']) {
+            $pdo->rollBack();
+            $shortage = ($ingredientStockResult['error'] ?? '') === 'ingredient_stock_shortage';
+            json_response([
+                'ok' => false,
+                'error' => $shortage ? 'ingredient_stock_shortage' : 'ingredient_not_found',
+                'message' => $shortage
+                    ? 'موجودی یکی از مواد اولیه برای ثبت سفارش کافی نیست'
+                    : 'یکی از مواد اولیه دستور محصول در انبار پیدا نشد',
+            ], 409);
         }
 
         // Capture recipe cost only after every affected ingredient row is locked.
