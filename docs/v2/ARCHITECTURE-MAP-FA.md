@@ -161,3 +161,10 @@ docs/
 - `private/services/recipe-cost.php` اکنون علاوه بر محاسبه بهای تمام‌شده، resolver رسپی، aggregation رسپی پایه و aggregation افزودنی‌های انتخابی را ارائه می‌کند. مسیرهای create/edit نتیجه سرویس را به قیمت، برچسب سفارش و snapshot وصل می‌کنند.
 - ثبت و reverse کردن ledger اثرات موجودی هنوز در routeهای سفارش قرار دارد و در این مرحله استخراج نشده است؛ این کار به بررسی یکپارچه ترتیب قفل‌های product/ingredient/customer و مرز transaction نیاز دارد.
 - مسیر دستی تغییر موجودی مواد اولیه در `routes/inventory-backup.php` با نقش manager، CSRF، تراکنش، `SELECT ... FOR UPDATE`، کنترل مقدار و عدم منفی‌شدن موجودی و audit محافظت شده است. در همین فایل endpoint دستی محصول وجود ندارد؛ مسیر محصول باید جداگانه در API رکوردها و UI ردیابی شود.
+
+
+### مالکیت موجودی محصول — 2026-12-06
+- مالک تغییر دستی موجودی محصول: endpoint POST /products/{id}/stock در routes/inventory-backup.php؛ این مسیر manager-only، CSRF-protected و transaction/row-lock/audit based است.
+- records-bootstrap.php مالک ذخیره مشخصات محصول است، نه تغییر موجودی؛ برای محصول موجود مقدار stock را از رکورد قفل‌شده حفظ می‌کند و برای محصول جدید مقدار صفر می‌نویسد.
+- UI منو تغییر موجودی را به‌عنوان عملیات مستقل نمایش می‌دهد و از phpApi.adjustProductStock استفاده می‌کند. قرارداد مسیر در docs/v2/php-api-client-contract.md ثبت شده است.
+- موجودی منفی می‌تواند از سیاست فروش/کمبود قبلی باقی بماند؛ افزایش دستی می‌تواند آن را به‌تدریج اصلاح کند، اما کاهش دستی اجازه ایجاد موجودی منفی جدید نمی‌دهد.
