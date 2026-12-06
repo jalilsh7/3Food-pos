@@ -5,7 +5,10 @@ require_once dirname(__DIR__) . '/services/woocommerce-client.php';
 if ($path === '/woocommerce/settings' && $method === 'GET') {
     require_role($pdo,['manager']);
     $cfg = threefood_wc_read($pdo,(string)$config['app_key']);
-    json_response(['ok'=>true,'connected'=>!empty($cfg['url']) && !empty($cfg['key']) && !empty($cfg['secret']),'url'=>(string)($cfg['url']??''),'hasCredentials'=>!empty($cfg['key'])&&!empty($cfg['secret'])]);
+    $configured=!empty($cfg['url']) && !empty($cfg['key']) && !empty($cfg['secret']);
+    $connected=false;
+    if($configured){try{threefood_wc_request($cfg,'GET','products?per_page=1');$connected=true;}catch(Throwable $e){$connected=false;}}
+    json_response(['ok'=>true,'connected'=>$connected,'configured'=>$configured,'url'=>(string)($cfg['url']??''),'hasCredentials'=>!empty($cfg['key'])&&!empty($cfg['secret'])]);
 }
 if ($path === '/woocommerce/settings' && $method === 'POST') {
     $actor = require_role($pdo,['manager']); require_csrf(); $body=request_json();
