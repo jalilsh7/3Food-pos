@@ -26,7 +26,7 @@ export function CustomersScreen({ role, saveRecord }: CustomersScreenProps) {
       .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
     : [];
   return (
-    <div className="space-y-3">
+    <div className="pos-customers-screen space-y-3">
       <PageHeading title="باشگاه مشتریان" description="اعضا، سوابق خرید و امتیازهای وفاداری را مدیریت کنید." />
       <p className="text-sm text-muted">سطوح عضویت: نقره از {Number(settings.loyaltySilverPoints??500).toLocaleString("fa-IR")} امتیاز ({settings.loyaltySilverDiscount??3}٪)، طلا از {Number(settings.loyaltyGoldPoints??1500).toLocaleString("fa-IR")} ({settings.loyaltyGoldDiscount??5}٪)، پلاتین از {Number(settings.loyaltyPlatinumPoints??4000).toLocaleString("fa-IR")} ({settings.loyaltyPlatinumDiscount??8}٪).</p>
       {role === "manager" ? (
