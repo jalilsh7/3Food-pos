@@ -281,6 +281,11 @@ if ($method === 'POST' && $path === '/orders') {
     }
     try {
         $pdo->beginTransaction();
+        $inventorySettingsStmt = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'settings' AND id = 'main' LIMIT 1");
+        $inventorySettingsStmt->execute();
+        $inventorySettingsRaw = $inventorySettingsStmt->fetchColumn();
+        $inventorySettings = is_string($inventorySettingsRaw) ? json_decode($inventorySettingsRaw, true) : [];
+        $inventoryMode = in_array(($inventorySettings['inventoryMode'] ?? 'deduct'), ['deduct','manual','sales_only'], true) ? $inventorySettings['inventoryMode'] : 'deduct';
 
         if($payment==='card'){
             $terminalPaymentLock=$pdo->prepare("SELECT id FROM pos_terminal_payments WHERE id=? AND created_by=? AND amount=? AND status='approved' AND order_id IS NULL FOR UPDATE");
@@ -300,6 +305,7 @@ if ($method === 'POST' && $path === '/orders') {
                 json_response(['ok' => false, 'error' => 'product_changed_requote', 'message' => 'اطلاعات یا قیمت یکی از محصولات تغییر کرده است؛ سبد را دوباره محاسبه کنید'], 409);
             }
         }
+        if ($inventoryMode === 'deduct') {
         // Product-level stock belongs to the POS. Keep it independent from ingredient inventory.
         $productStockUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'products' AND id = ?");
         foreach ($productNeeds as $productId => $quantity) {
@@ -311,6 +317,7 @@ if ($method === 'POST' && $path === '/orders') {
             if ($stock < -1000000000 || $stock > 1000000000) throw new RuntimeException('Invalid product stock');
             $lockedProduct['stock'] = $stock;
             $productStockUpdate->execute([json_encode($lockedProduct, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $productId]);
+        }
         }
 
         $pointsToSpend = 0;
@@ -355,12 +362,9 @@ if ($method === 'POST' && $path === '/orders') {
             $discountUpdate->execute([json_encode($lockedDiscount, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $discountRecordId]);
         }
 
-        $stockSettingsStmt = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'settings' AND id = 'main' LIMIT 1");
-        $stockSettingsStmt->execute();
-        $stockSettingsRaw = $stockSettingsStmt->fetchColumn();
-        $stockSettings = is_string($stockSettingsRaw) ? json_decode($stockSettingsRaw, true) : [];
-        $shortagePolicy = in_array(($stockSettings['stockPolicy'] ?? 'warn_and_allow'), ['block','warn_and_allow','allow_negative'], true) ? $stockSettings['stockPolicy'] : 'warn_and_allow';
+        $shortagePolicy = in_array(($inventorySettings['stockPolicy'] ?? 'warn_and_allow'), ['block','warn_and_allow','allow_negative'], true) ? $inventorySettings['stockPolicy'] : 'warn_and_allow';
 
+        if ($inventoryMode === 'deduct') {
         // Lock ingredients in a stable order to reduce deadlocks between concurrent checkouts.
         ksort($ingredientNeeds, SORT_STRING);
         // Lock and deduct every recipe ingredient in the same transaction as order creation.
@@ -385,6 +389,7 @@ if ($method === 'POST' && $path === '/orders') {
                 (int)$actor['id'],
                 $ingredientId,
             ]);
+        }
         }
 
         // Capture recipe cost only after every affected ingredient row is locked.
@@ -474,11 +479,13 @@ if ($method === 'POST' && $path === '/orders') {
         // Persist the exact stock and loyalty effects so cancellation can reverse
         // them once, inside the same transaction as the status change.
         $effectInsert = $pdo->prepare('INSERT INTO pos_order_effects (order_id, effect_type, resource_id, quantity, points_spent, points_earned, money_delta, visits_delta) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+        if ($inventoryMode === 'deduct') {
         foreach ($ingredientNeeds as $ingredientId => $needed) {
             if ((float)$needed > 0) $effectInsert->execute([$id, 'ingredient', $ingredientId, round((float)$needed, 3), 0, 0, 0, 0]);
         }
         foreach ($productNeeds as $productId => $quantity) {
             if ((int)$quantity > 0) $effectInsert->execute([$id, 'product', $productId, (int)$quantity, 0, 0, 0, 0]);
+        }
         }
         if ($customerId !== '') {
             $effectInsert->execute([$id, 'customer', $customerId, 0, $pointsToSpend, $pointsEarned, (int)$totals['total'], 1]);
