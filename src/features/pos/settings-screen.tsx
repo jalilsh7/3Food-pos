@@ -108,7 +108,7 @@ export function SettingsScreen({ saveRecord }: { saveRecord: <T extends { id: st
     }
   }
   return (
-    <div className="space-y-4">
+    <div className="pos-settings-screen space-y-4">
       <PageHeading title="تنظیمات فروشگاه" description="ظاهر سامانه، اطلاعات فروشگاه، فیش‌پرینتر و پشتیبان‌گیری را پیکربندی کنید." />
       <AppearanceSettingsPanel />
       <TerminalSettingsPanel />
