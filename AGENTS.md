@@ -1,34 +1,46 @@
-# 3Food POS — repository instructions
+# دستورالعمل عامل‌های توسعه — 3Food POS V2
 
-## Deployment architecture
-- This repository's deployment target is shared cPanel hosting.
-- The browser application is a static React/Vite SPA built from `src/main.tsx`.
-- The backend is the same-origin PHP API under `php-backend/public/api`, served at `/api/v1`.
-- The production data store is MySQL. Do not reintroduce Neon, PostgreSQL, PGLite, Better Auth, TanStack Start server functions, or a hosted authentication broker into the cPanel runtime.
-- Authentication is handled by the PHP API with secure server-side sessions. Keep session cookies HttpOnly; keep CSRF state in memory; never persist passwords, session IDs, setup tokens, CSRF tokens, or API secrets in browser storage.
+این فایل برای تمام ربات‌ها و توسعه‌دهندگان اجباری است. قبل از هر تغییر، `docs/v2/AI-DEVELOPMENT-RULES-FA.md` و `docs/v2/ARCHITECTURE-MAP-FA.md` را بخوان.
 
-## Platform independence
-- Do not add Grok, App Builder, PreviewHostBridge, preview-host identity, injected scripts, platform OAuth, or platform-specific runtime dependencies.
-- Do not load scripts, stylesheets, fonts, or application code from third-party CDNs. Bundle required assets locally.
-- Optional integrations (such as the configured SMS provider) must remain opt-in, server-side, and disabled unless explicitly configured by the operator.
-- Keep legacy migration/reference code out of the active browser import graph. The `build:cpanel` command audits that graph and the generated output.
+## محدوده مخزن
+- این مخزن فقط V2 است؛ شاخه مرجع توسعه `main` است.
+- فقط `main` را تغییر بده؛ branchهای دیگر را تغییر یا حذف نکن.
+- محیط استقرار cPanel/LiteSpeed، رابط React/Vite استاتیک، API هم‌مبدأ PHP و دیتابیس MySQL است.
+- Node فقط برای توسعه/build/CI است؛ runtime هاست به Node وابسته نشود.
 
-## Build and verification
-- Use `npm ci` for reproducible dependency installation.
-- Use `npm run typecheck`, `npm test`, and `npm run lint` before declaring source changes verified.
-- Use `npm run build:cpanel` to create and audit the standalone cPanel deployment package.
-- PHP changes must pass PHP syntax checks and the MySQL/API integration checks in `.github/workflows/php-migration-checks.yml`.
-- Never claim tests, browser checks, or a production deployment succeeded unless the corresponding tool output confirms it.
+## معماری و جداسازی
+- مسئولیت هر ماژول را حفظ کن؛ UI، منطق دامنه، API، persistence و integration را در یک فایل ادغام نکن.
+- کد جدید را در ماژول مستقل و نزدیک به حوزه خودش قرار بده؛ فایل‌های مرکزی مثل `app.tsx` و `api-bootstrap.php` را بی‌دلیل بزرگ‌تر نکن.
+- قبل از تغییر/حذف فایل، importها، callerها، routeها و workflowها را بررسی کن.
+- ماژول‌های جدید باید قابل توسعه و قابل تعویض باشند؛ integrationها به هسته POS گره سخت نخورند.
+- refactor گسترده یا جابه‌جایی انبوه فایل‌ها بدون نیاز واقعی و ثبت برنامه انجام نشود.
+- نقشه مالکیت فایل‌ها در `docs/v2/ARCHITECTURE-MAP-FA.md` مرجع است و با تغییر ساختار باید به‌روز شود.
 
-## Data and deployment safety
-- Never request or commit production credentials, `private/config.php`, setup tokens, app keys, or database passwords.
-- Do not change the live cPanel files or production database as part of repository cleanup.
-- Preserve the PHP API contract, database migrations, role-based authorization, backup/restore safeguards, and order/stock transaction invariants.
-- Do not delete migrations or historical data paths merely because they are not part of the browser bundle.
-- Keep generated route metadata aligned with the actual files under `src/routes`; the cPanel app is a client-rendered SPA, not a TanStack Start server application.
+## قواعد داده و امنیت
+- منطق حساس سفارش، پرداخت، موجودی، مجوز و اعتبارسنجی در سرور مرجع است.
+- قرارداد Frontend/API/Backend را هماهنگ نگه دار.
+- migrationهای اعمال‌شده را ویرایش یا حذف نکن؛ migration جدید شماره‌دار بساز و `schema.sql` و مستندات را هماهنگ کن.
+- رفتار نصب‌های قبلی، داده‌ها، تراکنش‌ها و دفتر اثرات سفارش را حفظ کن.
+- secrets و config واقعی هرگز commit یا log نشوند؛ فایل private از وب در دسترس نباشد.
+- فارسی، RTL، تاریخ شمسی و UX ساده حفظ شوند.
 
-## Change discipline
-- Prefer small, reviewable commits on a dedicated branch.
-- Trace imports and callers before deleting modules or dependencies.
-- When a dependency is only used by isolated legacy tooling, prove that with the source graph and test/build results before removing it.
-- Keep Persian UI copy and right-to-left layout intact.
+## روند اجباری
+1. وضعیت `main` و commit جاری را بررسی کن.
+2. README، این فایل، دو دستورالعمل معماری/عامل و مستندات مرتبط را بخوان.
+3. فایل‌های واقعی و تمام callerهای مرتبط را بررسی کن.
+4. تغییر را کوچک، ماژولار و قابل بازبینی انجام بده.
+5. پس از هر بسته، `IMPLEMENTATION-STATUS-FA.md` و `AI-HANDOFF-CONTINUATION-FA.md` و مستند تخصصی مربوط را به‌روز کن.
+6. ثبت کن: هدف، فایل‌های تغییرکرده و دلیل، رفتار قبل/بعد، API، migration، default و سازگاری، تصمیم معماری، ریسک، موارد باز، تست‌های اجراشده/نشده و commit SHA.
+7. ادعای تست/Build/استقرار موفق بدون خروجی واقعی ممنوع است.
+
+## تست و استقرار
+- بدون درخواست صریح مالک، تست، build، lint، CI، deployment یا تغییر هاست زنده اجرا نکن.
+- اگر اجرا نشد، واضح بنویس صحت اجرایی تأیید نشده است.
+- استقرار production فقط با تأیید مالک، backup و برنامه rollback مجاز است.
+
+## مستندات مرجع
+- `docs/v2/AI-DEVELOPMENT-RULES-FA.md` — روال کامل و قالب ثبت هر بسته
+- `docs/v2/ARCHITECTURE-MAP-FA.md` — نقشه فایل‌به‌فایل و مرزبندی ماژول‌ها
+- `docs/v2/IMPLEMENTATION-STATUS-FA.md` — وضعیت و تاریخچه فنی
+- `docs/v2/AI-HANDOFF-CONTINUATION-FA.md` — تحویل ادامه کار
+- `docs/v2/V2-PROJECT-HANDBOOK-FA.md` — تصمیم‌های پایدار محصول و فنی
