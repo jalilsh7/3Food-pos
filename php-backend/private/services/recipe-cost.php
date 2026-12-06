@@ -126,3 +126,72 @@ function accumulate_order_recipe_ingredients(array &$ingredientNeeds, array $rec
     }
     return ['ok' => true];
 }
+
+/**
+ * Validate selected product options and aggregate their ingredient consumption.
+ * Keeps option pricing/labels and legacy option ID handling shared by create/edit.
+ *
+ * @return array{ok: bool, error?: string, message?: string, price_delta?: int, labels?: array, option_ids?: array}
+ */
+function accumulate_order_option_ingredients(array &$ingredientNeeds, $productOptions, $rawOptionIds, int $productQuantity): array {
+    if ($productQuantity < 1 || $productQuantity > 999 || !is_array($rawOptionIds) || count($rawOptionIds) > 30) {
+        return ['ok' => false, 'error' => 'invalid_product_option'];
+    }
+
+    $validOptions = [];
+    foreach ((is_array($productOptions) ? $productOptions : []) as $option) {
+        if (!is_array($option) || !isset($option['id'])) continue;
+        $optionPrice = filter_var($option['price'] ?? 0, FILTER_VALIDATE_INT);
+        if ($optionPrice === false) continue;
+        $validOption = [
+            'price' => $optionPrice,
+            'name' => substr((string)($option['name'] ?? ''), 0, 120),
+        ];
+        $optionIngredientId = trim((string)($option['ingredientId'] ?? ''));
+        if ($optionIngredientId !== '') {
+            $optionIngredientQty = $option['ingredientQty'] ?? null;
+            if (!preg_match('/^[A-Za-z0-9_-]{1,100}$/D', $optionIngredientId) ||
+                !is_numeric($optionIngredientQty) || !is_finite((float)$optionIngredientQty) ||
+                (float)$optionIngredientQty <= 0 || (float)$optionIngredientQty > 1000000 ||
+                round((float)$optionIngredientQty, 3) !== (float)$optionIngredientQty) {
+                return ['ok' => false, 'error' => 'invalid_product_option_ingredient', 'message' => 'مصرف ماده اولیه گزینه محصول معتبر نیست'];
+            }
+            $validOption['ingredientId'] = $optionIngredientId;
+            $validOption['ingredientQty'] = (float)$optionIngredientQty;
+        }
+        $validOptions[(string)$option['id']] = $validOption;
+    }
+
+    $optionIds = array_map('strval', $rawOptionIds);
+    if (count($optionIds) !== count(array_unique($optionIds))) {
+        return ['ok' => false, 'error' => 'duplicate_product_option'];
+    }
+
+    $priceDelta = 0;
+    $optionLabels = [];
+    $selectedIngredientNeeds = [];
+    foreach ($optionIds as $optionId) {
+        if (!array_key_exists($optionId, $validOptions)) {
+            return ['ok' => false, 'error' => 'invalid_product_option'];
+        }
+        $selectedOption = $validOptions[$optionId];
+        $priceDelta += $selectedOption['price'];
+        $optionLabels[] = $selectedOption['name'];
+        if (!empty($selectedOption['ingredientId'])) {
+            $ingredientId = $selectedOption['ingredientId'];
+            $selectedIngredientNeeds[$ingredientId] = ($selectedIngredientNeeds[$ingredientId] ?? 0) +
+                ($selectedOption['ingredientQty'] * $productQuantity);
+        }
+    }
+
+    foreach ($selectedIngredientNeeds as $ingredientId => $needed) {
+        $ingredientNeeds[$ingredientId] = ($ingredientNeeds[$ingredientId] ?? 0) + $needed;
+    }
+
+    return [
+        'ok' => true,
+        'price_delta' => $priceDelta,
+        'labels' => $optionLabels,
+        'option_ids' => $optionIds,
+    ];
+}
