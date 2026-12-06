@@ -603,3 +603,11 @@ import { GrillApp } from "@/features/pos/app";
 - ریسک داده تاریخی: سفارش فاقد `unitCost` به `products.cost` فعلی fallback می‌کند؛ product category نیز از دسته فعلی محصول resolve می‌شود؛ فروش محصول/دسته قبل از تخصیص تخفیف است و جمع آن لزوماً برابر فروش خالص نیست.
 - Excel و print از server summary استفاده می‌کنند؛ صفحه مستقل هزینه‌ها باقی است. Commitهای route: `fa07e898288a818515050bc77ca4a49de63a778d`, `fc5e56cabb39facd3177412890d9ee94c8ae9954`, `e30030094cc3b3475ab6e78a4463242334c21950`.
 - سورس fetch و بازخوانی شد؛ هیچ تست، PHP lint، Build، typecheck یا CI اجرا نشده است.
+
+
+### ممیزی کد تخفیف — 2026-12-06
+- order create/edit از قواعد سروری، قفل `FOR UPDATE`، سقف کل و سقف هر مشتری با ledger `pos_discount_redemptions` استفاده می‌کنند؛ cancel/edit redemption را در transaction برگشت می‌دهند.
+- سقف هر مشتری فقط برای `customer_id` اعمال می‌شود و برای سفارش مهمان قابل enforce نیست.
+- `codes-screen.tsx` شرط JSX فرم ایجاد کد اصلاح شد؛ تاریخ شروع پیش‌فرض Tehran و تاریخ پایان انتهای همان سال است. Commit: `6e7ea85286493c52038e82ab141956a43a4e1ede`.
+- کار باز بعدی: یکتایی code پس از trim/uppercase باید در backend هنگام ذخیره enforce شود؛ lookup فعلی با پیمایش رکوردها اولین کد هم‌نام را انتخاب می‌کند.
+- سورس fetch شد؛ تست/Build/lint/typecheck/CI اجرا نشده است.
