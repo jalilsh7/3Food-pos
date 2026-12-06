@@ -552,3 +552,11 @@ import { GrillApp } from "@/features/pos/app";
 
 
 - تکمیل اعتبارسنجی ledger: مقدار effect محصول باید عدد صحیح باشد؛ مقدار اعشاری خراب/ناسازگار در زمان تجمیع رد می‌شود. Commit: 829c62e04669656cbbcfe43f1f2ba16b4b17c756.
+
+
+### استخراج سرویس مشترک دفتر موجودی مواد اولیه — 2026-12-06
+- private/services/ingredient-stock-ledger.php اضافه شد. تابع apply_ingredient_stock_effects ابتدا اثرهای بازگشتی قبلی را اعمال می‌کند، سپس مصرف جدید را بررسی/اعمال می‌کند؛ همه ردیف‌ها با شناسه مرتب و FOR UPDATE قفل می‌شوند و تابع transaction را commit/rollback نمی‌کند.
+- orders-create.php کسر مواد و policy کمبود را به سرویس سپرد؛ orders-edit.php بازگردانی اثر قبلی و مصرف جدید را در یک مرحله اتمیک انجام می‌دهد؛ orders-status.php در لغو، اثر مواد را با همان سرویس برمی‌گرداند.
+- محاسبه بهای تمام‌شده پس از قفل/اعمال مواد باقی مانده تا مقدارگذاری تاریخی سفارش با همان snapshot انبار انجام شود.
+- Commitها: e585e87f30bbb8067d56cdd0a95aa95c97828c25 (service)، c79dae27592ddd7290c491c26f1865be4a0cf957 (bootstrap)، 8743fa7ac3fee1a952b74e70df3c264f5d090915 (create)، 6360e71b0f45150e50ec9cd8ff048a17f6b3495d (edit)، 647cbd632e92754925836be24a90a581bb5aca8e (cancel).
+- بازبینی فقط با خواندن سورس انجام شده؛ تست تراکنش، رقابت هم‌زمان، Build و CI اجرا نشده‌اند.
