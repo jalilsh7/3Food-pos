@@ -15,6 +15,8 @@ export type Product = {
   stock?: number;
   options: Option[];
   recipe: RecipeLine[];
+  recipeMode?: "own" | "inherit";
+  recipeParentProductId?: string;
   active: boolean;
 };
 
