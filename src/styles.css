@@ -954,3 +954,46 @@ button.bg-ink:hover {
   .pos-orders-screen > .pos-card { padding: 0.9rem; }
   .pos-sales-screen { gap: 0.8rem; }
 }
+
+
+/* Secondary workspace screens — consistent section rhythm and content density. */
+.pos-customers-screen,
+.pos-reports-screen,
+.pos-expenses-screen,
+.pos-settings-screen,
+.pos-sms-screen,
+.pos-users-screen { min-width: 0; }
+.pos-customers-screen > *,
+.pos-reports-screen > *,
+.pos-expenses-screen > *,
+.pos-settings-screen > *,
+.pos-sms-screen > *,
+.pos-users-screen > * { min-width: 0; }
+.pos-customers-screen > .pos-card,
+.pos-reports-screen > .pos-card,
+.pos-expenses-screen > .pos-card,
+.pos-settings-screen > .pos-card,
+.pos-sms-screen > .pos-card,
+.pos-users-screen > .pos-card { overflow-wrap: anywhere; }
+.pos-customers-screen .grid,
+.pos-reports-screen .grid,
+.pos-expenses-screen .grid,
+.pos-settings-screen .grid,
+.pos-sms-screen .grid,
+.pos-users-screen .grid { min-width: 0; }
+.pos-reports-screen [id="print-root"] { background: transparent; }
+.pos-expenses-screen form,
+.pos-settings-screen form,
+.pos-sms-screen form,
+.pos-users-screen form { align-items: end; }
+.pos-customers-screen .pos-card,
+.pos-users-screen .pos-card { padding: 1.15rem; }
+.pos-sms-screen .pos-card { padding: 1.2rem; }
+@media (max-width: 640px) {
+  .pos-customers-screen .pos-card,
+  .pos-users-screen .pos-card,
+  .pos-sms-screen .pos-card { padding: 0.9rem; }
+  .pos-expenses-screen form,
+  .pos-settings-screen form,
+  .pos-sms-screen form { gap: 0.65rem; }
+}
