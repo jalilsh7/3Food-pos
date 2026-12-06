@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { phpApi, type AppearanceSettings } from "@/lib/api/php-client";
 // eslint-disable-next-line react-refresh/only-export-components
-export const DEFAULT_APPEARANCE: AppearanceSettings = { primary:"#14532d",secondary:"#0f766e",mode:"light",fontFamily:"byekan",fontSize:15,cardRadius:16,buttonRadius:12,logoUrl:null };
+export const DEFAULT_APPEARANCE: AppearanceSettings = { brandName:"صندوق فروشگاهی",primary:"#14532d",secondary:"#0f766e",mode:"light",fontFamily:"byekan",fontSize:15,cardRadius:16,buttonRadius:12,logoUrl:null };
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const APPEARANCE_PRESETS = [
@@ -19,6 +19,11 @@ const AppearanceContext=createContext<AppearanceContextValue|null>(null);
 function safeColor(value:string,fallback:string){return /^#[0-9a-f]{6}$/i.test(value)?value:fallback;}
 function applyAppearance(s:AppearanceSettings){
  const root=document.documentElement,dark=s.mode==="dark";
+ const brand=(s.brandName||"صندوق فروشگاهی").trim()||"صندوق فروشگاهی";
+ document.title=brand;
+ const icon=document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+ if(icon&&s.logoUrl)icon.href=s.logoUrl;
+ else if(icon)icon.href="/favicon.svg";
  const secondary=safeColor(s.secondary,DEFAULT_APPEARANCE.secondary);
  const resolvedSecondary=dark&&secondary.toLowerCase()===DEFAULT_APPEARANCE.secondary?"#5eead4":secondary;
  root.style.colorScheme=dark?"dark":"light";
