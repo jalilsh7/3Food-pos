@@ -23,6 +23,7 @@ import { CodesScreen } from "./codes-screen";
 import { CustomersScreen } from "./customers-screen";
 import { ReportsScreen } from "./reports-screen";
 import { SettingsScreen } from "./settings-screen";
+import { WooCommerceReportsScreen } from "./woocommerce-reports-screen";
 import { hydratePosFromServer, resetPosForRole, type ExpenseCategory, type ServerBootstrap } from "./pos-data";
 
 const DEFAULT_EXPENSE_CATEGORIES: ExpenseCategory[] = [
@@ -86,7 +87,7 @@ async function deleteCentralRecord(resource: string, id: string, commit: () => v
 
 const INITIAL_RENDER_TIME = Date.now();
 
-type View = "pos" | "orders" | "menu" | "stock" | "customers" | "reports" | "expenses" | "sms" | "users" | "settings";
+type View = "pos" | "orders" | "menu" | "stock" | "customers" | "reports" | "site-reports" | "expenses" | "sms" | "users" | "settings";
 
 const NAV: { id: View; label: string; icon: typeof ShoppingBag; roles: Role[] }[] = [
   { id: "pos", label: "فروش", icon: ShoppingBag, roles: ["manager", "cashier"] },
@@ -95,6 +96,7 @@ const NAV: { id: View; label: string; icon: typeof ShoppingBag; roles: Role[] }[
   { id: "stock", label: "انبار", icon: Warehouse, roles: ["manager"] },
   { id: "customers", label: "باشگاه و تخفیف", icon: Users, roles: ["manager", "cashier"] },
   { id: "reports", label: "گزارش", icon: LayoutDashboard, roles: ["manager"] },
+  { id: "site-reports", label: "گزارش‌های سایت", icon: LayoutDashboard, roles: ["manager"] },
   { id: "expenses", label: "هزینه‌ها", icon: ClipboardList, roles: ["manager"] },
 
   { id: "sms", label: "پیامک", icon: MessageSquare, roles: ["manager"] },
@@ -230,7 +232,16 @@ export function GrillApp() {
 
 function PosWorkspace({ allowed, initialView, role, sessionError }: { allowed: typeof NAV; initialView: View; role: Role; sessionError: string }) {
   const [view, setView] = useState<View>(initialView);
-  const current = allowed.some((n) => n.id === view) ? view : allowed[0]?.id ?? "orders";
+  const [woocommerceConnected, setWoocommerceConnected] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const check = () => void phpApi.getWooCommerceSettings().then(r => { if(active) setWoocommerceConnected(!!r.connected); }).catch(() => { if(active) setWoocommerceConnected(false); });
+    check();
+    const timer = window.setInterval(check, 30000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
+  const visibleAllowed = allowed.filter(n => n.id !== "site-reports" || woocommerceConnected);
+  const current = visibleAllowed.some((n) => n.id === view) ? view : visibleAllowed[0]?.id ?? "orders";
   return (
     <div className="pos-layout mx-auto grid w-full max-w-[1600px] min-w-0 gap-4 px-3 py-4 sm:px-5 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-6 lg:px-7 lg:py-7">
       <nav className="pos-nav min-w-0 lg:sticky lg:top-[92px] lg:flex lg:h-[calc(100vh-116px)] lg:flex-col">
@@ -239,7 +250,7 @@ function PosWorkspace({ allowed, initialView, role, sessionError }: { allowed: t
           <p className="mt-1 text-sm font-extrabold">دسترسی سریع</p>
         </div>
         <div className="pos-nav-list flex min-w-0 gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
-          {allowed.map((n) => {
+          {visibleAllowed.map((n) => {
             const Icon = n.icon;
             const on = current === n.id;
             return (
@@ -264,6 +275,7 @@ function PosWorkspace({ allowed, initialView, role, sessionError }: { allowed: t
         {current === "stock" ? <StockScreen /> : null}
         {current === "customers" ? <ClubAndDiscountsScreen role={role} saveRecord={saveCentralRecord} deleteRecord={deleteCentralRecord} /> : null}
         {current === "reports" ? <ReportsScreen loadCategories={loadExpenseCategories} saveRecord={saveCentralRecord} deleteRecord={deleteCentralRecord} /> : null}
+        {current === "site-reports" && woocommerceConnected ? <WooCommerceReportsScreen /> : null}
         {current === "expenses" ? <ExpensesScreen loadCategories={loadExpenseCategories} saveRecord={saveCentralRecord} deleteRecord={deleteCentralRecord} /> : null}
         {current === "sms" ? <SmsScreen sendRaw={sendRaw} saveCentralRecord={saveCentralRecord} /> : null}
         {current === "users" ? <UsersScreen /> : null}
