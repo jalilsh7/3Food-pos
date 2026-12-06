@@ -162,3 +162,11 @@ php -l public/api/index.php
 - قفل snapshot محصول در create/edit نیز با شناسه مرتب‌شده انجام می‌شود. ترتیب کلی محصول پیش از مواد اولیه در چرخه موجودی حفظ شده است.
 - Commitها: cf5725f2ae9b5d88014f26f1e13fe0129b632a9e (service)، 01e92d26ca455c681eedf398c21217840c46ad3f (bootstrap)، 458feb62efa2812abbe2fc935ef1c5768b9cf979 (create)، 752c1aa615d22b61cf164e0d66216f19215c430e (edit)، f87a2d6ba133e9215100e42250375603483a4607 (cancel)، bc81b388a805511ec996fd08d0894604712d0ec2 و e1905084627494b05a3538cbe46cd3687ce796bc (مرتب‌سازی snapshot locks)، 2d15404225ead687e34f5b94008564b3b27a9a87 (اعتبارسنجی service).
 - این refactor با بازخوانی سورس کنترل شده است؛ هیچ تست، build، lint، typecheck یا CI اجرا نشده و رقابت هم‌زمان MySQL تأیید نشده است.
+
+
+### استخراج سرویس مشترک دفتر اثرهای سفارش — 2026-12-06
+- فایل private/services/order-effects-ledger.php اضافه شد: قفل اثرهای فعال سفارش، تجمیع مقدار effectهای ingredient/product، ثبت effectهای موجودی برای create/edit و علامت‌گذاری برگشت اثرها در edit/cancel.
+- orders-create.php، orders-edit.php و orders-status.php از توابع مشترک استفاده می‌کنند. درج اثر customer همچنان در route باقی مانده تا منطق امتیاز/مبلغ/مراجعه به‌صورت ناخواسته تغییر نکند.
+- تابع‌ها تراکنش را commit نمی‌کنند؛ مالکیت transaction همچنان با route سفارش است. lock rowها و تغییر موجودی نیز در همان تراکنش انجام می‌شود.
+- Commitها: f1b9c0efe2522150ee35e827c23c9da055880fa6 (service)، d90f9527b38b000c3ffae0b031c94202b677b104 (bootstrap)، fac94fd0666e2d698c85f2414db9c9494ed2a878 (create)، 38c60fc9694e51400a4912a691e305dcdcd85482 (edit)، a15eca48634e701a4afc31ec0649f0ca89f0e1eb (cancel).
+- این refactor با بازخوانی سورس کنترل شده؛ هیچ تست، build، lint، typecheck یا CI اجرا نشده است.
