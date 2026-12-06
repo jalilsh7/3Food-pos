@@ -25,7 +25,8 @@ export function AppearanceSettingsPanel(){
    })}
   </div>
  </div>
- <div className="grid gap-3 sm:grid-cols-2">\n <Field label="نام نمایشی بالای صندوق و عنوان تب مرورگر"><input className={inputCls} maxLength={80} value={settings.brandName} onChange={e=>update({brandName:e.target.value})} placeholder="مثلاً صندوق فروشگاهی"/></Field>
+ <div className="grid gap-3 sm:grid-cols-2">
+ <Field label="نام نمایشی بالای صندوق و عنوان تب مرورگر"><input className={inputCls} maxLength={80} value={settings.brandName} onChange={e=>update({brandName:e.target.value})} placeholder="مثلاً صندوق فروشگاهی"/></Field>
  <Field label="رنگ اصلی"><div className="flex items-center gap-3"><input aria-label="رنگ اصلی" type="color" value={settings.primary} onChange={e=>update({primary:e.target.value})} className="h-11 w-16 cursor-pointer rounded-lg border border-line bg-surface p-1"/><span className="text-xs text-muted">{settings.primary}</span></div></Field>
  <Field label="رنگ مکمل"><div className="flex items-center gap-3"><input aria-label="رنگ مکمل" type="color" value={settings.secondary} onChange={e=>update({secondary:e.target.value})} className="h-11 w-16 cursor-pointer rounded-lg border border-line bg-surface p-1"/><span className="text-xs text-muted">{settings.secondary}</span></div></Field>
  <Field label="حالت نمایش"><select className={inputCls} value={settings.mode} onChange={e=>update({mode:e.target.value as AppearanceSettings["mode"]})}><option value="light">روشن</option><option value="dark">تیره</option></select></Field>
