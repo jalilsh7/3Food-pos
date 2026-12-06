@@ -363,10 +363,10 @@ if ($method === 'POST' && $path === '/sms/send') {
         $fields = ['username'=>$username,'password'=>$apiKey,'to'=>$to,'text'=>implode(';',array_map('strval',$variables)),'bodyId'=>$bodyId];
     } elseif ($standardTest) {
         // Settings test is deliberately pinned to the customer's ordinary dedicated sender line.
-        $endpoint = 'https://rest.payamak-panel.com/api/SendSMS/SendSMS';
+        $endpoint = 'https://rest.payamak-panel.com/api/SmartSMS/Send';
         $fields = ['username'=>$username,'password'=>$apiKey,'to'=>$to,'from'=>$sender,'text'=>$message,'isFlash'=>'false'];
     } else {
-        $endpoint = 'https://rest.payamak-panel.com/api/SendSMS/SendSMS';
+        $endpoint = 'https://rest.payamak-panel.com/api/SmartSMS/Send';
         $fields = ['username'=>$username,'password'=>$apiKey,'to'=>$to,'from'=>$sender,'text'=>$message,'isFlash'=>'false'];
     }
     $requestBody = http_build_query($fields, '', '&', PHP_QUERY_RFC3986);
@@ -392,11 +392,15 @@ if ($method === 'POST' && $path === '/sms/send') {
             // Docs: RetStatus=1, StrRetStatus=Ok and Value is a numeric record ID > 15 digits.
             $accepted = $retStatus === 1 && $strStatus === 'ok' && ctype_digit($value) && strlen($value)>15;
         } elseif ($httpOk) {
-            $numeric = (int)preg_replace('/[^0-9-]/', '', $rawValue);
-            $accepted = $numeric > 0;
+            $decoded = json_decode($rawValue, true);
+            $value = is_array($decoded) ? trim((string)($decoded['Value'] ?? '')) : '';
+            $retStatus = is_array($decoded) ? (int)($decoded['RetStatus'] ?? 0) : 0;
+            $strStatus = is_array($decoded) ? strtolower(trim((string)($decoded['StrRetStatus'] ?? ''))) : '';
+            // SmartSMS REST docs: accepted requests return RetStatus=1, StrRetStatus=Ok and a non-empty Value ID.
+            $accepted = $retStatus === 1 && $strStatus === 'ok' && $value !== '';
         }
         audit($pdo, (int)$actor['id'], 'sms_sent', 'sms', null, ['to'=>$to,'ok'=>$accepted,'mode'=>$bodyId!==''?'shared_service':($standardTest?'standard_test':'standard'),'body_id'=>$bodyId!==''?$bodyId:null,'event'=>$event]);
-        json_response(['ok'=>true,'sent'=>$accepted,'detail'=>$accepted?'پذیرش درخواست ارسال توسط سرویس ثبت شد':('پاسخ سرویس: '.substr($rawValue,0,180)),'providerResponse'=>$rawValue,'httpStatus'=>isset($http_response_header[0])?(int)preg_replace('/^HTTP\\/\\S+\\s+(\\d{3}).*/','$1',$http_response_header[0]):null,'providerEndpoint'=>$bodyId!==''?'BaseServiceNumber':'SendSMS','mode'=>$bodyId!==''?'shared_service':'standard','bodyId'=>$bodyId!==''?$bodyId:null,'variableCount'=>count($variables)]);
+        json_response(['ok'=>true,'sent'=>$accepted,'detail'=>$accepted?'پذیرش درخواست ارسال توسط سرویس ثبت شد':('پاسخ سرویس: '.substr($rawValue,0,180)),'providerResponse'=>$rawValue,'httpStatus'=>isset($http_response_header[0])?(int)preg_replace('/^HTTP\\/\\S+\\s+(\\d{3}).*/','$1',$http_response_header[0]):null,'providerEndpoint'=>$bodyId!==''?'BaseServiceNumber':'SmartSMS/Send','mode'=>$bodyId!==''?'shared_service':'standard','bodyId'=>$bodyId!==''?$bodyId:null,'variableCount'=>count($variables)]);
     } catch (Throwable $e) {
         error_log('[3Food POS] SMS provider request failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'sms_provider_unavailable','message'=>'ارتباط با سرویس پیامک برقرار نشد؛ وضعیت درخواست نامشخص است و ارسال مجدد خودکار انجام نشد'],502);
