@@ -507,3 +507,6 @@
 - تابع‌ها تراکنش را commit نمی‌کنند؛ مالکیت transaction همچنان با route سفارش است. lock rowها و تغییر موجودی نیز در همان تراکنش انجام می‌شود.
 - Commitها: f1b9c0efe2522150ee35e827c23c9da055880fa6 (service)، d90f9527b38b000c3ffae0b031c94202b677b104 (bootstrap)، fac94fd0666e2d698c85f2414db9c9494ed2a878 (create)، 38c60fc9694e51400a4912a691e305dcdcd85482 (edit)، a15eca48634e701a4afc31ec0649f0ca89f0e1eb (cancel).
 - این refactor با بازخوانی سورس کنترل شده؛ هیچ تست، build، lint، typecheck یا CI اجرا نشده است.
+
+
+- تکمیل اعتبارسنجی ledger: مقدار effect محصول باید عدد صحیح باشد؛ مقدار اعشاری خراب/ناسازگار در زمان تجمیع رد می‌شود. Commit: 829c62e04669656cbbcfe43f1f2ba16b4b17c756.
