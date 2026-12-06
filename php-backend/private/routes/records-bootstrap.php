@@ -28,8 +28,8 @@ if ($method === 'GET' && $path === '/bootstrap') {
             // Provider credentials must never be returned by the POS data API.
             if ($resource === 'settings') {
                 unset($value['smsUser'], $value['smsKey'], $value['smsFrom']);
-                // Legacy stock policies must never disable sales in V2.
-                $value['stockPolicy'] = 'warn_and_allow';
+                // Preserve the manager-selected ingredient shortage policy.
+                if (!in_array(($value['stockPolicy'] ?? 'warn_and_allow'), ['block', 'warn_and_allow', 'allow_negative'], true)) $value['stockPolicy'] = 'warn_and_allow';
             }
             // Cashiers need current stock for checkout warnings, but never ingredient cost data.
             if ($resource === 'ingredients' && $user['role'] === 'cashier') {
@@ -307,8 +307,8 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
                 (!is_string($item['stockPolicy']) || !in_array($item['stockPolicy'], $allowedStockPolicies, true))) {
                 json_response(['ok' => false, 'error' => 'invalid_stock_policy', 'message' => 'سیاست موجودی انتخاب‌شده معتبر نیست'], 422);
             }
-            // Legacy values are accepted for compatibility, but V2 always warns and allows.
-            $item['stockPolicy'] = 'warn_and_allow';
+            // Preserve a valid manager-selected policy; default older installations safely.
+            $item['stockPolicy'] = $item['stockPolicy'] ?? 'warn_and_allow';
             if (array_key_exists('taxPercent', $item)) {
                 if (!is_numeric($item['taxPercent']) || !is_finite((float)$item['taxPercent']) ||
                     (float)$item['taxPercent'] < 0 || (float)$item['taxPercent'] > 100) {
