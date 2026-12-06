@@ -32,7 +32,12 @@ export function WooCommerceSettingsPanel() {
   const [search,setSearch]=useState("");
   const [selection,setSelection]=useState<Record<string,string>>({});
   const [note,setNote]=useState("");
-  const [showKeyGuide,setShowKeyGuide]=useState(false);\n  const [syncDirection,setSyncDirection]=useState<"woo_to_pos"|"pos_to_woo"|"both">("both");\n  const [autoSync,setAutoSync]=useState(false);\n  const [syncInterval,setSyncInterval]=useState(60);\n  const [syncFields,setSyncFields]=useState<string[]>(["name","price"]);\n  const [syncSettingsBusy,setSyncSettingsBusy]=useState(false);
+  const [showKeyGuide,setShowKeyGuide]=useState(false);
+  const [syncDirection,setSyncDirection]=useState<"woo_to_pos"|"pos_to_woo"|"both">("both");
+  const [autoSync,setAutoSync]=useState(false);
+  const [syncInterval,setSyncInterval]=useState(60);
+  const [syncFields,setSyncFields]=useState<string[]>(["name","price"]);
+  const [syncSettingsBusy,setSyncSettingsBusy]=useState(false);
   async function checkConnection(){
     if(connectionChecking)return;
     setConnectionChecking(true);setConnectionMessage("");
