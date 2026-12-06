@@ -189,41 +189,24 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
         $basePrice = filter_var($product['price'] ?? null, FILTER_VALIDATE_INT);
         if ($basePrice === false || $basePrice < 0) json_response(['ok' => false, 'error' => 'invalid_product_price'], 409);
         $unitPrice = $basePrice;
-        $validOptions = [];
-        foreach (($product['options'] ?? []) as $option) {
-            if (!is_array($option) || !isset($option['id'])) continue;
-            $optionPrice = filter_var($option['price'] ?? 0, FILTER_VALIDATE_INT);
-            if ($optionPrice === false) continue;
-            $validOption = ['price' => $optionPrice, 'name' => substr((string)($option['name'] ?? ''), 0, 120)];
-            $optionIngredientId = trim((string)($option['ingredientId'] ?? ''));
-            if ($optionIngredientId !== '') {
-                $optionIngredientQty = $option['ingredientQty'] ?? null;
-                if (!preg_match('/^[A-Za-z0-9_-]{1,100}$/D', $optionIngredientId) ||
-                    !is_numeric($optionIngredientQty) || !is_finite((float)$optionIngredientQty) ||
-                    (float)$optionIngredientQty <= 0 || (float)$optionIngredientQty > 1000000 ||
-                    round((float)$optionIngredientQty, 3) !== (float)$optionIngredientQty) {
-                    json_response(['ok' => false, 'error' => 'invalid_product_option_ingredient', 'message' => 'مصرف ماده اولیه گزینه محصول معتبر نیست'], 409);
-                }
-                $validOption['ingredientId'] = $optionIngredientId;
-                $validOption['ingredientQty'] = (float)$optionIngredientQty;
-            }
-            $validOptions[(string)$option['id']] = $validOption;
+        $optionResult = accumulate_order_option_ingredients(
+            $ingredientNeeds,
+            $product['options'] ?? [],
+            $line['optionIds'] ?? [],
+            (int)$line['qty']
+        );
+        if (empty($optionResult['ok'])) {
+            $optionError = (string)($optionResult['error'] ?? 'invalid_product_option');
+            $optionStatus = $optionError === 'invalid_product_option_ingredient' ? 409 : 422;
+            json_response([
+                'ok' => false,
+                'error' => $optionError,
+                'message' => (string)($optionResult['message'] ?? ''),
+            ], $optionStatus);
         }
-        $rawOptionIds = $line['optionIds'] ?? [];
-        if (!is_array($rawOptionIds) || count($rawOptionIds) > 30) json_response(['ok' => false, 'error' => 'invalid_product_option'], 422);
-        $optionIds = array_map('strval', $rawOptionIds);
-        if (count($optionIds) !== count(array_unique($optionIds))) json_response(['ok' => false, 'error' => 'duplicate_product_option'], 422);
-        $optionLabels = [];
-        foreach ($optionIds as $optionId) {
-            if (!array_key_exists($optionId, $validOptions)) json_response(['ok' => false, 'error' => 'invalid_product_option'], 422);
-            $selectedOption = $validOptions[$optionId];
-            $unitPrice += $selectedOption['price'];
-            $optionLabels[] = $selectedOption['name'];
-            if (!empty($selectedOption['ingredientId'])) {
-                $ingredientId = $selectedOption['ingredientId'];
-                $ingredientNeeds[$ingredientId] = ($ingredientNeeds[$ingredientId] ?? 0) + ($selectedOption['ingredientQty'] * (int)$line['qty']);
-            }
-        }
+        $optionIds = $optionResult['option_ids'];
+        $optionLabels = $optionResult['labels'];
+        $unitPrice += $optionResult['price_delta'];
         if ($unitPrice < 0 || $unitPrice > 100000000000) json_response(['ok' => false, 'error' => 'invalid_order_item_price'], 422);
         if (isset($line['unitPrice']) && (!is_numeric($line['unitPrice']) || (float)$line['unitPrice'] !== (float)$unitPrice)) json_response(['ok' => false, 'error' => 'price_changed', 'message' => 'قیمت محصول تغییر کرده است؛ سبد را تازه‌سازی کنید'], 409);
         $serverSubtotal += $unitPrice * (int)$line['qty'];
