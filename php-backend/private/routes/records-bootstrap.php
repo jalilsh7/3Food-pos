@@ -367,11 +367,12 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
             $currentProductRaw = $currentProductStmt->fetchColumn();
             if ($currentProductRaw !== false) {
                 $currentProduct = is_string($currentProductRaw) ? json_decode($currentProductRaw, true) : null;
-                if (!is_array($currentProduct) || !is_numeric($currentProduct['stock'] ?? null)) {
+                if (!is_array($currentProduct) ||
+                    (array_key_exists('stock', $currentProduct) && (!is_numeric($currentProduct['stock']) || floor((float)$currentProduct['stock']) !== (float)$currentProduct['stock']))) {
                     $pdo->rollBack();
                     json_response(['ok' => false, 'error' => 'product_record_invalid', 'message' => 'اطلاعات موجودی محصول معتبر نیست؛ ابتدا نسخه پشتیبان را بررسی کنید'], 409);
                 }
-                $item['stock'] = (int)$currentProduct['stock'];
+                $item['stock'] = (int)($currentProduct['stock'] ?? 0);
             } else {
                 // New products start at zero; opening stock is entered separately.
                 $item['stock'] = 0;
