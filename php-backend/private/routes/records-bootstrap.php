@@ -490,6 +490,60 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
                 unset($item['cost'], $item['unitCost']);
             }
         }
+        $discountWrite = $resource === 'discounts' && $actor['role'] === 'manager';
+        if ($discountWrite) {
+            $code = strtoupper(trim((string)($item['code'] ?? '')));
+            $type = (string)($item['type'] ?? '');
+            $value = $item['value'] ?? null;
+            $audience = (string)($item['audience'] ?? 'all');
+            $startsAt = trim((string)($item['startsAt'] ?? ''));
+            $endsAt = trim((string)($item['endsAt'] ?? ''));
+            $integerFields = [];
+            foreach (['maxDiscount', 'minOrder', 'maxUses', 'perCustomer'] as $field) {
+                $parsed = filter_var($item[$field] ?? 0, FILTER_VALIDATE_INT);
+                if ($parsed === false || $parsed < 0 || $parsed > 100000000000) {
+                    json_response(['ok' => false, 'error' => 'invalid_discount_config', 'message' => 'مقادیر محدودیت کد تخفیف معتبر نیست'], 422);
+                }
+                $integerFields[$field] = $parsed;
+            }
+            $validDate = static function(string $date): bool {
+                if ($date === '') return true;
+                if (!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/D', $date)) return false;
+                $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+                return $parsed instanceof DateTimeImmutable && $parsed->format('Y-m-d') === $date;
+            };
+            if (!preg_match('/^[A-Z0-9_-]{1,64}$/D', $code) ||
+                !in_array($type, ['percent', 'fixed'], true) ||
+                !is_numeric($value) || !is_finite((float)$value) || (float)$value <= 0 ||
+                ($type === 'percent' && (float)$value > 100) ||
+                !in_array($audience, ['all', 'club', 'bronze', 'silver', 'gold', 'platinum'], true) ||
+                !$validDate($startsAt) || !$validDate($endsAt) ||
+                ($startsAt !== '' && $endsAt !== '' && $endsAt < $startsAt)) {
+                json_response(['ok' => false, 'error' => 'invalid_discount_config', 'message' => 'کد، نوع، مقدار، مخاطب یا بازه اعتبار تخفیف معتبر نیست'], 422);
+            }
+            $item['code'] = $code;
+            $item['value'] = (float)$value;
+            foreach ($integerFields as $field => $parsed) $item[$field] = $parsed;
+            $item['audience'] = $audience;
+            $item['startsAt'] = $startsAt;
+            $item['endsAt'] = $endsAt;
+            $pdo->beginTransaction();
+            $discountRows = $pdo->query("SELECT id, payload FROM pos_records WHERE resource = 'discounts' FOR UPDATE")->fetchAll();
+            $existingUsedCount = 0;
+            foreach ($discountRows as $discountRow) {
+                $existing = json_decode((string)$discountRow['payload'], true);
+                if (!is_array($existing)) continue;
+                if ((string)$discountRow['id'] === $id) {
+                    $existingUsedCount = max(0, (int)($existing['usedCount'] ?? 0));
+                    continue;
+                }
+                if (strtoupper(trim((string)($existing['code'] ?? ''))) === $code) {
+                    $pdo->rollBack();
+                    json_response(['ok' => false, 'error' => 'duplicate_discount_code', 'message' => 'این کد تخفیف قبلاً ثبت شده است'], 409);
+                }
+            }
+            $item['usedCount'] = $existingUsedCount;
+        }
         $expenseCategoryWrite = $resource === 'expense_categories' && $actor['role'] === 'manager';
         if ($expenseCategoryWrite) {
             $name = trim((string)($item['name'] ?? ''));
@@ -540,13 +594,13 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
         }
         $payload = json_encode($item, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         if (strlen($payload) > 262144) {
-            if (($cashierCustomerWrite || $supplierWrite || $expenseCategoryWrite || $ingredientWrite || $productWrite) && $pdo->inTransaction()) $pdo->rollBack();
+            if (($cashierCustomerWrite || $supplierWrite || $discountWrite || $expenseCategoryWrite || $ingredientWrite || $productWrite) && $pdo->inTransaction()) $pdo->rollBack();
             json_response(['ok' => false, 'error' => 'record_too_large', 'message' => 'حجم اطلاعات ارسالی بیش از حد مجاز است'], 413);
         }
         $q = $pdo->prepare('INSERT INTO pos_records (id, resource, payload, updated_by) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE payload = VALUES(payload), updated_by = VALUES(updated_by)');
         $q->execute([$id, $resource, $payload, (int)$actor['id']]);
         audit($pdo, (int)$actor['id'], 'record_saved', $resource, $id);
-        if ($cashierCustomerWrite || $supplierWrite || $expenseCategoryWrite || $ingredientWrite || $productWrite) $pdo->commit();
+        if ($cashierCustomerWrite || $supplierWrite || $discountWrite || $expenseCategoryWrite || $ingredientWrite || $productWrite) $pdo->commit();
         json_response(['ok' => true, 'item' => $item], 201);
     }
     if ($method === 'DELETE') {
