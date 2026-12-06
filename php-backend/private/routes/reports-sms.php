@@ -79,11 +79,15 @@ if ($path === '/sms/diagnostics' && $method === 'GET') {
         'inboxLocation' => (string)($fallback['inbox_location'] ?? ''),
         'inboxFrom' => (string)($fallback['inbox_from'] ?? ''),
     ];
+    $serviceReady = !empty($gateway['enabled'])
+        && trim((string)($gateway['username'] ?? '')) !== ''
+        && trim((string)($gateway['apiKey'] ?? '')) !== '';
+    $standardReady = $serviceReady && trim((string)($gateway['sender'] ?? '')) !== '';
     $reason = 'ready';
     if (empty($gateway['enabled'])) $reason = 'gateway_disabled';
     elseif (trim((string)($gateway['username'] ?? '')) === '') $reason = 'username_missing';
     elseif (trim((string)($gateway['apiKey'] ?? '')) === '') $reason = 'api_key_missing';
-    elseif (trim((string)($gateway['sender'] ?? '')) === '') $reason = 'sender_missing_for_standard_sms';
+    elseif (!$standardReady) $reason = 'service_ready_standard_sender_missing';
     if ($storedExists && (!$jsonValid || !$versionSupported || !$opensslAvailable || !$decryptionSucceeded)) {
         $reason = 'encrypted_settings_unreadable_fallback_used';
     }
@@ -102,6 +106,8 @@ if ($path === '/sms/diagnostics' && $method === 'GET') {
         'usernamePresent'=>trim((string)($gateway['username'] ?? '')) !== '',
         'apiKeyPresent'=>trim((string)($gateway['apiKey'] ?? '')) !== '',
         'senderPresent'=>trim((string)($gateway['sender'] ?? '')) !== '',
+        'serviceReady'=>$serviceReady,
+        'standardReady'=>$standardReady,
         'reason'=>$reason,
         'note'=>'No credentials, API keys, recipient numbers, or message contents are included.',
     ]);
