@@ -278,6 +278,7 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
     }
     if ($method === 'POST') {
         require_csrf();
+        if ($resource === 'discounts' && $actor['role'] !== 'manager') json_response(['ok' => false, 'error' => 'forbidden'], 403);
         $body = request_json();
         $item = $body['item'] ?? null;
         if (!is_array($item) || !isset($item['id']) || !is_string($item['id']) && !is_int($item['id'])) {
