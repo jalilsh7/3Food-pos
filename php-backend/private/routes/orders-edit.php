@@ -339,25 +339,14 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
             }
         }
 
-        // Restore the exact product quantities recorded by the previous version
-        // of this order, then apply the edited quantities only in automatic mode.
-        // Keep both old and new product rows locked in a stable order.
+        // Reverse the previous product effects and apply the edited quantities only in deduct mode.
         $affectedProductIds = array_values(array_unique(array_merge(array_keys($oldProductQuantities), array_keys($productNeeds))));
-        sort($affectedProductIds, SORT_STRING);
-        $productStockUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'products' AND id = ?");
+        $productStockDeltas = [];
         foreach ($affectedProductIds as $affectedProductId) {
-            $productLock->execute([$affectedProductId]);
-            $rawProduct = $productLock->fetchColumn();
-            $lockedProduct = is_string($rawProduct) ? json_decode($rawProduct, true) : null;
-            if (!is_array($lockedProduct)) throw new RuntimeException('Product missing while editing order stock');
-            $stock = (int)($lockedProduct['stock'] ?? 0) + (int)($oldProductQuantities[$affectedProductId] ?? 0);
-            if ($inventoryMode === 'deduct') {
-                $stock -= (int)($productNeeds[$affectedProductId] ?? 0);
-            }
-            if ($stock < -1000000000 || $stock > 1000000000) throw new RuntimeException('Invalid product stock while editing order');
-            $lockedProduct['stock'] = $stock;
-            $productStockUpdate->execute([json_encode($lockedProduct, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $affectedProductId]);
+            $productStockDeltas[$affectedProductId] = (int)($oldProductQuantities[$affectedProductId] ?? 0)
+                - ($inventoryMode === 'deduct' ? (int)($productNeeds[$affectedProductId] ?? 0) : 0);
         }
+        apply_product_stock_deltas($pdo, $productStockDeltas, (int)$actor['id']);
 
     $oldIngredientIds = array_values(array_unique($oldIngredientIds));
     sort($oldIngredientIds, SORT_STRING);
