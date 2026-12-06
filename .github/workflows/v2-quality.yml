@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -40,7 +40,7 @@ jobs:
           extensions: curl, json, mbstring, pdo, pdo_mysql
           coverage: none
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "22"
           cache: npm
@@ -57,7 +57,7 @@ jobs:
       - name: Build and audit cPanel package
         run: npm run build:cpanel
       - name: Upload cPanel package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: 3food-pos-v2-cpanel-${{ github.sha }}
           path: |
