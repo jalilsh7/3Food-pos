@@ -41,6 +41,13 @@ function loyalty_discount_rate(int $points, array $settings): int {
 function product_unit_cost(PDO $pdo, array $product, array $selectedOptionIds = []): int {
     $configured=max(0,(int)($product['cost']??0));
     $recipe=$product['recipe']??[];
+    if(($product['recipeMode']??'own')==='inherit'){
+        $parentId=(string)($product['recipeParentProductId']??'');
+        $parentStmt=$pdo->prepare("SELECT payload FROM pos_records WHERE resource='products' AND id=? LIMIT 1");
+        $parentStmt->execute([$parentId]);$parentRaw=$parentStmt->fetchColumn();
+        $parent=is_string($parentRaw)?json_decode($parentRaw,true):null;
+        if(is_array($parent)&&($parent['recipeMode']??'own')!=='inherit'&&is_array($parent['recipe']??null))$recipe=$parent['recipe'];
+    }
     $baseCost=$configured;
     $stmt=$pdo->prepare("SELECT payload FROM pos_records WHERE resource='ingredients' AND id=? LIMIT 1");
     if(is_array($recipe)&&$recipe){
