@@ -611,3 +611,9 @@ import { GrillApp } from "@/features/pos/app";
 - `codes-screen.tsx` شرط JSX فرم ایجاد کد اصلاح شد؛ تاریخ شروع پیش‌فرض Tehran و تاریخ پایان انتهای همان سال است. Commit: `6e7ea85286493c52038e82ab141956a43a4e1ede`.
 - کار باز بعدی: یکتایی code پس از trim/uppercase باید در backend هنگام ذخیره enforce شود؛ lookup فعلی با پیمایش رکوردها اولین کد هم‌نام را انتخاب می‌کند.
 - سورس fetch شد؛ تست/Build/lint/typecheck/CI اجرا نشده است.
+
+
+### تکمیل اعتبارسنجی ذخیره کد تخفیف — 2026-12-06
+- API ذخیره `discounts` manager-only است؛ code uppercase/trim می‌شود؛ duplicate code، type/value، limits، audience و تاریخ‌ها اعتبارسنجی می‌شوند.
+- `usedCount` از کلاینت پذیرفته نمی‌شود و مقدار فعلی سرور حفظ می‌شود. Commitها: `43ed906219461eefcd013466a43a996dddaa7a4e`, `a7685c835a63875e19616d8ab5beca2e66c89d9a`.
+- تست API و رقابت هم‌زمان ایجاد کد انجام نشده؛ تست/Build/lint/typecheck/CI همچنان اجرا نشود مگر کاربر صریحاً درخواست کند.
