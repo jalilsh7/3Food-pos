@@ -328,7 +328,8 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
     try {
         // Order row and prior effects are already locked in this transaction.
 
-        // Lock product rows and ensure price, recipe and options did not change after quoting.
+        // Lock product rows in a stable order and ensure price, recipe and options did not change after quoting.
+        ksort($productSnapshots, SORT_STRING);
         $productLock = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'products' AND id = ? FOR UPDATE");
         foreach ($productSnapshots as $productId => $snapshotHash) {
             $productLock->execute([$productId]);
