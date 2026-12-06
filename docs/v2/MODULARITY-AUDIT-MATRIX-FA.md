@@ -187,3 +187,11 @@
 - Commitها: `e186d1f1c92ba7e601cedced55b467309cf4410e` (service)، `bab7808febcc8b4d7f00a78c43e43ab82a49b414` (route).
 - یافته‌های باز: mapping به‌صورت یک JSON system_meta کامل read-modify-write می‌شود و قفل تراکنشی ندارد؛ درخواست‌های هم‌زمان می‌توانند تغییر یکدیگر را overwrite کنند. در link/conflict نیز product payload ابتدا خوانده و پس از remote HTTP request کامل بازنویسی می‌شود؛ برخلاف اصلاح sync، این مسیرها هنوز احتمال overwrite کردن stock هم‌زمان را دارند. تغییر mapping به POS product دیگر نیز باید stale `woocommerceId` محصول قبلی را پاک کند و یکتایی سمت WooCommerce را enforce کند. در این مرحله اصلاح رفتاری انجام نشد تا بدون آزمون API/رقابت، اتصال‌های موجود آسیب نبینند.
 - fetch مجدد service و route انجام شد؛ تست، PHP lint، Build، typecheck و CI اجرا نشده‌اند.
+
+
+### ایمن‌سازی نوشتن mapping و حل تعارض WooCommerce — 2026-12-06
+- مسیر `POST /woocommerce/links` پس از دریافت remote و خارج از transaction، mapping را با `FOR UPDATE` می‌خواند و هم‌زمان ردیف محصول POS را قفل می‌کند؛ baseline از payload تازه ساخته می‌شود و ذخیره mapping و `woocommerceId` محصول در یک transaction انجام می‌شود.
+- هنگام جایگزینی مقصد یک لینک، شناسه WooCommerce از محصول قبلی پاک می‌شود؛ مگر آنکه همان محصول هنوز لینک اصلی دیگری داشته باشد. لینک تکراری یک محصول POS به کلید WooCommerce متفاوت رد می‌شود.
+- مسیر حل تعارض نیز پس از I/O شبکه، mapping و محصول را دوباره داخل transaction قفل و تازه‌خوانی می‌کند؛ فقط فیلد name یا price تغییر می‌کند و سایر فیلدها از جمله stock حفظ می‌شوند. اگر snapshot تعارض در فاصله درخواست تغییر کرده باشد، پاسخ 409 `conflict_changed` برمی‌گردد.
+- درخواست‌های HTTP درون transaction اجرا نمی‌شوند. ریسک باقی‌مانده: در انتخاب `pos` برای حل تعارض، PUT remote پیش از قفل/اعتبارسنجی نهایی انجام می‌شود؛ در رقابت بسیار نزدیک ممکن است remote تغییر کند ولی ثبت محلی با 409 رد شود. این مسیر نیازمند تست اتصال واقعی و بررسی جبرانی مستقل است.
+- Commitها: `d0bd263c83ee1eeb89ab981f4df051055ecbddb1` (link)، `c6f2de49757f0cf3b23a3f8396de8a67e111cc41` (conflict). سورس مجدداً fetch شد؛ هیچ تست، PHP lint، Build، typecheck یا CI اجرا نشده است.
