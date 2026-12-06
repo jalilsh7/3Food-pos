@@ -1235,7 +1235,7 @@ function MenuScreen() {
             ) : <p className="text-xs text-muted">مقدار مواد اولیه در همین محصول ثبت می‌شود و می‌تواند برای هر سایز متفاوت باشد.</p>}
           </section>
           <p className="mt-3 text-sm font-semibold">مواد اولیه هر پرس</p>
-          {ingredients.map((ing) => {
+          {(draft.recipeMode ?? "own") === "own" ? ingredients.map((ing) => {
             const line = draft.recipe.find((r) => r.ingredientId === ing.id);
             return (
               <label key={ing.id} className="mt-1 flex items-center justify-between gap-2 text-sm">
@@ -1247,7 +1247,7 @@ function MenuScreen() {
                 }} />
               </label>
             );
-          })}
+          }) : <p className="text-sm text-muted">رسپی از محصول مادر خوانده می‌شود و تغییرات آن به‌صورت خودکار اعمال خواهد شد.</p>}
           <div className="mt-3 flex gap-2"><Btn onClick={() => { if (draft.name) void saveCentralRecord("products", draft, () => saveProduct(draft)).then((ok) => { if (ok) setDraft(products.some((item) => item.id === draft.id) ? null : { id: uid("p"), name: "", categoryId: draft.categoryId || categories[0]?.id || "", price: 0, cost: 0, stock: 0, options: [], recipe: [], active: true }); }); }}>ذخیره</Btn><Btn tone="ghost" onClick={() => setDraft(null)}>بستن</Btn></div>
         </Card>
       ) : null}    </div>
