@@ -373,18 +373,39 @@ if ($method === 'POST' && $path === '/sms/send') {
         $fields = ['username'=>$username,'password'=>$apiKey,'to'=>$to,'from'=>$sender,'text'=>$message,'isFlash'=>'false'];
     }
     $requestBody = http_build_query($fields, '', '&', PHP_QUERY_RFC3986);
-    $context = stream_context_create(['http'=>[
-        'method'=>'POST',
-        'header'=>"Content-Type: application/x-www-form-urlencoded\r\nAccept: application/json\r\n",
-        'content'=>$requestBody,
-        'timeout'=>20,
-        'ignore_errors'=>true,
-    ],'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true]]);
     try {
-        $raw = file_get_contents($endpoint, false, $context);
-        if ($raw === false) throw new RuntimeException('SMS provider request failed');
-        $statusLine = $http_response_header[0] ?? '';
-        $httpOk = preg_match('/\\s2[0-9]{2}\\s/', $statusLine) === 1;
+        $httpStatus = 0;
+        if (function_exists('curl_init')) {
+            $ch = curl_init($endpoint);
+            curl_setopt_array($ch, [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => $requestBody,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 8,
+                CURLOPT_TIMEOUT => 20,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/x-www-form-urlencoded', 'Accept: application/json'],
+            ]);
+            $raw = curl_exec($ch);
+            $httpStatus = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlError = curl_error($ch);
+            curl_close($ch);
+            if ($raw === false) throw new RuntimeException('SMS provider cURL request failed: ' . substr($curlError, 0, 120));
+        } else {
+            $context = stream_context_create(['http'=>[
+                'method'=>'POST',
+                'header'=>"Content-Type: application/x-www-form-urlencoded\\r\\nAccept: application/json\\r\\n",
+                'content'=>$requestBody,
+                'timeout'=>20,
+                'ignore_errors'=>true,
+            ],'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true]]);
+            $raw = file_get_contents($endpoint, false, $context);
+            if ($raw === false) throw new RuntimeException('SMS provider stream request failed');
+            $statusLine = $http_response_header[0] ?? '';
+            $httpStatus = preg_match('/\\s([0-9]{3})\\s/', $statusLine, $statusMatch) === 1 ? (int)$statusMatch[1] : 0;
+        }
+        $httpOk = $httpStatus >= 200 && $httpStatus < 300;
         $rawValue = trim((string)$raw);
         $accepted = false;
         if ($httpOk && $bodyId !== '') {
@@ -403,7 +424,7 @@ if ($method === 'POST' && $path === '/sms/send') {
             $accepted = $retStatus === 1 && $strStatus === 'ok' && $value !== '';
         }
         audit($pdo, (int)$actor['id'], 'sms_sent', 'sms', null, ['to'=>$to,'ok'=>$accepted,'mode'=>$bodyId!==''?'shared_service':($standardTest?'standard_test':'standard'),'body_id'=>$bodyId!==''?$bodyId:null,'event'=>$event]);
-        json_response(['ok'=>true,'sent'=>$accepted,'detail'=>$accepted?'پذیرش درخواست ارسال توسط سرویس ثبت شد':('پاسخ سرویس: '.substr($rawValue,0,180)),'providerResponse'=>$rawValue,'httpStatus'=>isset($http_response_header[0])?(int)preg_replace('/^HTTP\\/\\S+\\s+(\\d{3}).*/','$1',$http_response_header[0]):null,'providerEndpoint'=>$bodyId!==''?'BaseServiceNumber':'SmartSMS/Send','mode'=>$bodyId!==''?'shared_service':'standard','bodyId'=>$bodyId!==''?$bodyId:null,'variableCount'=>count($variables)]);
+        json_response(['ok'=>true,'sent'=>$accepted,'detail'=>$accepted?'پذیرش درخواست ارسال توسط سرویس ثبت شد':('پاسخ سرویس: '.substr($rawValue,0,180)),'providerResponse'=>$rawValue,'httpStatus'=>$httpStatus,'providerEndpoint'=>$bodyId!==''?'BaseServiceNumber':'SmartSMS/Send','mode'=>$bodyId!==''?'shared_service':'standard','bodyId'=>$bodyId!==''?$bodyId:null,'variableCount'=>count($variables)]);
     } catch (Throwable $e) {
         error_log('[3Food POS] SMS provider request failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'sms_provider_unavailable','message'=>'ارتباط با سرویس پیامک برقرار نشد؛ وضعیت درخواست نامشخص است و ارسال مجدد خودکار انجام نشد'],502);
