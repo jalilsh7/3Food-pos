@@ -168,7 +168,7 @@ if ($method === 'POST' && $path === '/backup/restore') {
         $insertEffect = $pdo->prepare('INSERT INTO pos_order_effects (order_id, effect_type, resource_id, quantity, points_spent, points_earned, money_delta, visits_delta, reversed_at, reversed_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)');
         foreach ($backup['order_effects'] as $effect) {
             if (!is_array($effect) || !isset($orderIds[(int)($effect['order_id'] ?? 0)]) ||
-                !in_array($effect['effect_type'] ?? '', ['ingredient','customer'], true) ||
+                !in_array($effect['effect_type'] ?? '', ['ingredient','product','customer'], true) ||
                 !is_string($effect['resource_id'] ?? null) || strlen($effect['resource_id']) > 100) throw new InvalidArgumentException('Invalid backup effect');
             $insertEffect->execute([(int)$effect['order_id'], $effect['effect_type'], $effect['resource_id'], $effect['quantity'] ?? 0,
                 $effect['points_spent'] ?? 0, $effect['points_earned'] ?? 0, $effect['money_delta'] ?? 0, $effect['visits_delta'] ?? 0,
