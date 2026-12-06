@@ -34,6 +34,7 @@ const EMPTY_ROLE_SETTINGS = {
   phone: "",
   taxPercent: 0,
   taxEnabled: true,
+  inventoryMode: "deduct" as const,
   stockPolicy: "warn_and_allow" as const,
   orderDelayMinutes: 20,
   pointsPerToman: 100000,
