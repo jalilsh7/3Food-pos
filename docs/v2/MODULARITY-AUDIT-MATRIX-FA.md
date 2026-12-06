@@ -9,7 +9,7 @@
 | حوزه | فایل‌ها/مسیرهای مرجع اولیه | وضعیت ممیزی | نکته/قدم بعدی |
 |---|---|---|---|
 | پوسته و مسیریابی Frontend | `src/main.tsx`, `src/router.tsx`, `src/routes/`, `src/features/pos/app.tsx` | بررسی نشده | مرز orchestration و صفحه‌ها، وابستگی‌ها و اندازه app بررسی شود |
-| فروش و سفارش | `src/features/pos/app.tsx`, `src/lib/pos/`, `php-backend/private/routes/orders*.php` | بررسی نشده | domain، تراکنش، idempotency، لغو/ویرایش و اثرات انبار بررسی شود |
+| فروش و سفارش | `src/features/pos/app.tsx`, `src/lib/pos/`, `php-backend/private/routes/orders*.php` | نیازمند اصلاح | بازبینی محدود انجام شد: create/edit/status جدا هستند اما در scope مشترک dispatcher اجرا می‌شوند. در edit قبلاً اثر موجودی محصول restore/re-apply و ledger جدید ثبت نمی‌شد؛ اصلاح `635c188` انجام شد. جداسازی service/domain و ممیزی کامل تراکنش‌ها هنوز باز است. تست اجرا نشده است |
 | محصولات و منو | `src/features/pos/app.tsx`, `src/lib/pos/model.ts`, `php-backend/private/routes/records-bootstrap.php` | بررسی نشده | فرم‌ها، مدل، API و persistence از هم تفکیک شوند |
 | رسپی و بهای تمام‌شده | مدل POS، مسیرهای سفارش و محاسبات هزینه | بررسی نشده | مالکیت رسپی، inheritance، snapshot و محاسبات سمت سرور بررسی شود |
 | انبار و موجودی | مسیرهای inventory/backup و order routes | بررسی نشده | دفتر اثرات، حالت‌های inventoryMode، manual adjustment و WooCommerce sync بررسی شود |
