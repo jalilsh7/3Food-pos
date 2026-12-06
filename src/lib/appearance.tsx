@@ -22,8 +22,8 @@ function applyAppearance(s:AppearanceSettings){
  const brand=(s.brandName||"صندوق فروشگاهی").trim()||"صندوق فروشگاهی";
  document.title=brand;
  const icon=document.querySelector<HTMLLinkElement>('link[rel="icon"]');
- if(icon&&s.logoUrl)icon.href=s.logoUrl;
- else if(icon)icon.href="/favicon.svg";
+ if(icon&&s.logoUrl){icon.removeAttribute("type");icon.href=s.logoUrl;}
+ else if(icon){icon.type="image/svg+xml";icon.href="/favicon.svg";}
  const secondary=safeColor(s.secondary,DEFAULT_APPEARANCE.secondary);
  const resolvedSecondary=dark&&secondary.toLowerCase()===DEFAULT_APPEARANCE.secondary?"#5eead4":secondary;
  root.style.colorScheme=dark?"dark":"light";
