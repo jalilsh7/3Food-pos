@@ -170,3 +170,11 @@ php -l public/api/index.php
 - تابع‌ها تراکنش را commit نمی‌کنند؛ مالکیت transaction همچنان با route سفارش است. lock rowها و تغییر موجودی نیز در همان تراکنش انجام می‌شود.
 - Commitها: f1b9c0efe2522150ee35e827c23c9da055880fa6 (service)، d90f9527b38b000c3ffae0b031c94202b677b104 (bootstrap)، fac94fd0666e2d698c85f2414db9c9494ed2a878 (create)، 38c60fc9694e51400a4912a691e305dcdcd85482 (edit)، a15eca48634e701a4afc31ec0649f0ca89f0e1eb (cancel).
 - این refactor با بازخوانی سورس کنترل شده؛ هیچ تست، build، lint، typecheck یا CI اجرا نشده است.
+
+
+### استخراج سرویس مشترک دفتر موجودی مواد اولیه — 2026-12-06
+- private/services/ingredient-stock-ledger.php اضافه شد. تابع apply_ingredient_stock_effects ابتدا اثرهای بازگشتی قبلی را اعمال می‌کند، سپس مصرف جدید را بررسی/اعمال می‌کند؛ همه ردیف‌ها با شناسه مرتب و FOR UPDATE قفل می‌شوند و تابع transaction را commit/rollback نمی‌کند.
+- orders-create.php کسر مواد و policy کمبود را به سرویس سپرد؛ orders-edit.php بازگردانی اثر قبلی و مصرف جدید را در یک مرحله اتمیک انجام می‌دهد؛ orders-status.php در لغو، اثر مواد را با همان سرویس برمی‌گرداند.
+- محاسبه بهای تمام‌شده پس از قفل/اعمال مواد باقی مانده تا مقدارگذاری تاریخی سفارش با همان snapshot انبار انجام شود.
+- Commitها: e585e87f30bbb8067d56cdd0a95aa95c97828c25 (service)، c79dae27592ddd7290c491c26f1865be4a0cf957 (bootstrap)، 8743fa7ac3fee1a952b74e70df3c264f5d090915 (create)، 6360e71b0f45150e50ec9cd8ff048a17f6b3495d (edit)، 647cbd632e92754925836be24a90a581bb5aca8e (cancel).
+- بازبینی فقط با خواندن سورس انجام شده؛ تست تراکنش، رقابت هم‌زمان، Build و CI اجرا نشده‌اند.
