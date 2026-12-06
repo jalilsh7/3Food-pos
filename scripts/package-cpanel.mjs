@@ -128,6 +128,10 @@ cpSync(
   resolve(privateRoot, "api-bootstrap.php"),
 );
 cpSync(
+  resolve(root, "php-backend/private/error-logger.php"),
+  resolve(privateRoot, "error-logger.php"),
+);
+cpSync(
   resolve(root, "php-backend/private/routes"),
   resolve(privateRoot, "routes"),
   { recursive: true },
@@ -188,6 +192,7 @@ const manifest = {
   apiEntry: "public/api/index.php",
   privateConfigTemplate: "private/config.example.php",
   privateApiBootstrap: "private/api-bootstrap.php",
+  privateErrorLogger: "private/error-logger.php",
   privateApiRoutes: "private/routes/",
   schema: "database/schema.sql",
 };
@@ -200,6 +205,7 @@ const packagedFiles = [
   "public/uploads/.htaccess",
   "private/.htaccess",
   "private/api-bootstrap.php",
+  "private/error-logger.php",
   "private/routes/appearance.php",
   "private/routes/auth-users.php",
   "private/routes/inventory-backup.php",
