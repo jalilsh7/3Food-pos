@@ -77,7 +77,7 @@
 | `php-backend/private/routes/inventory-backup.php` | خروجی/بازیابی پشتیبان و انتقال داده legacy |
 | `php-backend/private/routes/reports.php` | گزارش مالی و انبار؛ endpoint خلاصه گزارش با داده سروری و فیلتر بازه |\n| `php-backend/private/routes/reports-sms.php` | تنظیمات، diagnostics، دریافت inbox و عملیات پیامکی؛ route گزارش از این فایل جدا شده است |
 | `php-backend/private/routes/terminals.php` | پایانه‌های پرداخت |
-| `php-backend/private/routes/woocommerce.php` | اتصال و همگام‌سازی WooCommerce؛ در وضعیت فعلی config، HTTP client، catalog، mapping، conflict و sync هنوز در یک route module تجمیع شده‌اند و باید به adapter/serviceهای مستقل تفکیک شوند |
+| `php-backend/private/services/woocommerce-client.php` | رمزگشایی/رمزگذاری credential، درخواست HTTP به WooCommerce و خواندن/نوشتن mapping محصول |\n| `php-backend/private/routes/woocommerce.php` | endpointهای تنظیمات، catalog، اتصال محصول، حل تعارض و sync؛ orchestration و مجوز مدیر | اتصال و همگام‌سازی WooCommerce؛ در وضعیت فعلی config، HTTP client، catalog، mapping، conflict و sync هنوز در یک route module تجمیع شده‌اند و باید به adapter/serviceهای مستقل تفکیک شوند |
 | `php-backend/private/birthday-sms.php` و `birthday-sms-inbox.php` | پردازش پیامک‌های مناسبتی/ورودی |
 | `php-backend/private/config.example.php` | نمونه تنظیمات؛ فاقد اطلاعات محرمانه واقعی |
 
@@ -248,3 +248,8 @@ docs/
 ### تفکیک گزارش از SMS — 2026-12-06
 - `GET /reports/summary` مالکیت مستقل در `private/routes/reports.php` دارد؛ `public/api/index.php` هر دو فایل `reports.php` و `reports-sms.php` را جداگانه load می‌کند.
 - فایل `reports-sms.php` فقط مسیرهای SMS و helperهای رمزنگاری تنظیمات gateway را نگه می‌دارد. هیچ URL یا schema پاسخ گزارش تغییر نکرده است.
+
+
+### مرزبندی WooCommerce — 2026-12-06
+- `services/woocommerce-client.php` adapter/persistence helperهای مستقل از route را مالک است؛ `routes/woocommerce.php` مجوز و orchestration API را نگه می‌دارد.
+- مسیرهای `/woocommerce/*` و schema پاسخ حفظ شده‌اند. چرخه mapping/sync هنوز کامل به service/domain مستقل منتقل نشده است و ریسک‌های رقابت mapping و بازنویسی payload محصول در ممیزی ماتریس ثبت شده‌اند.
