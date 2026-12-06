@@ -80,6 +80,22 @@ if (preg_match('#^/orders/(\d+)/status$#', $path, $m) && $method === 'PATCH') {
             $effectsStmt = $pdo->prepare('SELECT id, effect_type, resource_id, quantity, points_spent, points_earned, money_delta, visits_delta FROM pos_order_effects WHERE order_id = ? AND reversed_at IS NULL ORDER BY effect_type, resource_id FOR UPDATE');
             $effectsStmt->execute([$id]);
             $effects = $effectsStmt->fetchAll();
+            $productQuantities = [];
+            foreach ($effects as $effect) {
+                if ($effect['effect_type'] !== 'product') continue;
+                $productId = (string)$effect['resource_id'];
+                $productQuantities[$productId] = ($productQuantities[$productId] ?? 0) + (int)$effect['quantity'];
+            }
+            $productIds = array_keys($productQuantities); sort($productIds, SORT_STRING);
+            $productSelect = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'products' AND id = ? FOR UPDATE");
+            $productUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'products' AND id = ?");
+            foreach ($productIds as $productId) {
+                $productSelect->execute([$productId]); $rawProduct = $productSelect->fetchColumn();
+                $product = is_string($rawProduct) ? json_decode($rawProduct, true) : null;
+                if (!is_array($product)) throw new RuntimeException('Product missing while reversing order ' . $id);
+                $product['stock'] = (int)($product['stock'] ?? 0) + $productQuantities[$productId];
+                $productUpdate->execute([json_encode($product, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $productId]);
+            }
             $ingredientQuantities = [];
             foreach ($effects as $effect) {
                 if ($effect['effect_type'] !== 'ingredient') continue;
@@ -105,22 +121,6 @@ if (preg_match('#^/orders/(\d+)/status$#', $path, $m) && $method === 'PATCH') {
                 }
                 $ingredient['stock'] = $restoredStock;
                 $ingredientUpdate->execute([json_encode($ingredient, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $ingredientId]);
-            }
-            $productQuantities = [];
-            foreach ($effects as $effect) {
-                if ($effect['effect_type'] !== 'product') continue;
-                $productId = (string)$effect['resource_id'];
-                $productQuantities[$productId] = ($productQuantities[$productId] ?? 0) + (int)$effect['quantity'];
-            }
-            $productIds = array_keys($productQuantities); sort($productIds, SORT_STRING);
-            $productSelect = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'products' AND id = ? FOR UPDATE");
-            $productUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'products' AND id = ?");
-            foreach ($productIds as $productId) {
-                $productSelect->execute([$productId]); $rawProduct = $productSelect->fetchColumn();
-                $product = is_string($rawProduct) ? json_decode($rawProduct, true) : null;
-                if (!is_array($product)) throw new RuntimeException('Product missing while reversing order ' . $id);
-                $product['stock'] = (int)($product['stock'] ?? 0) + $productQuantities[$productId];
-                $productUpdate->execute([json_encode($product, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $productId]);
             }
             $customerEffects = array_values(array_filter($effects, static fn(array $effect): bool => $effect['effect_type'] === 'customer'));
             foreach ($customerEffects as $effect) {
