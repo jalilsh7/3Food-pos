@@ -75,7 +75,7 @@
 | `php-backend/private/routes/appearance.php` | تنظیمات ظاهری |
 | `php-backend/private/routes/inventory.php` | تغییر دستی موجودی محصول و مواد اولیه با کنترل مجوز، تراکنش و audit |
 | `php-backend/private/routes/inventory-backup.php` | خروجی/بازیابی پشتیبان و انتقال داده legacy |
-| `php-backend/private/routes/reports-sms.php` | گزارش‌ها و عملیات پیامکی |
+| `php-backend/private/routes/reports.php` | گزارش مالی و انبار؛ endpoint خلاصه گزارش با داده سروری و فیلتر بازه |\n| `php-backend/private/routes/reports-sms.php` | تنظیمات، diagnostics، دریافت inbox و عملیات پیامکی؛ route گزارش از این فایل جدا شده است |
 | `php-backend/private/routes/terminals.php` | پایانه‌های پرداخت |
 | `php-backend/private/routes/woocommerce.php` | اتصال و همگام‌سازی WooCommerce؛ در وضعیت فعلی config، HTTP client، catalog، mapping، conflict و sync هنوز در یک route module تجمیع شده‌اند و باید به adapter/serviceهای مستقل تفکیک شوند |
 | `php-backend/private/birthday-sms.php` و `birthday-sms-inbox.php` | پردازش پیامک‌های مناسبتی/ورودی |
@@ -243,3 +243,8 @@ docs/
 - پاسخ‌های API و ثبت pos_order_effects بدون تغییر باقی مانده‌اند. سرویس transaction را commit نمی‌کند.
 - Commitها: 4cfa1a007ee0d4dfdb015618614b7af7fd329960 (service)، 52cbf0c938d38708b27234e77e80ef616acde79d (create)، a9d4d093708fb117da3856b448ebce62c78f321a (edit).
 - بازخوانی سورس لازم است؛ تست امتیاز، ویرایش سفارش، لغو و رقابت هم‌زمان اجرا نشده‌اند.
+
+
+### تفکیک گزارش از SMS — 2026-12-06
+- `GET /reports/summary` مالکیت مستقل در `private/routes/reports.php` دارد؛ `public/api/index.php` هر دو فایل `reports.php` و `reports-sms.php` را جداگانه load می‌کند.
+- فایل `reports-sms.php` فقط مسیرهای SMS و helperهای رمزنگاری تنظیمات gateway را نگه می‌دارد. هیچ URL یا schema پاسخ گزارش تغییر نکرده است.
