@@ -29,7 +29,7 @@ export function WooCommerceSettingsPanel() {
   const [search,setSearch]=useState("");
   const [selection,setSelection]=useState<Record<string,string>>({});
   const [note,setNote]=useState("");
-  const [showKeyGuide,setShowKeyGuide]=useState(false);\n  const [syncDirection,setSyncDirection]=useState<"woo_to_pos"|"pos_to_woo"|"both">("both");\n  const [autoSync,setAutoSync]=useState(false);\n  const [syncInterval,setSyncInterval]=useState(60);\n  const [syncFields,setSyncFields]=useState<string[]>(["name","price","sku","description","image","categories"]);\n  const [syncSettingsBusy,setSyncSettingsBusy]=useState(false);
+  const [showKeyGuide,setShowKeyGuide]=useState(false);\n  const [syncDirection,setSyncDirection]=useState<"woo_to_pos"|"pos_to_woo"|"both">("both");\n  const [autoSync,setAutoSync]=useState(false);\n  const [syncInterval,setSyncInterval]=useState(60);\n  const [syncFields,setSyncFields]=useState<string[]>(["name","price"]);\n  const [syncSettingsBusy,setSyncSettingsBusy]=useState(false);
   useEffect(()=>{let alive=true;void phpApi.getWooCommerceSettings().then(r=>{if(alive){setConnected(r.connected);if(r.url)setUrl(r.url);}}).catch(()=>{});void phpApi.getWooCommerceSyncSettings().then(r=>{if(alive){setSyncDirection(r.settings.direction);setAutoSync(r.settings.autoEnabled);setSyncInterval(r.settings.intervalMinutes);setSyncFields(r.settings.syncFields);}}).catch(()=>{});return()=>{alive=false;};},[]);
   async function save(){
     if(busy)return;setBusy(true);setNote("");
@@ -117,12 +117,12 @@ export function WooCommerceSettingsPanel() {
         </label>
       </div>
       <div className="mt-3">
-        <p className="text-sm font-medium">فیلدهای قابل همگام‌سازی</p>
+        <p className="text-sm font-medium">فیلدهای قابل همگام‌سازی (در حال حاضر)</p>
         <div className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
-          {([["name","نام"],["price","قیمت"],["sku","SKU"],["description","توضیحات"],["image","تصویر"],["categories","دسته‌بندی"]] as const).map(([key,label])=><label key={key} className="flex items-center gap-2"><input type="checkbox" checked={syncFields.includes(key)} onChange={e=>setSyncFields(v=>e.target.checked?[...v,key]:v.filter(x=>x!==key))}/>{label}</label>)}
+          {([["name","نام"],["price","قیمت"]] as const).map(([key,label])=><label key={key} className="flex items-center gap-2"><input type="checkbox" checked={syncFields.includes(key)} onChange={e=>setSyncFields(v=>e.target.checked?[...v,key]:v.filter(x=>x!==key))}/>{label}</label>)}
         </div>
       </div>
-      <p className="mt-2 text-xs text-muted">توجه: فعال‌سازی خودکار در این مرحله ذخیره می‌شود؛ اجرای زمان‌بندی‌شده پس از نصب Cron سمت هاست فعال خواهد شد.</p>
+      <p className="mt-2 text-xs text-muted">توجه: فعلاً نام و قیمت پشتیبانی می‌شوند. تنظیم خودکار ذخیره می‌شود اما تا نصب و فعال‌سازی Cron هاست، اجرای زمان‌بندی‌شده انجام نمی‌شود.</p>
       <div className="mt-3"><Btn onClick={()=>void saveSyncSettings()} disabled={syncSettingsBusy||!syncFields.length}>{syncSettingsBusy?"در حال ذخیره...":"ذخیره تنظیمات همگام‌سازی"}</Btn></div>
     </div>
     <div className="mt-3 flex flex-wrap gap-2">
