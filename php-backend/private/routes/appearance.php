@@ -12,7 +12,8 @@ if ($method === 'GET' && $path === '/appearance') {
 if ($method === 'POST' && $path === '/appearance') {
     $actor = require_role($pdo, ['manager']); require_csrf(); $body = request_json(); $input = $body['settings'] ?? null;
     if (!is_array($input)) json_response(['ok'=>false,'error'=>'invalid_appearance'],422);
-    $brandName=trim((string)($input['brandName']??'صندوق فروشگاهی'));\n    $primary=strtolower((string)($input['primary']??'')); $secondary=strtolower((string)($input['secondary']??''));
+    $brandName=trim((string)($input['brandName']??'صندوق فروشگاهی'));
+    $primary=strtolower((string)($input['primary']??'')); $secondary=strtolower((string)($input['secondary']??''));
     $mode=(string)($input['mode']??''); $font=(string)($input['fontFamily']??'');
     $fontSize=filter_var($input['fontSize']??null,FILTER_VALIDATE_INT); $cardRadius=filter_var($input['cardRadius']??null,FILTER_VALIDATE_INT);
     $buttonRadius=filter_var($input['buttonRadius']??null,FILTER_VALIDATE_INT); $logoUrl=$input['logoUrl']??null;
