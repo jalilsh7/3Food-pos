@@ -20,7 +20,7 @@
 | تنظیمات عمومی | `src/features/pos/settings-screen.tsx`, `records-bootstrap.php` | بررسی نشده | namespace، default، validation و مالک هر تنظیم مشخص شود |
 | ظاهر و تم | `appearance-settings.tsx`, `appearance.php`, `src/lib/appearance.tsx` | بررسی نشده | adapter و استقلال از تنظیمات عمومی بررسی شود |
 | پیامک | `sms-screen.tsx`, `reports-sms.php`, ماژول‌های private SMS | بررسی نشده | provider adapter، خط عادی/خدماتی، template، event، campaign و delivery جداگانه بررسی شوند |
-| WooCommerce | `woocommerce-settings.tsx`, `routes/woocommerce.php` | نیازمند اصلاح | بازبینی محدود: تنظیمات اتصال و catalog/link/sync/conflict در یک فایل route بزرگ تجمیع شده‌اند؛ stock push قبلاً در `sales_only` هم اجرا می‌شد و اصلاح شد تا در این حالت موجودی سایت را بازنویسی نکند. adapter/service مستقل و ممیزی کامل باز است |
+| WooCommerce | `woocommerce-settings.tsx`, `routes/woocommerce.php`, `services/woocommerce-client.php` | نیازمند اصلاح | helperهای رمزنگاری credential، ارتباط HTTP و persistence اتصال محصول از route به service مشترک منتقل شدند؛ route از 280 به 240 خط رسید. چرخه catalog/link/conflict/sync همچنان در یک handler file است؛ یکپارچگی concurrent mapping و stale product payload در link/conflict نیازمند اصلاح است |
 | کارتخوان/پایانه | `terminal-settings.tsx`, `routes/terminals.php` | بررسی نشده | provider adapter، وضعیت پرداخت و خطای ارتباط بررسی شود |
 | کاربران و مجوزها | `auth-screens.tsx`, `routes/auth-users.php` | بررسی نشده | RBAC سمت سرور، session version و policyها بررسی شود |
 | API و bootstrap | `public/api/index.php`, `private/api-bootstrap.php`, `src/lib/api/php-client.ts` | بررسی نشده | dispatch، route ownership، قرارداد و وابستگی مشترک بررسی شود |
@@ -179,3 +179,11 @@
 - در import اولیه، stock موجود در رکورد legacy محصول به‌عنوان وضعیت اولیه منتقل می‌شود؛ این مسیر جایگزین ledger adjustment روزمره نیست. restore نیز بازسازی کامل وضعیت روی دیتابیس خالی است و نباید با endpoint تغییر دستی stock اشتباه گرفته شود.
 - Commit اصلاح import: `478b22121866fcd9ff5b6827d70aa617b3faf4d3`.
 - بازمانده: ممیزی کامل فرم‌های منو، محصول متغیر/variation، ارتباط با WooCommerce و داده‌های legacy خارج از محدوده import حاضر. تست restore/import و رقابت هم‌زمان اجرا نشده است.
+
+
+### استخراج adapter پایه WooCommerce — 2026-12-06
+- `private/services/woocommerce-client.php` مالک helperهای `threefood_wc_read/save`, `threefood_wc_request`, `threefood_wc_links_read/save` است؛ شامل رمزنگاری AES-256-GCM اعتبارنامه، ذخیره mapping و درخواست cURL با TLS verification و timeout است.
+- `private/routes/woocommerce.php` این سرویس را require می‌کند و orchestration/authorization endpointهای settings/catalog/links/conflicts/sync را نگه می‌دارد. مسیر API و payload تغییر نکرده است.
+- Commitها: `e186d1f1c92ba7e601cedced55b467309cf4410e` (service)، `bab7808febcc8b4d7f00a78c43e43ab82a49b414` (route).
+- یافته‌های باز: mapping به‌صورت یک JSON system_meta کامل read-modify-write می‌شود و قفل تراکنشی ندارد؛ درخواست‌های هم‌زمان می‌توانند تغییر یکدیگر را overwrite کنند. در link/conflict نیز product payload ابتدا خوانده و پس از remote HTTP request کامل بازنویسی می‌شود؛ برخلاف اصلاح sync، این مسیرها هنوز احتمال overwrite کردن stock هم‌زمان را دارند. تغییر mapping به POS product دیگر نیز باید stale `woocommerceId` محصول قبلی را پاک کند و یکتایی سمت WooCommerce را enforce کند. در این مرحله اصلاح رفتاری انجام نشد تا بدون آزمون API/رقابت، اتصال‌های موجود آسیب نبینند.
+- fetch مجدد service و route انجام شد؛ تست، PHP lint، Build، typecheck و CI اجرا نشده‌اند.
