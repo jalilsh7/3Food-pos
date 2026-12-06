@@ -19,7 +19,7 @@ export type ApiUser = {
   must_change_password?: boolean;
 };
 
-export type AppearanceSettings={primary:string;secondary:string;mode:"light"|"dark";fontFamily:"byekan";fontSize:number;cardRadius:number;buttonRadius:number;logoUrl:string|null};
+export type AppearanceSettings={brandName:string;primary:string;secondary:string;mode:"light"|"dark";fontFamily:"byekan";fontSize:number;cardRadius:number;buttonRadius:number;logoUrl:string|null};
 
 export type TerminalAgent = {id:string;name:string;enabled:boolean|number;agent_version?:string|null;last_seen_at?:string|null;created_at?:string};
 export type PaymentTerminal = {id:string;agent_id?:string;agentId?:string;local_terminal_key?:string;name:string;provider_code?:string;providerCode?:string;model_name?:string|null;modelName?:string|null;driver_code?:string;driverCode?:string;connection_type?:"lan"|"wifi";connectionType?:"lan"|"wifi";host?:string;port?:number;enabled:boolean;is_default?:boolean;isDefault?:boolean;last_seen_at?:string|null;agent_name?:string;agent_enabled?:boolean};
