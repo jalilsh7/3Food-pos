@@ -176,6 +176,11 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
     $cfg=threefood_wc_read($pdo,(string)$config['app_key']);
     if(empty($cfg['url'])||empty($cfg['key'])||empty($cfg['secret'])) json_response(['ok'=>false,'error'=>'woocommerce_not_configured','message'=>'ابتدا اتصال ووکامرس را ذخیره کنید'],409);
     try {
+        $inventorySettingsRaw=$pdo->query("SELECT payload FROM pos_records WHERE resource='settings' AND id='main' LIMIT 1")->fetchColumn();
+        $inventorySettings=is_string($inventorySettingsRaw)?json_decode($inventorySettingsRaw,true):[];
+        if(!is_array($inventorySettings))$inventorySettings=[];
+        $inventoryMode=in_array(($inventorySettings['inventoryMode']??'deduct'),['deduct','manual','sales_only'],true)?$inventorySettings['inventoryMode']:'deduct';
+        $syncStockToWooCommerce=$inventoryMode!=='sales_only';
         $stmt=$pdo->query("SELECT id,payload FROM pos_records WHERE resource='products' ORDER BY created_at ASC");
         $local=[]; foreach($stmt->fetchAll() as $row){$p=json_decode((string)$row['payload'],true);if(is_array($p))$local[(string)$row['id']]=$p;}
         $links=threefood_wc_links_read($pdo); $updated=0; $pulled=0; $conflictCount=0;
@@ -234,10 +239,13 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
             }
             if($localChanged){$write->execute([json_encode($p,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),(int)$actor['id'],$id]);$local[$id]=$p;$pulled++;}
             $link['baseline']=$base; $link['conflicts']=$conflicts; $link['lastSyncedAt']=gmdate('c');
-            // Stock is always owned by POS; push it only, never import WooCommerce stock.
-            $stock=max(0,(int)($p['stock']??0));
-            if($variationId>0)threefood_wc_request($cfg,'PUT',$endpoint,['manage_stock'=>true,'stock_quantity'=>$stock]);
-            elseif(($remote['type']??'')==='simple')threefood_wc_request($cfg,'PUT',$endpoint,['manage_stock'=>true,'stock_quantity'=>$stock]);
+            // POS owns stock except in sales-only mode, where inventory is intentionally unmanaged.
+            // In that mode never overwrite WooCommerce stock as a side effect of catalog sync.
+            if($syncStockToWooCommerce){
+                $stock=max(0,(int)($p['stock']??0));
+                if($variationId>0)threefood_wc_request($cfg,'PUT',$endpoint,['manage_stock'=>true,'stock_quantity'=>$stock]);
+                elseif(($remote['type']??'')==='simple')threefood_wc_request($cfg,'PUT',$endpoint,['manage_stock'=>true,'stock_quantity'=>$stock]);
+            }
         }
         unset($link);
         threefood_wc_links_save($pdo,$links,(int)$actor['id']);
