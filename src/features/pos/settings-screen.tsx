@@ -133,7 +133,30 @@ export function SettingsScreen({ saveRecord }: { saveRecord: <T extends { id: st
           })}
         </div>
       </Card>
+      <Card>
+        <h3 className="font-semibold">مدیریت موجودی و فروش</h3>
+        <p className="mt-1 text-sm text-muted">تعیین کنید ثبت سفارش چه اثری روی موجودی انبار داشته باشد. این انتخاب روی سفارش‌های جدید و ویرایش‌شده اعمال می‌شود.</p>
+        <div className="mt-3 grid gap-2">
+          <Field label="روش مدیریت موجودی">
+            <select className={inputCls} value={settings.inventoryMode ?? "deduct"} onChange={(e) => { const value = e.target.value as "deduct" | "manual" | "sales_only"; patchSettings({ inventoryMode: value }); const current = usePos.getState().settings; void saveRecord("settings", { id: "main", ...current, inventoryMode: value, smsUser: "", smsKey: "", smsFrom: "" }, () => {}); }}>
+              <option value="deduct">کسر خودکار موجودی محصول و مواد اولیه</option>
+              <option value="manual">فروش ثبت شود؛ موجودی فقط دستی مدیریت شود</option>
+              <option value="sales_only">فقط شمارش فروش و گزارش‌گیری؛ بدون مدیریت موجودی</option>
+            </select>
+          </Field>
+          {settings.inventoryMode === "deduct" || !settings.inventoryMode ? (
+            <Field label="رفتار هنگام کمبود مواد اولیه">
+              <select className={inputCls} value={settings.stockPolicy ?? "warn_and_allow"} onChange={(e) => { const value = e.target.value as "block" | "warn_and_allow" | "allow_negative"; patchSettings({ stockPolicy: value }); const current = usePos.getState().settings; void saveRecord("settings", { id: "main", ...current, stockPolicy: value, smsUser: "", smsKey: "", smsFrom: "" }, () => {}); }}>
+                <option value="warn_and_allow">هشدار بده و فروش را ادامه بده</option>
+                <option value="block">در صورت کمبود، فروش را متوقف کن</option>
+                <option value="allow_negative">بدون هشدار؛ ثبت موجودی منفی</option>
+              </select>
+            </Field>
+          ) : <p className="rounded-lg bg-surface p-3 text-xs text-muted">در این حالت، موجودی محصول و مواد اولیه با ثبت فروش تغییر نمی‌کند؛ آمار فروش و گزارش‌های مالی همچنان ثبت می‌شوند.</p>}
+        </div>
+      </Card>
       <Card className="grid gap-2 sm:grid-cols-2">
+        <h3 className="sm:col-span-2 font-semibold">اطلاعات فروشگاه و محاسبات</h3>
         <Field label="نام فروشگاه"><input className={inputCls} value={settings.shopName} onChange={(e) => patchSettings({ shopName: e.target.value })} onBlur={persistSettings} /></Field>
         <Field label="عنوان پیش‌فرض مشتری در صندوق"><input className={inputCls} value={settings.defaultCustomerLabel ?? "مشتری عزیز"} onChange={(e) => patchSettings({ defaultCustomerLabel: e.target.value })} onBlur={persistSettings} placeholder="مثلاً مشتری خالی" /><p className="text-xs text-muted">این عبارت به‌عنوان نام اولیه مشتری در صندوق نمایش داده می‌شود و هر زمان قابل تغییر است.</p></Field>
         <Field label="تلفن"><input className={inputCls} value={settings.phone} onChange={(e) => patchSettings({ phone: e.target.value })} onBlur={persistSettings} /></Field>
@@ -142,14 +165,6 @@ export function SettingsScreen({ saveRecord }: { saveRecord: <T extends { id: st
         <Field label="آستانه هشدار تأخیر سفارش (دقیقه)">
           <input className={inputCls} type="number" min="1" max="240" value={settings.orderDelayMinutes ?? 20} onChange={(e) => patchSettings({ orderDelayMinutes: Math.min(240, Math.max(1, Number(e.target.value) || 1)) })} onBlur={persistSettings} />
         </Field>
-        <Field label="رفتار هنگام کمبود مواد اولیه">
-          <select className={inputCls} value={settings.stockPolicy ?? "warn_and_allow"} onChange={(e) => { const value = e.target.value as "block" | "warn_and_allow" | "allow_negative"; patchSettings({ stockPolicy: value }); void saveRecord("settings", { id: "main", ...usePos.getState().settings, stockPolicy: value, smsUser: "", smsKey: "", smsFrom: "" }, () => {}); }}>
-            <option value="warn_and_allow">هشدار بده و فروش را ادامه بده</option>
-            <option value="block">در صورت کمبود، فروش را متوقف کن</option>
-            <option value="allow_negative">بدون توقف؛ ثبت کسری در موجودی منفی</option>
-          </select>
-        </Field>
-        <p className="text-xs text-muted">این سیاست برای مواد اولیه رسپی اعمال می‌شود؛ موجودی مستقل محصول جداگانه مدیریت می‌شود.</p>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.taxEnabled !== false} onChange={(e) => { const value = e.target.checked; patchSettings({ taxEnabled: value }); const current = usePos.getState().settings; void saveRecord("settings", { id: "main", ...current, taxEnabled: value, smsUser: "", smsKey: "", smsFrom: "" }, () => {}); }} />محاسبه مالیات فعال باشد</label>
         <Field label="هر چند تومان یک امتیاز"><input className={inputCls} type="number" min="1" step="1" value={settings.pointsPerToman} onChange={(e) => patchSettings({ pointsPerToman: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} onBlur={persistSettings} /></Field>
         <Field label="ارزش هر امتیاز"><input className={inputCls} type="number" min="1" step="1" value={settings.tomanPerPoint} onChange={(e) => patchSettings({ tomanPerPoint: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} onBlur={persistSettings} /></Field>
