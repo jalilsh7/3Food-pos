@@ -232,6 +232,55 @@ if ($path === '/woocommerce/conflicts' && $method === 'POST') {
     }
 }
 
+
+// WooCommerce site analytics: fetch and persist a compact report snapshot in POS.
+if ($path === '/woocommerce/reports/sync' && $method === 'POST') {
+    $actor=require_role($pdo,['manager']); require_csrf();
+    $cfg=threefood_wc_read($pdo,(string)$config['app_key']);
+    if(empty($cfg['url'])||empty($cfg['key'])||empty($cfg['secret'])) json_response(['ok'=>false,'error'=>'woocommerce_not_configured','message'=>'اتصال ووکامرس برقرار نیست'],409);
+    $from=(string)($_GET['from']??(new DateTimeImmutable('first day of this month',new DateTimeZone('Asia/Tehran')))->format('Y-m-d'));
+    $to=(string)($_GET['to']??(new DateTimeImmutable('now',new DateTimeZone('Asia/Tehran')))->format('Y-m-d'));
+    if(!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$from)||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$to)||$to<$from||((strtotime($to)-strtotime($from))/86400)>366) json_response(['ok'=>false,'error'=>'invalid_report_range','message'=>'بازه گزارش حداکثر ۳۶۶ روز است'],422);
+    try {
+        $orders=[]; $after=$from.'T00:00:00'; $before=$to.'T23:59:59';
+        for($page=1;$page<=30;$page++){
+            $batch=threefood_wc_request($cfg,'GET','orders?per_page=100&page='.$page.'&after='.rawurlencode($after).'&before='.rawurlencode($before).'&orderby=date&order=asc');
+            if(!$batch)break;
+            foreach($batch as $o)if(is_array($o)&&!empty($o['id']))$orders[]=$o;
+            if(count($batch)<100)break;
+        }
+        $statusCounts=[];$gross=0;$discounts=0;$shipping=0;$tax=0;$refunds=0;$net=0;$productStats=[];$payments=[];$couponStats=[];$customers=[];$daily=[];$orderCount=0;$cancelled=0;
+        foreach($orders as $o){
+            $status=(string)($o['status']??'unknown');$statusCounts[$status]=($statusCounts[$status]??0)+1;
+            if($status==='cancelled')$cancelled++;
+            $total=(float)($o['total']??0);$discount=(float)($o['discount_total']??0);$ship=(float)($o['shipping_total']??0);$taxValue=(float)($o['total_tax']??0);
+            $refund=(float)($o['total_refunded']??0);
+            $gross+=$total+$discount;$discounts+=$discount;$shipping+=$ship;$tax+=$taxValue;$refunds+=$refund;
+            if(!in_array($status,['cancelled','failed','refunded'],true)){$net+=$total-$refund;$orderCount++;}
+            $method=(string)($o['payment_method_title']??$o['payment_method']??'نامشخص');$payments[$method]=($payments[$method]??0)+$total;
+            $date=substr((string)($o['date_created']??''),0,10);if($date!=='')$daily[$date]=($daily[$date]??0)+$total;
+            $customerId=(int)($o['customer_id']??0);if($customerId>0)$customers[$customerId]=true;
+            foreach(($o['line_items']??[]) as $line){if(!is_array($line))continue;$name=(string)($line['name']??'محصول');$qty=(float)($line['quantity']??0);$rev=(float)($line['total']??0);$productStats[$name]??=['quantity'=>0,'revenue'=>0];$productStats[$name]['quantity']+=$qty;$productStats[$name]['revenue']+=$rev;}
+            foreach(($o['coupon_lines']??[]) as $coupon){if(!is_array($coupon))continue;$code=(string)($coupon['code']??'');if($code!=='')$couponStats[$code]=($couponStats[$code]??0)+(float)($coupon['discount']??0);}
+        }
+        uasort($productStats,static fn($x,$y)=>$y['revenue']<=>$x['revenue']);arsort($payments);arsort($couponStats);ksort($daily);
+        $snapshot=['from'=>$from,'to'=>$to,'syncedAt'=>gmdate('c'),'ordersTotal'=>count($orders),'orders'=>$orderCount,'cancelled'=>$cancelled,'gross'=>$gross,'net'=>$net,'discounts'=>$discounts,'shipping'=>$shipping,'tax'=>$tax,'refunds'=>$refunds,'averageOrder'=>$orderCount?(int)round($net/$orderCount):0,'statuses'=>$statusCounts,'payments'=>$payments,'products'=>array_slice(array_map(static fn($n,$v)=>['name'=>$n]+$v,array_keys($productStats),array_values($productStats)),0,100),'coupons'=>$couponStats,'uniqueCustomers'=>count($customers),'daily'=>array_map(static fn($d,$v)=>['date'=>$d,'sales'=>$v],array_keys($daily),array_values($daily))];
+        $payload=json_encode($snapshot,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+        $save=$pdo->prepare("INSERT INTO pos_records (id,resource,payload,updated_by) VALUES ('woocommerce_report_snapshot','system_meta',?,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload),updated_by=VALUES(updated_by)");
+        $save->execute([$payload,(int)$actor['id']]);
+        audit($pdo,(int)$actor['id'],'woocommerce_site_report_synced','integration','woocommerce',['from'=>$from,'to'=>$to,'orders'=>count($orders)]);
+        json_response(['ok'=>true,'report'=>$snapshot]);
+    } catch(Throwable $e){error_log('[3Food POS] WooCommerce report sync failed: '.$e->getMessage());json_response(['ok'=>false,'error'=>'woocommerce_report_sync_failed','message'=>'دریافت گزارش سایت انجام نشد؛ اتصال و دسترسی REST API را بررسی کنید'],502);}
+}
+if ($path === '/woocommerce/reports' && $method === 'GET') {
+    require_role($pdo,['manager']);
+    $cfg=threefood_wc_read($pdo,(string)$config['app_key']);
+    if(empty($cfg['url'])||empty($cfg['key'])||empty($cfg['secret']))json_response(['ok'=>false,'error'=>'woocommerce_not_configured','message'=>'اتصال ووکامرس برقرار نیست'],409);
+    $raw=$pdo->query("SELECT payload FROM pos_records WHERE resource='system_meta' AND id='woocommerce_report_snapshot' LIMIT 1")->fetchColumn();
+    $report=is_string($raw)?json_decode($raw,true):null;
+    json_response(['ok'=>true,'report'=>is_array($report)?$report:null]);
+}
+
 if ($path === '/woocommerce/sync' && $method === 'POST') {
     $actor=require_role($pdo,['manager']); require_csrf();
     $cfg=threefood_wc_read($pdo,(string)$config['app_key']);
