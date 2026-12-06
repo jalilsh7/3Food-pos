@@ -340,10 +340,12 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
                 if($posChanged&&$wooChanged&&!$same){
                     $conflicts[$field]=['pos'=>$posValue,'woocommerce'=>$wooValue,'detectedAt'=>gmdate('c')]; $conflictCount++; continue;
                 }
-                if($posChanged&&!$wooChanged){\n                    if(!$allowPush) continue;
+                if($posChanged&&!$wooChanged){
+                    if(!$allowPush) continue;
                     if($field==='name')$remotePatch['name']=$posValue; else $remotePatch['regular_price']=$posValue;
                     $base[$field]=$posValue; $base['woo'.ucfirst($field)]=$posValue;
-                } elseif($wooChanged&&!$posChanged){\n                    if(!$allowPull) continue;
+                } elseif($wooChanged&&!$posChanged){
+                    if(!$allowPull) continue;
                     if($field==='name'){$p['name']=$wooValue;$posName=$wooValue;$base['name']=$wooValue;$catalogPull['name']=$wooValue;}
                     else {$numeric=is_numeric($wooValue)?(int)round((float)$wooValue):null;if($numeric!==null){$p['price']=max(0,$numeric);$posPrice=(string)$p['price'];$base['price']=$posPrice;$catalogPull['price']=$p['price'];}}
                     $base['woo'.ucfirst($field)]=$wooValue; $localChanged=true;
