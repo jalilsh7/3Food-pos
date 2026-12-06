@@ -268,7 +268,7 @@ export const phpApi = {
       body: input,
     }),
 
-  sendSms: (input: { to: string; text: string; event?: string; bodyId?: string; variables?: string[]; testMode?: "standard" }) =>
+  sendSms: (input: { to: string; text: string; event?: string; bodyId?: string; variables?: string[]; testMode?: "standard"; customerId?: string }) =>
     request<ApiEnvelope<{ sent: boolean; detail: string; providerResponse?: string; httpStatus?: number | null; providerEndpoint?: string; mode?: string; bodyId?: string | null; variableCount?: number }>>("/sms/send", {
       method: "POST",
       csrf: true,
