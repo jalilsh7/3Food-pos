@@ -211,7 +211,8 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
         $inventorySettings=is_string($inventorySettingsRaw)?json_decode($inventorySettingsRaw,true):[];
         if(!is_array($inventorySettings))$inventorySettings=[];
         $inventoryMode=in_array(($inventorySettings['inventoryMode']??'deduct'),['deduct','manual','sales_only'],true)?$inventorySettings['inventoryMode']:'deduct';
-        $syncStockToWooCommerce=$inventoryMode!=='sales_only';
+        // POS is always the authoritative inventory source for WooCommerce.
+        $syncStockToWooCommerce=true;
         $stmt=$pdo->query("SELECT id,payload FROM pos_records WHERE resource='products' ORDER BY created_at ASC");
         $local=[]; foreach($stmt->fetchAll() as $row){$p=json_decode((string)$row['payload'],true);if(is_array($p))$local[(string)$row['id']]=$p;}
         $links=threefood_wc_links_read($pdo); $updated=0; $pulled=0; $conflictCount=0;
