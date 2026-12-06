@@ -467,6 +467,6 @@
 - php-client.ts: متد adjustProductStock اضافه شد.
 - app.tsx: فیلد تغییر مستقیم stock از فرم محصول حذف و اقدام مستقل «تغییر موجودی» به کارت محصول اضافه شد؛ پاسخ API در store محلی اعمال می‌شود.
 - قرارداد API و README Backend به‌روزرسانی شدند.
-- Commitها: 7029e4644361381dbd7ea976503a7b44117cb745 (endpoint اولیه)، 5ec129768ae03a66b11e8a066b41cf28af1f5846 (اصلاح امکان افزایش موجودی منفی)، c6d7c84adf4600c8e4c730ce5c5b9425054c068d (حفاظت CRUD)، b9019bbbdbc20164653e4c74f62ca71f89ee17dc (API client)، eaf851d5ae2b50272ca79128b5eae38caadc2fd4 (UI).
+- Commitها: 7029e4644361381dbd7ea976503a7b44117cb745 (endpoint اولیه)، 5ec129768ae03a66b11e8a066b41cf28af1f5846 (اصلاح امکان افزایش موجودی منفی)، c6d7c84adf4600c8e4c730ce5c5b9425054c068d (حفاظت CRUD)، 8ca2ffebd4d6131cc5ad5c7dfd74eef5b5a54fb8 (سازگاری محصول‌های قدیمی فاقد stock)، b9019bbbdbc20164653e4c74f62ca71f89ee17dc (API client)، eaf851d5ae2b50272ca79128b5eae38caadc2fd4 (UI).
 - محدودیت: مسیرهای import/restore و همگام‌سازی WooCommerce از نظر مالکیت stock هنوز در همین بسته ممیزی کامل نشده‌اند. همچنین رقابت هم‌زمان در MySQL واقعی بررسی نشده است.
 - هیچ تست، Build، lint، typecheck یا CI اجرا نشده است. بازبینی فقط با fetch مجدد و بررسی متن سورس انجام می‌شود.
