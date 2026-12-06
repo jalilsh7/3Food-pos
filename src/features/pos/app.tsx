@@ -210,7 +210,7 @@ export function GrillApp() {
             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-chili text-chili-ink shadow-sm"><UtensilsCrossed size={21} /></div>
           )}
           <div className="min-w-0">
-            <p className="truncate text-base font-extrabold tracking-tight sm:text-lg">{shop}</p>
+            <p className="truncate text-base font-extrabold tracking-tight sm:text-lg">{appearance.brandName.trim() || shop || "صندوق فروشگاهی"}</p>
             <p className="text-[11px] font-medium text-muted sm:text-xs">سامانه مدیریت و فروش 3Food</p>
           </div>
         </div>
