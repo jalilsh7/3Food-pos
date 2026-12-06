@@ -256,10 +256,11 @@ if ($path === '/woocommerce/reports/sync' && $method === 'POST') {
         foreach($orders as $o){
             $status=(string)($o['status']??'unknown');$statusCounts[$status]=($statusCounts[$status]??0)+1;
             if($status==='cancelled')$cancelled++;
+            if(in_array($status,['cancelled','failed','refunded'],true))continue;
             $total=(float)($o['total']??0);$discount=(float)($o['discount_total']??0);$ship=(float)($o['shipping_total']??0);$taxValue=(float)($o['total_tax']??0);
             $refund=(float)($o['total_refunded']??0);
             $gross+=$total+$discount;$discounts+=$discount;$shipping+=$ship;$tax+=$taxValue;$refunds+=$refund;
-            if(!in_array($status,['cancelled','failed','refunded'],true)){$net+=$total-$refund;$orderCount++;}
+            $net+=$total-$refund;$orderCount++;
             $method=(string)($o['payment_method_title']??$o['payment_method']??'نامشخص');$payments[$method]=($payments[$method]??0)+$total;
             $date=substr((string)($o['date_created']??''),0,10);if($date!=='')$daily[$date]=($daily[$date]??0)+$total;
             $customerId=(int)($o['customer_id']??0);if($customerId>0)$customers[$customerId]=true;
