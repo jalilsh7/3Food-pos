@@ -472,3 +472,11 @@ import { GrillApp } from "@/features/pos/app";
 - Commitها: `724407bd035b29390bdc31e31940ffb14d4f7a0e` و `64f913c1ff3e98ae096819c724da75146e9088f0`.
 - resolver رسپی، مصرف مواد و منطق دفتر اثرات هنوز به سرویس‌های جدا منتقل نشده‌اند؛ این کار باید مرحله‌ای ادامه یابد.
 - تست/Build/lint/typecheck/CI اجرا نشده‌اند.
+
+
+### Resolver مشترک رسپی سفارش — 2026-12-06
+- `resolve_order_product_recipe()` در `private/services/recipe-cost.php` اضافه شد؛ رسپی مستقل/ارث‌بری یک‌سطحی را اعتبارسنجی می‌کند.
+- routeهای create/edit از resolver مشترک استفاده می‌کنند؛ snapshot والد در orchestration حفظ شده است.
+- Commitها: `7f458dc8809c1f33842d81dc096da510d1a7aa9c`, `4ed8298e8b1f31ff62376aab706984b7525fa95e`, `2d7e2a59c576b7aeb4c4076d454b2de6ef501cee`.
+- گام بعد: استخراج aggregation نیاز مواد اولیه و ledger effects با حفظ transaction و ترتیب lockها.
+- تست/Build/lint/typecheck/CI اجرا نشده‌اند.
