@@ -441,17 +441,10 @@ if ($method === 'POST' && $path === '/orders') {
             $redemptionInsert->execute([$id, $discountRecordId, $discountCode, $customerId !== '' ? $customerId : null]);
         }
 
-        // Persist the exact stock and loyalty effects so cancellation can reverse
-        // them once, inside the same transaction as the status change.
+        // Persist inventory effects through the shared ledger service so cancellation
+        // can reverse them exactly once in the same transaction.
+        save_order_inventory_effects($pdo, (int)$id, $ingredientNeeds, $productNeeds, $inventoryMode === 'deduct');
         $effectInsert = $pdo->prepare('INSERT INTO pos_order_effects (order_id, effect_type, resource_id, quantity, points_spent, points_earned, money_delta, visits_delta) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-        if ($inventoryMode === 'deduct') {
-        foreach ($ingredientNeeds as $ingredientId => $needed) {
-            if ((float)$needed > 0) $effectInsert->execute([$id, 'ingredient', $ingredientId, round((float)$needed, 3), 0, 0, 0, 0]);
-        }
-        foreach ($productNeeds as $productId => $quantity) {
-            if ((int)$quantity > 0) $effectInsert->execute([$id, 'product', $productId, (int)$quantity, 0, 0, 0, 0]);
-        }
-        }
         if ($customerId !== '') {
             $effectInsert->execute([$id, 'customer', $customerId, 0, $pointsToSpend, $pointsEarned, (int)$totals['total'], 1]);
         }
