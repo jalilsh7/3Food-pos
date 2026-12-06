@@ -101,3 +101,28 @@ function resolve_order_product_recipe(PDO $pdo, array $product, string $productI
 
     return ['ok' => true, 'recipe' => $recipe, 'parent_id' => $parentId, 'parent_raw' => $parentRaw, 'parent' => $parent];
 }
+
+/**
+ * Add validated base-recipe consumption to an order-wide ingredient requirement map.
+ *
+ * @return array{ok: bool, error?: string, message?: string}
+ */
+function accumulate_order_recipe_ingredients(array &$ingredientNeeds, array $recipe, int $productQuantity): array {
+    if ($productQuantity < 1 || $productQuantity > 999 || !array_is_list($recipe) || count($recipe) > 100) {
+        return ['ok' => false, 'error' => 'invalid_product_recipe', 'message' => 'دستور ساخت یکی از محصولات معتبر نیست'];
+    }
+    foreach ($recipe as $recipeLine) {
+        if (!is_array($recipeLine) || !is_string($recipeLine['ingredientId'] ?? null) ||
+            !preg_match('/^[A-Za-z0-9_-]{1,100}$/D', $recipeLine['ingredientId']) ||
+            !is_numeric($recipeLine['qty'] ?? null)) {
+            return ['ok' => false, 'error' => 'invalid_product_recipe', 'message' => 'دستور ساخت یکی از محصولات ناقص است؛ ابتدا منوی محصول را اصلاح کنید'];
+        }
+        $recipeQty = (float)$recipeLine['qty'];
+        if (!is_finite($recipeQty) || $recipeQty <= 0 || $recipeQty > 1000000 || round($recipeQty, 3) !== $recipeQty) {
+            return ['ok' => false, 'error' => 'invalid_product_recipe_quantity', 'message' => 'مقدار ماده اولیه در دستور ساخت معتبر نیست'];
+        }
+        $ingredientId = $recipeLine['ingredientId'];
+        $ingredientNeeds[$ingredientId] = ($ingredientNeeds[$ingredientId] ?? 0) + ($recipeQty * $productQuantity);
+    }
+    return ['ok' => true];
+}
