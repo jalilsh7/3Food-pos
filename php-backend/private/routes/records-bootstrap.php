@@ -574,6 +574,37 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
                 json_response(['ok' => false, 'error' => 'supplier_has_ledger_history', 'message' => 'تأمین‌کننده دارای سابقه خرید یا تسویه است؛ به‌جای حذف، آن را غیرفعال کنید'], 409);
             }
         }
+        $productDelete = $resource === 'products';
+        if ($productDelete) {
+            // Serialize deletion with checkout/edit/cancel operations that lock the
+            // product row. A product referenced by any historical order or ledger
+            // effect must remain available for safe edits and reversals.
+            $pdo->beginTransaction();
+            $productLock = $pdo->prepare("SELECT id FROM pos_records WHERE resource = 'products' AND id = ? FOR UPDATE");
+            $productLock->execute([$id]);
+            $productExists = $productLock->fetchColumn() !== false;
+            if ($productExists) {
+                $orderUsage = $pdo->prepare("SELECT 1 FROM pos_orders WHERE JSON_SEARCH(items, 'one', ?, NULL, '$[*].productId') IS NOT NULL LIMIT 1");
+                $orderUsage->execute([$id]);
+                $ledgerUsage = $pdo->prepare("SELECT 1 FROM pos_order_effects WHERE effect_type = 'product' AND resource_id = ? LIMIT 1");
+                $ledgerUsage->execute([$id]);
+                $linksRaw = $pdo->query("SELECT payload FROM pos_records WHERE resource = 'system_meta' AND id = 'woocommerce_product_links' LIMIT 1")->fetchColumn();
+                $links = is_string($linksRaw) ? json_decode($linksRaw, true) : [];
+                $isWooCommerceLinked = false;
+                if (is_array($links)) {
+                    foreach ($links as $link) {
+                        if (is_array($link) && (string)($link['posProductId'] ?? '') === $id) {
+                            $isWooCommerceLinked = true;
+                            break;
+                        }
+                    }
+                }
+                if ($orderUsage->fetchColumn() !== false || $ledgerUsage->fetchColumn() !== false || $isWooCommerceLinked) {
+                    $pdo->rollBack();
+                    json_response(['ok' => false, 'error' => 'product_has_history', 'message' => 'این محصول در سفارش‌ها، سوابق موجودی یا اتصال ووکامرس استفاده شده است؛ به‌جای حذف، آن را غیرفعال کنید'], 409);
+                }
+            }
+        }
         if ($resource === 'ingredients') {
             $recipeUsage = $pdo->prepare("SELECT 1 FROM pos_records WHERE resource = 'products' AND (JSON_SEARCH(payload, 'one', ?, NULL, '$.recipe[*].ingredientId') IS NOT NULL OR JSON_SEARCH(payload, 'one', ?, NULL, '$.options[*].ingredientId') IS NOT NULL) LIMIT 1");
             $recipeUsage->execute([$id, $id]);
@@ -602,6 +633,7 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
         $q = $pdo->prepare('DELETE FROM pos_records WHERE resource = ? AND id = ?');
         $q->execute([$resource, $id]);
         audit($pdo, (int)$actor['id'], 'record_deleted', $resource, $id);
+        if ($productDelete) $pdo->commit();
         json_response(['ok' => true]);
     }
 }
