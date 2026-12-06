@@ -13,10 +13,10 @@
 | محصولات و منو | `src/features/pos/app.tsx`, `src/lib/pos/model.ts`, `php-backend/private/routes/records-bootstrap.php` | بررسی نشده | فرم‌ها، مدل، API و persistence از هم تفکیک شوند |
 | رسپی و بهای تمام‌شده | `private/services/recipe-cost.php` و مسیرهای سفارش | نیازمند اصلاح | محاسبه بهای تمام‌شده، resolver/اعتبارسنجی رسپی مؤثر، تجمیع مصرف مواد پایه و افزودنی‌های انتخابی به سرویس مشترک منتقل شد؛ create/edit از آن استفاده می‌کنند. ثبت و معکوس‌سازی اثرات موجودی هنوز در routeهاست. تست نشده |
 | انبار و موجودی | routes/inventory.php، inventory-backup.php و order routes | نیازمند اصلاح | مسیر دستی مواد اولیه و محصول هر دو endpoint مستقل manager/CSRF/transaction/row-lock/audit دارند. CRUD محصول stock جاری را حفظ می‌کند؛ محصول جدید با صفر آغاز می‌شود. restore effect محصول را می‌پذیرد. ledger service، import/backup و WooCommerce و ممیزی کامل هنوز باز است |
-| مشتریان و وفاداری | صفحه مشتریان، مدل و API رکوردها/سفارش | بررسی نشده | مالکیت داده حساس، مجوز و به‌روزرسانی تراکنشی بررسی شود |
+| مشتریان و وفاداری | `src/features/pos/customers-screen.tsx`, `private/services/customer-loyalty-ledger.php`, order routes | نیازمند اصلاح | ثبت و بازگردانی اثر سفارش به سرویس مشترک منتقل شده؛ قواعد tier/discount و صفحه مشتریان هنوز جداگانه ممیزی کامل نشده‌اند. تست گردش کامل امتیاز اجرا نشده است |
 | تخفیف‌ها و کدها | صفحه کدها، مدل و مسیرهای سفارش | بررسی نشده | اعتبارسنجی و رزرو/بازگشت مصرف کد بررسی شود |
-| هزینه‌ها و تأمین‌کنندگان | `src/features/pos/suppliers-screen.tsx`, `php-backend/private/routes/records-bootstrap.php`, `private/services/supplier-inventory-ledger.php` | نیازمند اصلاح | خرید تکی/فاکتور چندقلمی و تسویه در route رکوردها هستند؛ ورود موجودی و میانگین بهای خرید به سرویس مشترک منتقل شد. ledger تأمین‌کننده، اصلاح/ابطال خرید، ارتباط هزینه‌ها و گزارش‌ها هنوز کامل ممیزی نشده‌اند. |
-| گزارش‌ها و خروجی‌ها | `src/features/pos/reports-screen.tsx`, `php-backend/private/routes/reports-sms.php` | بررسی نشده | تجمیع سرور، قرارداد گزارش و وابستگی به snapshot بررسی شود |
+| هزینه‌ها و تأمین‌کنندگان | `src/features/pos/suppliers-screen.tsx`, `src/features/pos/expenses-screen.tsx`, `php-backend/private/routes/records-bootstrap.php`, `private/services/supplier-inventory-ledger.php` | نیازمند اصلاح | ثبت فاکتور چندقلمی، خرید تکی و پرداخت در transaction با قفل تأمین‌کننده انجام می‌شود؛ تغییر مانده فقط از مسیر مالی انجام می‌شود و CRUD عمومی مانده سرور را حفظ می‌کند. اصلاح/ابطال خرید به دلیل نبود ledger معکوس موجودی/میانگین بها امن نیست و فعلاً پشتیبانی نمی‌شود. ارتباط هزینه‌ها با پرداخت تأمین‌کننده و تطبیق مالی هنوز ممیزی کامل نشده است. |
+| گزارش‌ها و خروجی‌ها | `src/features/pos/reports-screen.tsx`, `src/features/pos/expenses-screen.tsx`, order bootstrap | نیازمند بررسی | گزارش‌های مالی و هزینه در رابط تجمیع می‌شوند؛ منبع داده، فیلتر بازه، حذف هزینه‌ها، سود/بهای تمام‌شده و سازگاری خروجی XLSX هنوز به‌صورت کامل ردیابی نشده است |
 | تنظیمات عمومی | `src/features/pos/settings-screen.tsx`, `records-bootstrap.php` | بررسی نشده | namespace، default، validation و مالک هر تنظیم مشخص شود |
 | ظاهر و تم | `appearance-settings.tsx`, `appearance.php`, `src/lib/appearance.tsx` | بررسی نشده | adapter و استقلال از تنظیمات عمومی بررسی شود |
 | پیامک | `sms-screen.tsx`, `reports-sms.php`, ماژول‌های private SMS | بررسی نشده | provider adapter، خط عادی/خدماتی، template، event، campaign و delivery جداگانه بررسی شوند |
@@ -132,3 +132,14 @@
 - پاسخ‌های API و ثبت pos_order_effects بدون تغییر باقی مانده‌اند. سرویس transaction را commit نمی‌کند.
 - Commitها: 4cfa1a007ee0d4dfdb015618614b7af7fd329960 (service)، 52cbf0c938d38708b27234e77e80ef616acde79d (create)، a9d4d093708fb117da3856b448ebce62c78f321a (edit).
 - بازخوانی سورس لازم است؛ تست امتیاز، ویرایش سفارش، لغو و رقابت هم‌زمان اجرا نشده‌اند.
+
+
+
+### بازبینی تکمیلی چرخه تأمین‌کننده، وفاداری و گزارش — 2026-12-06
+- تأمین‌کننده: ثبت فاکتور چندقلمی و خرید تکی، پرداخت/تسویه و به‌روزرسانی مانده در transaction انجام می‌شوند؛ ردیف تأمین‌کننده پیش از مواد اولیه قفل می‌شود. CRUD عمومی پروفایل مانده مالی را از مقدار فعلی سرور حفظ می‌کند و حذف مستقیم سوابق دفتر خرید/تسویه مسدود است.
+- اصلاح/ابطال خرید موجود نیست. حذف یا ویرایش خریدی که موجودی و weighted average را تغییر داده، بدون نگهداری اثر معکوس و محاسبه مجدد زنجیره خریدهای بعدی خطرناک است؛ بنابراین افزودن endpoint ساده DELETE/PATCH در این مرحله تصمیم ایمن نیست.
+- تسویه به تأمین‌کننده غیرفعال مجاز است، اما خرید جدید فقط برای تأمین‌کننده فعال ثبت می‌شود.
+- وفاداری: ثبت اثر جدید و معکوس‌سازی آن اکنون در customer-loyalty-ledger.php متمرکز است؛ محاسبه نرخ تبدیل و tier همچنان در مسیرهای فعلی باقی مانده تا قرارداد رفتاری تغییر نکند.
+- گزارش/هزینه: صفحه هزینه مستقل وجود دارد و گزارش‌ها در ReportsScreen مصرف می‌شوند؛ ممیزی کامل فرمول‌های سود، COGS، فیلترها و XLSX همچنان باز است.
+- یادداشت ممیزی انبار: وضعیت فعلی برخلاف مشاهده قدیمی در بندهای پیشین همین سند است؛ endpoint موجودی محصول در routes/inventory.php قرار دارد، CRUD عمومی stock جاری را حفظ می‌کند، و UI تغییر موجودی را از مسیر endpoint مستقل انجام می‌دهد. یادداشت قدیمی مسیر inventory-backup.php و نبود endpoint را نباید وضعیت فعلی تلقی کرد.
+- این مرحله صرفاً بازخوانی سورس بود؛ هیچ تست/Build/CI اجرا نشده است.
