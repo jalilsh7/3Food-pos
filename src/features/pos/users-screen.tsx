@@ -3,6 +3,7 @@ import { Btn, Card, Field, PageHeading, inputCls } from "./bits";
 import { phpApi, type ManagedUser } from "@/lib/api/php-client";
 import type { Role } from "@/lib/pos/model";
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const ROLE_LABEL: Record<Role, string> = {
   manager: "مدیر",
   cashier: "صندوقدار",
