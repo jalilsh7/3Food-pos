@@ -480,3 +480,12 @@ import { GrillApp } from "@/features/pos/app";
 - Commitها: `7f458dc8809c1f33842d81dc096da510d1a7aa9c`, `4ed8298e8b1f31ff62376aab706984b7525fa95e`, `2d7e2a59c576b7aeb4c4076d454b2de6ef501cee`.
 - گام بعد: استخراج aggregation نیاز مواد اولیه و ledger effects با حفظ transaction و ترتیب lockها.
 - تست/Build/lint/typecheck/CI اجرا نشده‌اند.
+
+
+### تجمیع مصرف مواد رسپی — 2026-12-06
+- `accumulate_order_recipe_ingredients()` در `private/services/recipe-cost.php` اضافه شد و routeهای create/edit از آن استفاده می‌کنند.
+- این تابع مقدار مصرف رسپی پایه را تجمیع می‌کند؛ افزودنی‌های انتخابی هنوز در routeها تجمیع می‌شوند.
+- برای سازگاری legacy، ساختار recipe فقط آرایه بودن را الزام می‌کند و list-indexed بودن شرط نشده است.
+- Commitها: `1ff348facc266353e2e4fefdb1e8e7e9d785dc1a`, `37d0666d83b1668146a155432aaabf834cd908e8`, `b10df50985aeb5b076ad2a4d318fa33af23f34dc`, `4e6fbc98046027dad31217b7004ac308acae1e55`.
+- گام بعد: استخراج محاسبه مصرف افزودنی‌ها و ledger موجودی، با حفظ transaction و ترتیب lockها.
+- تست/Build/lint/typecheck/CI اجرا نشده‌اند.
