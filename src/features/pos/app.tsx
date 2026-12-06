@@ -7,7 +7,7 @@ import { Btn, Card, Empty, Field, PageHeading, inputCls } from "./bits";
 import { ReceiptView } from "./receipt";
 import {
   customerCodeUses, money, quoteOrder, TIER_LABEL, tierOf, uid,
-  type CartLine, type Order, type Product, type Role, type SmsLog,
+  type CartLine, type Order, type Product, type Role, type SmsEvent, type SmsLog,
 } from "@/lib/pos/model";
 import { lowStock, usePos } from "@/lib/pos/store";
 import { phpApi, PhpApiError, type ApiUser, type PaymentTerminal } from "@/lib/api/php-client";
