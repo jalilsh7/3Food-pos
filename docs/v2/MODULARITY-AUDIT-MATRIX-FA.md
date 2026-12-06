@@ -12,7 +12,7 @@
 | فروش و سفارش | `src/features/pos/app.tsx`, `src/lib/pos/`, `php-backend/private/routes/orders*.php` | نیازمند اصلاح | بازبینی محدود انجام شد: create/edit/status جدا هستند اما در scope مشترک dispatcher اجرا می‌شوند. در edit قبلاً اثر موجودی محصول restore/re-apply و ledger جدید ثبت نمی‌شد؛ اصلاح `635c188` انجام شد. جداسازی service/domain و ممیزی کامل تراکنش‌ها هنوز باز است. تست اجرا نشده است |
 | محصولات و منو | `src/features/pos/app.tsx`, `src/lib/pos/model.ts`, `php-backend/private/routes/records-bootstrap.php` | بررسی نشده | فرم‌ها، مدل، API و persistence از هم تفکیک شوند |
 | رسپی و بهای تمام‌شده | مدل POS، مسیرهای سفارش و محاسبات هزینه | بررسی نشده | مالکیت رسپی، inheritance، snapshot و محاسبات سمت سرور بررسی شود |
-| انبار و موجودی | مسیرهای inventory/backup و order routes | بررسی نشده | دفتر اثرات، حالت‌های inventoryMode، manual adjustment و WooCommerce sync بررسی شود |
+| انبار و موجودی | مسیرهای inventory/backup و order routes | نیازمند اصلاح | بازبینی محدود: مسیر تنظیم دستی مواد اولیه در `inventory-backup.php` و ledger سفارش‌ها بررسی شد؛ ویرایش سفارش برای product ledger اصلاح شده. مسیرهای تنظیم دستی محصول، policyها و ممیزی کامل انبار هنوز باز است |
 | مشتریان و وفاداری | صفحه مشتریان، مدل و API رکوردها/سفارش | بررسی نشده | مالکیت داده حساس، مجوز و به‌روزرسانی تراکنشی بررسی شود |
 | تخفیف‌ها و کدها | صفحه کدها، مدل و مسیرهای سفارش | بررسی نشده | اعتبارسنجی و رزرو/بازگشت مصرف کد بررسی شود |
 | هزینه‌ها و تأمین‌کنندگان | صفحه‌های expenses/suppliers و API رکوردها | بررسی نشده | جداسازی سرویس و گزارش‌های وابسته بررسی شود |
@@ -20,7 +20,7 @@
 | تنظیمات عمومی | `src/features/pos/settings-screen.tsx`, `records-bootstrap.php` | بررسی نشده | namespace، default، validation و مالک هر تنظیم مشخص شود |
 | ظاهر و تم | `appearance-settings.tsx`, `appearance.php`, `src/lib/appearance.tsx` | بررسی نشده | adapter و استقلال از تنظیمات عمومی بررسی شود |
 | پیامک | `sms-screen.tsx`, `reports-sms.php`, ماژول‌های private SMS | بررسی نشده | provider adapter، خط عادی/خدماتی، template، event، campaign و delivery جداگانه بررسی شوند |
-| WooCommerce | `woocommerce-settings.tsx`, `routes/woocommerce.php` | بررسی نشده | connection, catalog, mapping, sync, conflicts و inventory boundary بررسی شود |
+| WooCommerce | `woocommerce-settings.tsx`, `routes/woocommerce.php` | نیازمند اصلاح | بازبینی محدود: تنظیمات اتصال و catalog/link/sync/conflict در یک فایل route بزرگ تجمیع شده‌اند؛ stock push قبلاً در `sales_only` هم اجرا می‌شد و اصلاح شد تا در این حالت موجودی سایت را بازنویسی نکند. adapter/service مستقل و ممیزی کامل باز است |
 | کارتخوان/پایانه | `terminal-settings.tsx`, `routes/terminals.php` | بررسی نشده | provider adapter، وضعیت پرداخت و خطای ارتباط بررسی شود |
 | کاربران و مجوزها | `auth-screens.tsx`, `routes/auth-users.php` | بررسی نشده | RBAC سمت سرور، session version و policyها بررسی شود |
 | API و bootstrap | `public/api/index.php`, `private/api-bootstrap.php`, `src/lib/api/php-client.ts` | بررسی نشده | dispatch، route ownership، قرارداد و وابستگی مشترک بررسی شود |
