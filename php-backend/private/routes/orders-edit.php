@@ -54,18 +54,10 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
         }
         $pdo->prepare('UPDATE pos_discount_redemptions SET reversed_at = NOW() WHERE id = ? AND reversed_at IS NULL')->execute([$existingRedemptionId]);
     }
-    $oldEffectsStmt = $pdo->prepare('SELECT id, effect_type, resource_id, quantity, points_spent, points_earned, money_delta, visits_delta FROM pos_order_effects WHERE order_id = ? AND reversed_at IS NULL ORDER BY effect_type, resource_id FOR UPDATE');
-    $oldEffectsStmt->execute([$id]);
-    $oldEffects = $oldEffectsStmt->fetchAll();
-    $oldIngredientIds = [];
-    $oldProductQuantities = [];
-    foreach ($oldEffects as $effect) {
-        if ($effect['effect_type'] === 'ingredient') $oldIngredientIds[] = (string)$effect['resource_id'];
-        if ($effect['effect_type'] === 'product') {
-            $oldProductId = (string)$effect['resource_id'];
-            $oldProductQuantities[$oldProductId] = ($oldProductQuantities[$oldProductId] ?? 0) + (int)$effect['quantity'];
-        }
-    }
+    $oldEffects = lock_active_order_effects($pdo, $id);
+    $oldIngredientQuantities = aggregate_order_effect_quantities($oldEffects, 'ingredient');
+    $oldProductQuantities = aggregate_order_effect_quantities($oldEffects, 'product');
+    $oldIngredientIds = array_keys($oldIngredientQuantities);
     foreach ($oldEffects as $effect) {
         if ($effect['effect_type'] !== 'customer') continue;
         $oldCustomerId = (string)$effect['resource_id'];
@@ -85,12 +77,7 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
         $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'customers' AND id = ?")
             ->execute([json_encode($customer, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $oldCustomerId]);
     }
-    if ($oldEffects) {
-        $effectIds = array_map(static fn(array $effect): int => (int)$effect['id'], $oldEffects);
-        $marks = implode(',', array_fill(0, count($effectIds), '?'));
-        $pdo->prepare("UPDATE pos_order_effects SET reversed_at = NOW(), reversed_by = ? WHERE id IN ($marks) AND reversed_at IS NULL")
-            ->execute(array_merge([(int)$actor['id']], $effectIds));
-    }
+    mark_order_effects_reversed($pdo, $oldEffects, (int)$actor['id']);
     $items = $body['items'] ?? null;
     $totals = $body['totals'] ?? null;
     $idempotencyKey = null;
@@ -522,15 +509,8 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
 
         // Persist the exact stock and loyalty effects so cancellation can reverse
         // them once, inside the same transaction as the status change.
+        save_order_inventory_effects($pdo, (int)$id, $ingredientNeeds, $productNeeds, $inventoryMode === 'deduct', true);
         $effectInsert = $pdo->prepare('INSERT INTO pos_order_effects (order_id, effect_type, resource_id, quantity, points_spent, points_earned, money_delta, visits_delta) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE quantity = VALUES(quantity), points_spent = VALUES(points_spent), points_earned = VALUES(points_earned), money_delta = VALUES(money_delta), visits_delta = VALUES(visits_delta), reversed_at = NULL, reversed_by = NULL');
-        if ($inventoryMode === 'deduct') {
-        foreach ($ingredientNeeds as $ingredientId => $needed) {
-            if ((float)$needed > 0) $effectInsert->execute([$id, 'ingredient', $ingredientId, round((float)$needed, 3), 0, 0, 0, 0]);
-        }
-        foreach ($productNeeds as $productId => $quantity) {
-            if ((int)$quantity > 0) $effectInsert->execute([$id, 'product', $productId, (int)$quantity, 0, 0, 0, 0]);
-        }
-        }
         if ($customerId !== '') {
             $effectInsert->execute([$id, 'customer', $customerId, 0, $pointsToSpend, $pointsEarned, (int)$totals['total'], 1]);
         }
