@@ -6,6 +6,7 @@ require_once __DIR__ . '/services/product-stock-ledger.php';
 require_once __DIR__ . '/services/order-effects-ledger.php';
 require_once __DIR__ . '/services/ingredient-stock-ledger.php';
 require_once __DIR__ . '/services/customer-loyalty-ledger.php';
+require_once __DIR__ . '/services/supplier-inventory-ledger.php';
 
 function request_is_https(): bool {
     return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
