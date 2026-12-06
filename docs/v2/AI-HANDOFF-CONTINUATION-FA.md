@@ -654,3 +654,10 @@ import { GrillApp } from "@/features/pos/app";
 - ثبت audit ارسال اکنون نوع رویداد و شناسه مشتری کمپین/درخواست تولد را هم ثبت می‌کند. کنترل سمت UI حفظ شده و کنترل مستقل سمت سرور اضافه شده است.
 - Commitها: `94eb2eaacf4b84e3331c302d926438035cdc5dc2` (سرور)، `82fa8728f1c3a184ed3cfb55d980276c64858cc1` (ارسال UI)، `348c5d3cb1157b88beed30a31b5c78a6e4ddf634` (SMS screen)، `72b1096325aac062ff5829b3c1d7bbdfccf5cca0` (API type)، `73fb95aa444bfc582d7412ea54544debf6fc9f9e` (forward identity).
 - مستندات بازرسی و handoff همگام شدند. سورس‌ها پس از ثبت fetch شدند؛ هیچ تست، lint، build، typecheck یا CI اجرا نشده است.
+
+
+### همسان‌سازی ارسال عادی با مستند SmartSMS ملی‌پیامک — 2026-12-06
+- با مراجعه به فایل مرجع پیوست‌شده `webservice-Smart.pdf`، مسیر REST ارسال عادی/تبلیغاتی باید `https://rest.payamak-panel.com/api/SmartSMS/Send` باشد، نه `.../api/SendSMS/SendSMS`. هر دو مسیر تست اتصال و ارسال عادی/کمپین به SmartSMS تغییر کردند.
+- پاسخ موفق SmartSMS طبق سند JSON شامل `RetStatus=1`، `StrRetStatus=Ok` و `Value` غیرخالی است؛ parser ارسال عادی با این قرارداد تطبیق داده شد. شرط شناسه بیش از ۱۵ رقم فقط برای سرویس خدماتی `BaseServiceNumber` باقی ماند؛ چون سند SharedNumber برای آن قرارداد جداگانه تعریف کرده است.
+- ارسال خدماتی همچنان روی REST `.../api/SendSMS/BaseServiceNumber` باقی است و پارامترهای username/password/to/text/bodyId را مطابق `webservice-SharedNumber.pdf` می‌فرستد.
+- Commit: `fedae98eb5edcb06d6007dcc38dcdc72dca80f51`. این اصلاح بر اساس مستندات PDF آپلودشده انجام شد؛ ارسال واقعی و تست provider اجرا نشده است.
