@@ -387,15 +387,20 @@ if ($method === 'POST' && $path === '/orders') {
                 json_response(['ok' => false, 'error' => 'insufficient_points', 'message' => 'امتیاز مشتری برای این تخفیف کافی نیست؛ اطلاعات مشتری را تازه‌سازی کنید'], 409);
             }
             $pointsEarned = (int)floor(((int)$totals['total']) / $pointsPerToman);
-            $lockedCustomer['points'] = $currentPoints - $pointsToSpend + $pointsEarned;
-            $lockedCustomer['totalSpent'] = (int)($lockedCustomer['totalSpent'] ?? 0) + (int)$totals['total'];
-            $lockedCustomer['visits'] = (int)($lockedCustomer['visits'] ?? 0) + 1;
-            $customerUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'customers' AND id = ?");
-            $customerUpdate->execute([
-                json_encode($lockedCustomer, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
-                (int)$actor['id'],
+            $loyaltyResult = apply_customer_order_effect(
+                $pdo,
+                $lockedCustomer,
                 $customerId,
-            ]);
+                $pointsToSpend,
+                $pointsEarned,
+                (int)$totals['total'],
+                1,
+                (int)$actor['id']
+            );
+            if (!$loyaltyResult['ok']) {
+                $pdo->rollBack();
+                json_response(['ok' => false, 'error' => 'insufficient_points', 'message' => 'امتیاز مشتری برای این تخفیف کافی نیست؛ اطلاعات مشتری را تازه‌سازی کنید'], 409);
+            }
         }
 
         $counter = $pdo->query("SELECT counter_value FROM pos_counters WHERE counter_key = 'order_number' FOR UPDATE")->fetchColumn();
