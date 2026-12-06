@@ -136,6 +136,11 @@ cpSync(
   resolve(privateRoot, "routes"),
   { recursive: true },
 );
+cpSync(
+  resolve(root, "php-backend/private/services"),
+  resolve(privateRoot, "services"),
+  { recursive: true },
+);
 for (const helper of ["birthday-sms.php", "birthday-sms-inbox.php"]) {
   cpSync(
     resolve(root, "php-backend/private", helper),
@@ -194,6 +199,7 @@ const manifest = {
   privateApiBootstrap: "private/api-bootstrap.php",
   privateErrorLogger: "private/error-logger.php",
   privateApiRoutes: "private/routes/",
+  privateDomainServices: "private/services/",
   schema: "database/schema.sql",
 };
 writeFileSync(resolve(packageRoot, "package-manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
@@ -206,6 +212,12 @@ const packagedFiles = [
   "private/.htaccess",
   "private/api-bootstrap.php",
   "private/error-logger.php",
+  "private/services/recipe-cost.php",
+  "private/services/product-stock-ledger.php",
+  "private/services/order-effects-ledger.php",
+  "private/services/ingredient-stock-ledger.php",
+  "private/services/customer-loyalty-ledger.php",
+  "private/services/supplier-inventory-ledger.php",
   "private/routes/appearance.php",
   "private/routes/auth-users.php",
   "private/routes/inventory-backup.php",
