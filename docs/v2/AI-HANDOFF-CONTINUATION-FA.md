@@ -455,3 +455,12 @@ import { GrillApp } from "@/features/pos/app";
 - هنوز adapter/service مستقل WooCommerce و service/domain مستقل سفارش ایجاد نشده‌اند؛ این‌ها بدهی معماری ثبت‌شده‌اند، نه کار تکمیل‌شده.
 - مسیر دستی تغییر موجودی محصول و بخش backup/restore هنوز ممیزی کامل نشده‌اند.
 - هیچ تست/Build/lint/CI اجرا نشده است.
+
+
+### تکمیل ممیزی Backup/restore و اثر موجودی محصول — 2026-12-06
+
+- در schema، `pos_order_effects.effect_type` از قبل `product` را می‌پذیرد و مسیر لغو سفارش اثر موجودی محصول را reverse می‌کند.
+- مسیر restore پشتیبان قبلاً `product` را رد می‌کرد؛ اصلاح شد تا `ingredient`، `product` و `customer` را بپذیرد. Commit: `0d5cc3d11af1e201f668d90ea1f65aae29437cfa`.
+- Backup format version تغییر نکرده است. Round-trip backup/restore تست نشده است.
+- مسیر دستی تغییر موجودی محصول، استخراج service/domain سفارش و ممیزی کامل انبار همچنان باز هستند.
+- تست، Build، lint، typecheck و CI اجرا نشده‌اند.
