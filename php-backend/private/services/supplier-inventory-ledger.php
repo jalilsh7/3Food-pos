@@ -41,10 +41,11 @@ function apply_supplier_ingredient_receipts(PDO $pdo, array $lines, int $actorId
         if (!is_array($ingredient)) return ['ok' => false, 'error' => 'ingredient_not_found', 'ingredient_id' => $id];
         $stock = $ingredient['stock'] ?? 0;
         $cost = $ingredient['costPerUnit'] ?? 0;
-        if (!is_numeric($stock) || !is_finite((float)$stock) || (float)$stock < 0 ||
-            !is_numeric($cost) || !is_finite((float)$cost) || (float)$cost < 0) {
+        if (!is_numeric($stock) || !is_finite((float)$stock) || (float)$stock < -1000000000 || (float)$stock > 1000000000 ||
+            !is_numeric($cost) || !is_finite((float)$cost)) {
             return ['ok' => false, 'error' => 'ingredient_stock_invalid', 'ingredient_id' => $id];
         }
+        $ingredient['costPerUnit'] = max(0, (float)$cost);
         $ingredients[$id] = $ingredient;
     }
     foreach ($normalized as &$line) {
