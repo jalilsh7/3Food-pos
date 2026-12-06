@@ -10,7 +10,7 @@
 |---|---|---|---|
 | پوسته و مسیریابی Frontend | `src/main.tsx`, `src/router.tsx`, `src/routes/`, `src/features/pos/app.tsx` | بررسی نشده | مرز orchestration و صفحه‌ها، وابستگی‌ها و اندازه app بررسی شود |
 | فروش و سفارش | `src/features/pos/app.tsx`, `src/lib/pos/`, `php-backend/private/routes/orders*.php` | نیازمند اصلاح | بازبینی محدود انجام شد: create/edit/status جدا هستند اما در scope مشترک dispatcher اجرا می‌شوند. در edit قبلاً اثر موجودی محصول restore/re-apply و ledger جدید ثبت نمی‌شد؛ اصلاح `635c188` انجام شد. جداسازی service/domain و ممیزی کامل تراکنش‌ها هنوز باز است. تست اجرا نشده است |
-| محصولات و منو | `src/features/pos/app.tsx`, `src/lib/pos/model.ts`, `php-backend/private/routes/records-bootstrap.php` | بررسی نشده | فرم‌ها، مدل، API و persistence از هم تفکیک شوند |
+| محصولات و منو | `src/features/pos/app.tsx`, `src/lib/pos/model.ts`, `records-bootstrap.php`, `inventory-backup.php`, WooCommerce | نیازمند بررسی | CRUD محصول stock جاری را حفظ می‌کند و stock دستی endpoint مستقل دارد؛ backup/restore و legacy import از نظر مرجع موجودی و transaction بازبینی شدند. UI منو، variationها، import جزئی و قرارداد Woo mapping هنوز کامل ممیزی نشده‌اند |
 | رسپی و بهای تمام‌شده | `private/services/recipe-cost.php` و مسیرهای سفارش | نیازمند اصلاح | محاسبه بهای تمام‌شده، resolver/اعتبارسنجی رسپی مؤثر، تجمیع مصرف مواد پایه و افزودنی‌های انتخابی به سرویس مشترک منتقل شد؛ create/edit از آن استفاده می‌کنند. ثبت و معکوس‌سازی اثرات موجودی هنوز در routeهاست. تست نشده |
 | انبار و موجودی | routes/inventory.php، inventory-backup.php و order routes | نیازمند اصلاح | مسیر دستی مواد اولیه و محصول هر دو endpoint مستقل manager/CSRF/transaction/row-lock/audit دارند. CRUD محصول stock جاری را حفظ می‌کند؛ محصول جدید با صفر آغاز می‌شود. restore effect محصول را می‌پذیرد. ledger service، import/backup و WooCommerce و ممیزی کامل هنوز باز است |
 | مشتریان و وفاداری | `src/features/pos/customers-screen.tsx`, `private/services/customer-loyalty-ledger.php`, order routes | نیازمند اصلاح | ثبت و بازگردانی اثر سفارش به سرویس مشترک منتقل شده؛ قواعد tier/discount و صفحه مشتریان هنوز جداگانه ممیزی کامل نشده‌اند. تست گردش کامل امتیاز اجرا نشده است |
@@ -170,3 +170,12 @@
 - در transaction، رکوردهای کد با `FOR UPDATE` خوانده می‌شوند؛ کد تکراری با مقایسه نرمال‌شده رد می‌شود و `usedCount` از payload مرورگر پذیرفته نمی‌شود؛ مقدار سرور حفظ می‌شود.
 - Commitها: `43ed906219461eefcd013466a43a996dddaa7a4e` و `a7685c835a63875e19616d8ab5beca2e66c89d9a`.
 - بازخوانی سورس لازم است؛ تست API، رقابت هم‌زمان ایجاد کد، Build/lint/typecheck اجرا نشده‌اند.
+
+
+### ممیزی مسیرهای import و backup محصول — 2026-12-06
+- خروجی backup شامل تمام `pos_records` (از جمله products و supplier ledger)، سفارش‌ها، order effects، discount redemptions و counters است؛ تنظیمات محرمانه gateway SMS صادر نمی‌شود. اطلاعات secret عامل کارتخوان نیز صادر نمی‌شود.
+- restore فقط روی دیتابیس کاملاً خالی و در transaction اجرا می‌شود؛ سفارش‌ها، effects و redemptions نیز برگردانده می‌شوند. عامل‌های کارتخوان غیرفعال بازسازی می‌شوند و پرداخت‌های queued/processing به unknown تبدیل می‌شوند.
+- legacy import فقط manager+CSRF و دیتابیس خالی است؛ تاریخچه سفارش‌ها وارد نمی‌شود. مسیر پیش از این فقط خالی بودن records/orders را می‌سنجید؛ اکنون counter و تمام جدول‌های POS/terminal را قفل و خالی بودن کل مجموعه را بررسی می‌کند تا با restore/درخواست موازی رقابت نکند.
+- در import اولیه، stock موجود در رکورد legacy محصول به‌عنوان وضعیت اولیه منتقل می‌شود؛ این مسیر جایگزین ledger adjustment روزمره نیست. restore نیز بازسازی کامل وضعیت روی دیتابیس خالی است و نباید با endpoint تغییر دستی stock اشتباه گرفته شود.
+- Commit اصلاح import: `478b22121866fcd9ff5b6827d70aa617b3faf4d3`.
+- بازمانده: ممیزی کامل فرم‌های منو، محصول متغیر/variation، ارتباط با WooCommerce و داده‌های legacy خارج از محدوده import حاضر. تست restore/import و رقابت هم‌زمان اجرا نشده است.
