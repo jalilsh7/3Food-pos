@@ -202,12 +202,12 @@ export function GrillApp() {
   const [viewFallback] = allowed;
   return (
     <div className="pos-app min-h-screen bg-bg text-ink">
-      <header className="pos-topbar sticky top-0 z-30 flex min-w-0 items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <header className="pos-topbar sticky top-0 z-30 flex min-w-0 items-center justify-between gap-3 px-4 py-3 sm:px-7">
         <div className="flex min-w-0 items-center gap-3">
           {appearance.logoUrl ? (
-            <img src={appearance.logoUrl} alt="لوگوی فروشگاه" className="h-11 w-11 rounded-2xl border border-line bg-surface object-contain p-1" />
+            <img src={appearance.logoUrl} alt="لوگوی فروشگاه" className="h-10 w-10 rounded-xl border border-line bg-surface object-contain p-1" />
           ) : (
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-chili text-chili-ink shadow-sm"><UtensilsCrossed size={21} /></div>
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-chili text-chili-ink"><UtensilsCrossed size={21} /></div>
           )}
           <div className="min-w-0">
             <p className="truncate text-base font-extrabold tracking-tight sm:text-lg">{appearance.brandName.trim() || shop || "صندوق فروشگاهی"}</p>
@@ -243,8 +243,8 @@ function PosWorkspace({ allowed, initialView, role, sessionError }: { allowed: t
   const visibleAllowed = allowed.filter(n => n.id !== "site-reports" || woocommerceConnected);
   const current = visibleAllowed.some((n) => n.id === view) ? view : visibleAllowed[0]?.id ?? "orders";
   return (
-    <div className="pos-layout mx-auto grid w-full max-w-[1600px] min-w-0 gap-4 px-3 py-4 sm:px-5 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-6 lg:px-7 lg:py-7">
-      <nav className="pos-nav min-w-0 lg:sticky lg:top-[92px] lg:flex lg:h-[calc(100vh-116px)] lg:flex-col">
+    <div className="pos-layout mx-auto grid w-full max-w-[1600px] min-w-0 gap-4 px-3 py-4 sm:px-6 lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-5 lg:px-8 lg:py-6">
+      <nav className="pos-nav min-w-0 lg:sticky lg:top-[88px] lg:flex lg:h-[calc(100vh-108px)] lg:flex-col">
         <div className="hidden px-3 pb-4 pt-2 lg:block">
           <p className="text-[10px] font-bold tracking-[0.18em] text-muted">WORKSPACE</p>
           <p className="mt-1 text-sm font-extrabold">دسترسی سریع</p>
