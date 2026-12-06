@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ChefHat, ClipboardList, LayoutDashboard, MessageSquare, Percent,
+  ChefHat, ClipboardList, LayoutDashboard, MessageSquare,
   Settings as SettingsIcon, ShoppingBag, Users, UtensilsCrossed, Warehouse, LogOut,
 } from "lucide-react";
 import { Btn, Card, Empty, Field, PageHeading, inputCls } from "./bits";
 import { ReceiptView } from "./receipt";
 import {
-  customerCodeUses, fillTemplate, money, quoteOrder, TIER_LABEL, tierOf, uid,
-  type CartLine, type Order, type Product, type Role, type SmsEvent, type SmsLog,
+  customerCodeUses, money, quoteOrder, TIER_LABEL, tierOf, uid,
+  type CartLine, type Order, type Product, type Role, type SmsLog,
 } from "@/lib/pos/model";
 import { lowStock, usePos } from "@/lib/pos/store";
 import { phpApi, PhpApiError, type ApiUser, type PaymentTerminal } from "@/lib/api/php-client";
 import { useAppearance } from "@/lib/appearance";
 
-import { normalizeIranPhone, tehranDate, formatElapsed } from "@/lib/pos/formatters";
+import { normalizeIranPhone, formatElapsed } from "@/lib/pos/formatters";
 import { ROLE_LABEL, UsersScreen } from "./users-screen";
 import { AuthFrame, PhpLoginScreen, ChangePasswordScreen } from "./auth-screens";
 import { SmsScreen } from "./sms-screen";
