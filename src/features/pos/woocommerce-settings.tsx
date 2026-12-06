@@ -29,13 +29,19 @@ export function WooCommerceSettingsPanel() {
   const [search,setSearch]=useState("");
   const [selection,setSelection]=useState<Record<string,string>>({});
   const [note,setNote]=useState("");
-  const [showKeyGuide,setShowKeyGuide]=useState(false);
-  useEffect(()=>{let alive=true;void phpApi.getWooCommerceSettings().then(r=>{if(alive){setConnected(r.connected);if(r.url)setUrl(r.url);}}).catch(()=>{});return()=>{alive=false;};},[]);
+  const [showKeyGuide,setShowKeyGuide]=useState(false);\n  const [syncDirection,setSyncDirection]=useState<"woo_to_pos"|"pos_to_woo"|"both">("both");\n  const [autoSync,setAutoSync]=useState(false);\n  const [syncInterval,setSyncInterval]=useState(60);\n  const [syncFields,setSyncFields]=useState<string[]>(["name","price","sku","description","image","categories"]);\n  const [syncSettingsBusy,setSyncSettingsBusy]=useState(false);
+  useEffect(()=>{let alive=true;void phpApi.getWooCommerceSettings().then(r=>{if(alive){setConnected(r.connected);if(r.url)setUrl(r.url);}}).catch(()=>{});void phpApi.getWooCommerceSyncSettings().then(r=>{if(alive){setSyncDirection(r.settings.direction);setAutoSync(r.settings.autoEnabled);setSyncInterval(r.settings.intervalMinutes);setSyncFields(r.settings.syncFields);}}).catch(()=>{});return()=>{alive=false;};},[]);
   async function save(){
     if(busy)return;setBusy(true);setNote("");
     try{await phpApi.saveWooCommerceSettings({url:url.trim(),consumerKey:consumerKey.trim(),consumerSecret:consumerSecret.trim()});setConnected(true);setConsumerKey("");setConsumerSecret("");setNote("اطلاعات اتصال به‌صورت رمزگذاری‌شده ذخیره شد.");}
     catch(e){setNote(e instanceof Error?e.message:"ذخیره اتصال انجام نشد.");}
     finally{setBusy(false);}
+  }
+  async function saveSyncSettings(){
+    if(syncSettingsBusy)return;setSyncSettingsBusy(true);setNote("");
+    try{const r=await phpApi.saveWooCommerceSyncSettings({direction:syncDirection,autoEnabled:autoSync,intervalMinutes:syncInterval,syncFields});setNote(r.note||"تنظیمات همگام‌سازی ذخیره شد.");}
+    catch(e){setNote(e instanceof Error?e.message:"ذخیره تنظیمات همگام‌سازی انجام نشد.");}
+    finally{setSyncSettingsBusy(false);}
   }
   async function loadCatalog(){
     if(catalogBusy)return;setCatalogBusy(true);setNote("");
@@ -93,6 +99,31 @@ export function WooCommerceSettingsPanel() {
       <Field label="آدرس سایت"><input className={inputCls} type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://3food.ir"/></Field>
       <Field label="Consumer Key"><input className={inputCls} type="password" autoComplete="off" value={consumerKey} onChange={e=>setConsumerKey(e.target.value)}/></Field>
       <Field label="Consumer Secret"><input className={inputCls} type="password" autoComplete="new-password" value={consumerSecret} onChange={e=>setConsumerSecret(e.target.value)}/></Field>
+    </div>
+    <div className="mt-4 rounded-xl border border-line p-3">
+      <h4 className="font-semibold">تنظیمات همگام‌سازی محصولات</h4>
+      <p className="mt-1 text-xs text-muted">جهت همگام‌سازی محصولات قابل انتخاب است؛ موجودی انبار مستقل از این گزینه‌ها همیشه از صندوق به ووکامرس ارسال می‌شود.</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-3 text-sm">
+        <label className="flex items-center gap-2"><input type="radio" name="wc-direction" checked={syncDirection==="woo_to_pos"} onChange={()=>setSyncDirection("woo_to_pos")}/> ووکامرس به صندوق</label>
+        <label className="flex items-center gap-2"><input type="radio" name="wc-direction" checked={syncDirection==="pos_to_woo"} onChange={()=>setSyncDirection("pos_to_woo")}/> صندوق به ووکامرس</label>
+        <label className="flex items-center gap-2"><input type="radio" name="wc-direction" checked={syncDirection==="both"} onChange={()=>setSyncDirection("both")}/> دوطرفه</label>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+        <label className="flex items-center gap-2"><input type="checkbox" checked={autoSync} onChange={e=>setAutoSync(e.target.checked)}/> فعال‌سازی همگام‌سازی خودکار</label>
+        <label className="flex items-center gap-2">فاصله اجرا (دقیقه)
+          <select className={inputCls+" max-w-28"} value={syncInterval} onChange={e=>setSyncInterval(Number(e.target.value))}>
+            {[15,30,60,120,360,720,1440].map(v=><option key={v} value={v}>{v}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="mt-3">
+        <p className="text-sm font-medium">فیلدهای قابل همگام‌سازی</p>
+        <div className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+          {([["name","نام"],["price","قیمت"],["sku","SKU"],["description","توضیحات"],["image","تصویر"],["categories","دسته‌بندی"]] as const).map(([key,label])=><label key={key} className="flex items-center gap-2"><input type="checkbox" checked={syncFields.includes(key)} onChange={e=>setSyncFields(v=>e.target.checked?[...v,key]:v.filter(x=>x!==key))}/>{label}</label>)}
+        </div>
+      </div>
+      <p className="mt-2 text-xs text-muted">توجه: فعال‌سازی خودکار در این مرحله ذخیره می‌شود؛ اجرای زمان‌بندی‌شده پس از نصب Cron سمت هاست فعال خواهد شد.</p>
+      <div className="mt-3"><Btn onClick={()=>void saveSyncSettings()} disabled={syncSettingsBusy||!syncFields.length}>{syncSettingsBusy?"در حال ذخیره...":"ذخیره تنظیمات همگام‌سازی"}</Btn></div>
     </div>
     <div className="mt-3 flex flex-wrap gap-2">
       <Btn onClick={()=>void save()} disabled={busy||!consumerKey.trim()||!consumerSecret.trim()}>{busy?"در حال ذخیره...":"ذخیره اتصال"}</Btn>
