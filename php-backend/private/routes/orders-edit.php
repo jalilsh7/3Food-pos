@@ -66,22 +66,6 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
             $oldProductQuantities[$oldProductId] = ($oldProductQuantities[$oldProductId] ?? 0) + (int)$effect['quantity'];
         }
     }
-    $oldIngredientIds = array_values(array_unique($oldIngredientIds));
-    sort($oldIngredientIds, SORT_STRING);
-    $oldIngredientSelect = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'ingredients' AND id = ? FOR UPDATE");
-    $oldIngredientUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'ingredients' AND id = ?");
-    foreach ($oldIngredientIds as $ingredientId) {
-        $oldIngredientSelect->execute([$ingredientId]);
-        $rawIngredient = $oldIngredientSelect->fetchColumn();
-        $ingredient = is_string($rawIngredient) ? json_decode($rawIngredient, true) : null;
-        if (!is_array($ingredient)) throw new RuntimeException('Missing ingredient while reversing order');
-        foreach ($oldEffects as $effect) {
-            if ($effect['effect_type'] === 'ingredient' && (string)$effect['resource_id'] === $ingredientId) {
-                $ingredient['stock'] = round((float)($ingredient['stock'] ?? 0) + (float)$effect['quantity'], 3);
-            }
-        }
-        $oldIngredientUpdate->execute([json_encode($ingredient, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $ingredientId]);
-    }
     foreach ($oldEffects as $effect) {
         if ($effect['effect_type'] !== 'customer') continue;
         $oldCustomerId = (string)$effect['resource_id'];
@@ -374,6 +358,23 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
             $lockedProduct['stock'] = $stock;
             $productStockUpdate->execute([json_encode($lockedProduct, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $affectedProductId]);
         }
+
+    $oldIngredientIds = array_values(array_unique($oldIngredientIds));
+    sort($oldIngredientIds, SORT_STRING);
+    $oldIngredientSelect = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'ingredients' AND id = ? FOR UPDATE");
+    $oldIngredientUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'ingredients' AND id = ?");
+    foreach ($oldIngredientIds as $ingredientId) {
+        $oldIngredientSelect->execute([$ingredientId]);
+        $rawIngredient = $oldIngredientSelect->fetchColumn();
+        $ingredient = is_string($rawIngredient) ? json_decode($rawIngredient, true) : null;
+        if (!is_array($ingredient)) throw new RuntimeException('Missing ingredient while reversing order');
+        foreach ($oldEffects as $effect) {
+            if ($effect['effect_type'] === 'ingredient' && (string)$effect['resource_id'] === $ingredientId) {
+                $ingredient['stock'] = round((float)($ingredient['stock'] ?? 0) + (float)$effect['quantity'], 3);
+            }
+        }
+        $oldIngredientUpdate->execute([json_encode($ingredient, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $ingredientId]);
+    }
 
         $pointsToSpend = 0;
         $pointsEarned = 0;
