@@ -76,7 +76,7 @@
 | `php-backend/private/routes/inventory-backup.php` | عملیات مرتبط با انبار و پشتیبان‌گیری |
 | `php-backend/private/routes/reports-sms.php` | گزارش‌ها و عملیات پیامکی |
 | `php-backend/private/routes/terminals.php` | پایانه‌های پرداخت |
-| `php-backend/private/routes/woocommerce.php` | اتصال و همگام‌سازی WooCommerce |
+| `php-backend/private/routes/woocommerce.php` | اتصال و همگام‌سازی WooCommerce؛ در وضعیت فعلی config، HTTP client، catalog، mapping، conflict و sync هنوز در یک route module تجمیع شده‌اند و باید به adapter/serviceهای مستقل تفکیک شوند |
 | `php-backend/private/birthday-sms.php` و `birthday-sms-inbox.php` | پردازش پیامک‌های مناسبتی/ورودی |
 | `php-backend/private/config.example.php` | نمونه تنظیمات؛ فاقد اطلاعات محرمانه واقعی |
 
@@ -88,6 +88,7 @@
 - سفارش، پرداخت، موجودی و دفتر اثرات باید در تراکنش و با invariantهای فعلی سازگار بمانند.
 - خطاهای داخلی، SQL، مسیر فایل و secrets در پاسخ عمومی افشا نشوند.
 - API موجود یک قرارداد است؛ تغییر آن باید هم‌زمان در PHP، `php-client.ts` و مستند قرارداد ثبت شود.
+- در ممیزی 2026-12-06، sync ووکامرس برای `inventoryMode=sales_only` از push موجودی منع شد؛ sync اطلاعات کاتالوگ همچنان مجاز است. Commit: `7e4800d` و `438828e`.
 
 ## 4) دیتابیس و ارتقا
 
