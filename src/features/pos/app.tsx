@@ -379,7 +379,7 @@ async function postSms(phone: string, text: string, event: string, bodyId: strin
   };
   try {
     const data = await phpApi.sendSms({ to: phone, text, bodyId, event, ...(bodyId ? { variables } : {}), ...(testMode ? { testMode } : {}), ...(customerId ? { customerId } : {}) });
-    log = { ...log, ok: data.sent, detail: data.detail, mode: bodyId ? "خدماتی" : "عادی", bodyId: bodyId || undefined, variables: bodyId ? variables : undefined, providerResponse: data.providerResponse, httpStatus: data.httpStatus, providerEndpoint: data.providerEndpoint, responseAt: new Date().toISOString() };
+    log = { ...log, ok: data.sent, detail: data.detail, text: data.effectiveText ?? text, mode: bodyId ? "خدماتی" : "عادی", bodyId: bodyId || undefined, variables: bodyId ? variables : undefined, providerResponse: data.providerResponse, httpStatus: data.httpStatus, providerEndpoint: data.providerEndpoint, responseAt: new Date().toISOString() };
   } catch (err) {
     log = { ...log, detail: err instanceof Error ? err.message : "خطا در ارسال پیامک" };
   }
