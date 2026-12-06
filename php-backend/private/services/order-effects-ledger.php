@@ -21,7 +21,8 @@ function aggregate_order_effect_quantities(array $effects, string $effectType): 
             throw new RuntimeException('Invalid resource identifier in order effects');
         }
         $quantity = (float)($effect['quantity'] ?? 0);
-        if (!is_finite($quantity) || $quantity < 0 || $quantity > 1000000000) {
+        if (!is_finite($quantity) || $quantity < 0 || $quantity > 1000000000 ||
+            ($effectType === 'product' && floor($quantity) !== $quantity)) {
             throw new RuntimeException('Invalid quantity in order effects');
         }
         $quantities[$resourceId] = ($quantities[$resourceId] ?? 0) + $quantity;
