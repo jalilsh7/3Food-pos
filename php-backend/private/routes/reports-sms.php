@@ -301,6 +301,9 @@ if ($method === 'POST' && $path === '/sms/send') {
     $testMode = (string)($body['testMode'] ?? '');
     $customerId = trim((string)($body['customerId'] ?? ''));
     $consentEvents = ['campaign','birthday_prompt'];
+    if (($event === 'manual' || in_array($event, $consentEvents, true)) && $actor['role'] !== 'manager') {
+        json_response(['ok'=>false,'error'=>'sms_manual_forbidden','message'=>'ارسال دستی و کمپین فقط برای مدیر مجاز است'],403);
+    }
     $standardTest = $testMode === 'standard' && in_array($event, ['manual', ...$consentEvents], true) && $bodyId === '';
     if ($testMode !== '' && !$standardTest) {
         json_response(['ok'=>false,'error'=>'invalid_sms_test_mode','message'=>'حالت تست فقط برای ارسال دستی از خط اختصاصی عادی مجاز است'],422);
