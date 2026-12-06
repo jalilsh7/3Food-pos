@@ -1126,8 +1126,25 @@ function MenuScreen() {
               </div>
             )) : <p className="text-xs text-muted">برای این محصول گزینه یا افزودنی تعریف نشده است.</p>}
           </section>
+          <section className="space-y-2 rounded-xl border border-line p-3 sm:col-span-2">
+            <p className="text-sm font-semibold">روش دستور ساخت</p>
+            <Field label="منبع رسپی">
+              <select className={inputCls} value={draft.recipeMode ?? "own"} onChange={(e) => setDraft({ ...draft, recipeMode: e.target.value as "own" | "inherit", recipeParentProductId: e.target.value === "inherit" ? (draft.recipeParentProductId || products.find((item) => item.id !== draft.id)?.id || "") : undefined })}>
+                <option value="own">رسپی مستقل برای همین محصول / سایز</option>
+                <option value="inherit">استفاده از رسپی محصول مادر</option>
+              </select>
+            </Field>
+            {(draft.recipeMode ?? "own") === "inherit" ? (
+              <Field label="محصول مادر برای دریافت رسپی">
+                <select className={inputCls} value={draft.recipeParentProductId ?? ""} onChange={(e) => setDraft({ ...draft, recipeParentProductId: e.target.value })}>
+                  <option value="">انتخاب محصول مادر</option>
+                  {products.filter((item) => item.id !== draft.id && item.active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </Field>
+            ) : <p className="text-xs text-muted">مقدار مواد اولیه در همین محصول ثبت می‌شود و می‌تواند برای هر سایز متفاوت باشد.</p>}
+          </section>
           <p className="mt-3 text-sm font-semibold">مواد اولیه هر پرس</p>
-          {ingredients.map((ing) => {
+          {(draft.recipeMode ?? "own") === "own" ? ingredients.map((ing) => {
             const line = draft.recipe.find((r) => r.ingredientId === ing.id);
             return (
               <label key={ing.id} className="mt-1 flex items-center justify-between gap-2 text-sm">
@@ -1139,7 +1156,7 @@ function MenuScreen() {
                 }} />
               </label>
             );
-          })}
+          }) : <p className="text-sm text-muted">رسپی از محصول مادر خوانده می‌شود و تغییرات آن به‌صورت خودکار اعمال خواهد شد.</p>}
           <div className="mt-3 flex gap-2"><Btn onClick={() => { if (draft.name) void saveCentralRecord("products", draft, () => saveProduct(draft)).then((ok) => { if (ok) setDraft(products.some((item) => item.id === draft.id) ? null : { id: uid("p"), name: "", categoryId: draft.categoryId || categories[0]?.id || "", price: 0, cost: 0, stock: 0, options: [], recipe: [], active: true }); }); }}>ذخیره</Btn><Btn tone="ghost" onClick={() => setDraft(null)}>بستن</Btn></div>
         </Card>
       ) : null}
@@ -1197,6 +1214,23 @@ function MenuScreen() {
                 </div>
               </div>
             )) : <p className="text-xs text-muted">برای این محصول گزینه یا افزودنی تعریف نشده است.</p>}
+          </section>
+          <section className="space-y-2 rounded-xl border border-line p-3 sm:col-span-2">
+            <p className="text-sm font-semibold">روش دستور ساخت</p>
+            <Field label="منبع رسپی">
+              <select className={inputCls} value={draft.recipeMode ?? "own"} onChange={(e) => setDraft({ ...draft, recipeMode: e.target.value as "own" | "inherit", recipeParentProductId: e.target.value === "inherit" ? (draft.recipeParentProductId || products.find((item) => item.id !== draft.id)?.id || "") : undefined })}>
+                <option value="own">رسپی مستقل برای همین محصول / سایز</option>
+                <option value="inherit">استفاده از رسپی محصول مادر</option>
+              </select>
+            </Field>
+            {(draft.recipeMode ?? "own") === "inherit" ? (
+              <Field label="محصول مادر برای دریافت رسپی">
+                <select className={inputCls} value={draft.recipeParentProductId ?? ""} onChange={(e) => setDraft({ ...draft, recipeParentProductId: e.target.value })}>
+                  <option value="">انتخاب محصول مادر</option>
+                  {products.filter((item) => item.id !== draft.id && item.active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </Field>
+            ) : <p className="text-xs text-muted">مقدار مواد اولیه در همین محصول ثبت می‌شود و می‌تواند برای هر سایز متفاوت باشد.</p>}
           </section>
           <p className="mt-3 text-sm font-semibold">مواد اولیه هر پرس</p>
           {ingredients.map((ing) => {
