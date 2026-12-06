@@ -22,7 +22,7 @@ export function ExpensesScreen({ loadCategories, saveRecord, deleteRecord }: {
   const [note,setNote]=useState("");
   const [newCategory,setNewCategory]=useState("");
   const [filter,setFilter]=useState("all");
-  useEffect(()=>{let active=true;void loadCategories().then(items=>{if(active){setCategories(items);setCategory(items.find(item=>item.active!==false)?.name??"");}}).catch(()=>{if(active)setCategories([]);});return()=>{active=false;};},[]);
+  useEffect(()=>{let active=true;void loadCategories().then(items=>{if(active){setCategories(items);setCategory(items.find(item=>item.active!==false)?.name??"");}}).catch(()=>{if(active)setCategories([]);});return()=>{active=false;};},[loadCategories]);
   const visible=expenses.filter(item=>(filter==="all"||item.category===filter)).sort((a,b)=>b.date.localeCompare(a.date));
   const total=visible.reduce((sum,item)=>sum+item.amount,0);
   async function add(event:FormEvent<HTMLFormElement>){event.preventDefault();if(!title.trim()||amount<=0||!category)return;const item={id:uid("ex"),title:title.trim(),amount,category,date,note:note.trim(),createdAt:new Date().toISOString()};const ok=await saveRecord("expenses",item,()=>addExpense(item));if(ok){setTitle("");setAmount(0);setNote("");setDate(tehranDate());}}
