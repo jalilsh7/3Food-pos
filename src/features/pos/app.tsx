@@ -1108,18 +1108,21 @@ function MenuScreen() {
   const [name, setName] = useState("");
   const [draft, setDraft] = useState<Product | null>(null);
   const [productCategory, setProductCategory] = useState("all");
+  const [activeTab, setActiveTab] = useState<"products" | "categories">("products");
   const visibleProducts = products.filter((product) => productCategory === "all" || product.categoryId === productCategory);
   return (
     <div className="pos-menu-screen space-y-4">
       <PageHeading title="مدیریت منو و محصولات" description="دسته‌ها، قیمت‌ها و ترکیب مواد اولیه محصولات را یکپارچه مدیریت کنید." />
-      <Card>
+      <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="بخش‌های مدیریت منو">{([{id:"products",label:"محصولات و قیمت‌ها"},{id:"categories",label:"دسته‌بندی منو"}] as const).map(tab=><button key={tab.id} type="button" role="tab" aria-selected={activeTab===tab.id} onClick={()=>setActiveTab(tab.id)} className={"min-h-11 rounded-xl border px-3 py-2 text-sm font-medium transition "+(activeTab===tab.id?"border-leaf bg-leaf/10 text-ink":"border-line bg-card text-muted hover:bg-surface")}>{tab.label}</button>)}</div>
+      {activeTab === "categories" ? <Card>
         <h3 className="mb-2 font-bold">دسته‌بندی</h3>
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (!name.trim()) return; const item = { id: uid("c"), name: name.trim() }; void saveCentralRecord("categories", item, () => saveCategory(item)).then((ok) => { if (ok) setName(""); }); }}>
           <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="نام دسته" />
           <Btn type="submit">افزودن</Btn>
         </form>
         <p className="mt-2 text-sm text-muted">{categories.map((c) => c.name).join(" · ")}</p>
-      </Card>
+      </Card> : null}
+      {activeTab === "products" ? <div className="space-y-3">
       <div className="flex justify-between"><h2 className="font-bold">محصولات</h2>
         <Btn onClick={() => setDraft({ id: uid("p"), name: "", categoryId: categories[0]?.id ?? "", price: 0, cost: 0, stock: 0, options: [], recipe: [], active: true })}>محصول جدید</Btn>
       </div>
@@ -1323,7 +1326,9 @@ function MenuScreen() {
           }) : <p className="text-sm text-muted">رسپی از محصول مادر خوانده می‌شود و تغییرات آن به‌صورت خودکار اعمال خواهد شد.</p>}
           <div className="mt-3 flex gap-2"><Btn onClick={() => { if (draft.name) void saveCentralRecord("products", draft, () => saveProduct(draft)).then((ok) => { if (ok) setDraft(products.some((item) => item.id === draft.id) ? null : { id: uid("p"), name: "", categoryId: draft.categoryId || categories[0]?.id || "", price: 0, cost: 0, stock: 0, options: [], recipe: [], active: true }); }); }}>ذخیره</Btn><Btn tone="ghost" onClick={() => setDraft(null)}>بستن</Btn></div>
         </Card>
-      ) : null}    </div>
+      ) : null}
+      </div> : null}
+    </div>
   );
 }
 
@@ -1338,6 +1343,7 @@ function StockScreen() {
   const [adjustmentAmount, setAdjustmentAmount] = useState("1");
   const [stockSearch, setStockSearch] = useState("");
   const [lowOnly, setLowOnly] = useState(false);
+  const [activeTab, setActiveTab] = useState<"ingredients" | "suppliers">("ingredients");
   const visibleIngredients = ingredients.filter((item) =>
     (!lowOnly || item.stock <= item.minStock) &&
     (!stockSearch.trim() || item.name.toLocaleLowerCase("fa-IR").includes(stockSearch.trim().toLocaleLowerCase("fa-IR")))
@@ -1358,6 +1364,8 @@ function StockScreen() {
         <Card><p className="text-xs text-muted">اقلام نیازمند شارژ</p><p className={`mt-1 text-xl font-extrabold ${lows.length ? "text-warn" : "text-leaf"}`}>{lows.length.toLocaleString("fa-IR")}</p></Card>
         <Card><p className="text-xs text-muted">ارزش تقریبی موجودی (تومان)</p><p className="mt-1 text-xl font-extrabold">{money(stockValue)}</p></Card>
       </div>
+      <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="بخش‌های انبار">{([{id:"ingredients",label:"مواد اولیه و موجودی"},{id:"suppliers",label:"تأمین‌کنندگان و خرید"}] as const).map(tab=><button key={tab.id} type="button" role="tab" aria-selected={activeTab===tab.id} onClick={()=>setActiveTab(tab.id)} className={"min-h-11 rounded-xl border px-3 py-2 text-sm font-medium transition "+(activeTab===tab.id?"border-leaf bg-leaf/10 text-ink":"border-line bg-card text-muted hover:bg-surface")}>{tab.label}</button>)}</div>
+      {activeTab === "ingredients" ? <div className="space-y-3">
       {lows.length ? <Card className="bg-warn-bg text-warn">کمبود: {lows.map((i) => i.name).join("، ")}</Card> : <p className="text-sm text-leaf">موجودی بالای حد هشدار است.</p>}
       <form className="grid gap-2 sm:grid-cols-4" onSubmit={(e) => {
         e.preventDefault();
@@ -1421,10 +1429,11 @@ function StockScreen() {
           </div>
         </Card>
       ))}
-      <SuppliersScreen saveCentralRecord={saveCentralRecord} onPurchaseSaved={async () => {
+      </div> : null}
+      {activeTab === "suppliers" ? <SuppliersScreen saveCentralRecord={saveCentralRecord} onPurchaseSaved={async () => {
         const snapshot = await phpApi.bootstrap<ServerBootstrap>();
         hydratePosFromServer(snapshot.data, snapshot.next_order, "manager");
-      }} />
+      }} /> : null}
     </div>
   );
 }
