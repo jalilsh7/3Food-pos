@@ -219,12 +219,18 @@ export function GrillApp() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          {user.role === "manager" ? (
-            <div className="flex items-center gap-1" aria-label="دسترسی‌های مدیریتی">
-              <button type="button" title="تنظیمات" aria-label="تنظیمات" aria-current={activeView === "settings" ? "page" : undefined} onClick={() => setActiveView("settings")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "settings" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><SettingsIcon size={18} /></button>
-              <button type="button" title="مدیریت کاربران" aria-label="مدیریت کاربران" aria-current={activeView === "users" ? "page" : undefined} onClick={() => setActiveView("users")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "users" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><Users size={18} /></button>
-            </div>
-          ) : null}
+          <div className="flex items-center gap-1" aria-label="دسترسی‌های سریع">
+            {(user.role === "manager" || user.role === "cashier") ? (
+              <button type="button" title="باشگاه مشتریان و تخفیف‌ها" aria-label="باشگاه مشتریان و تخفیف‌ها" aria-current={activeView === "customers" ? "page" : undefined} onClick={() => setActiveView("customers")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "customers" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><Users size={18} /></button>
+            ) : null}
+            {user.role === "manager" ? (
+              <>
+                <button type="button" title="پیامک و کمپین‌ها" aria-label="پیامک و کمپین‌ها" aria-current={activeView === "sms" ? "page" : undefined} onClick={() => setActiveView("sms")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "sms" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><MessageSquare size={18} /></button>
+                <button type="button" title="تنظیمات" aria-label="تنظیمات" aria-current={activeView === "settings" ? "page" : undefined} onClick={() => setActiveView("settings")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "settings" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><SettingsIcon size={18} /></button>
+                <button type="button" title="مدیریت کاربران" aria-label="مدیریت کاربران" aria-current={activeView === "users" ? "page" : undefined} onClick={() => setActiveView("users")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "users" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><Users size={18} /></button>
+              </>
+            ) : null}
+          </div>
           <div className="hidden text-left sm:block">
             <p className="text-sm font-bold">{user.display_name}</p>
             <p className="text-[11px] text-muted">{ROLE_LABEL[user.role]}</p>
@@ -250,7 +256,7 @@ function PosWorkspace({ allowed, view, setView, role, sessionError }: { allowed:
     return () => { active = false; window.clearInterval(timer); };
   }, []);
   const availableAllowed = allowed.filter(n => n.id !== "site-reports" || woocommerceConnected);
-  const visibleAllowed = availableAllowed.filter(n => n.id !== "settings" && n.id !== "users");
+  const visibleAllowed = availableAllowed.filter(n => !["settings", "users", "sms", "customers"].includes(n.id));
   const current = availableAllowed.some((n) => n.id === view) ? view : visibleAllowed[0]?.id ?? "orders";
   return (
     <div className="pos-layout mx-auto grid w-full max-w-[1600px] min-w-0 gap-4 px-3 py-4 sm:px-6 lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-5 lg:px-8 lg:py-6">
