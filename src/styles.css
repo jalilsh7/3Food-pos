@@ -2008,9 +2008,11 @@ body::before {
     padding-top: 0 !important;
   }
   .pos-app .pos-nav {
-    top: 4rem !important;
-    height: calc(100vh - 4rem) !important;
-    max-height: calc(100vh - 4rem) !important;
+    top: 4.5rem !important;
+    height: calc(100vh - 4.5rem) !important;
+    max-height: calc(100vh - 4.5rem) !important;
+    margin-block-start: 0 !important;
+    align-self: start;
   }
 }
 @media (max-width: 1023px) {
