@@ -52,6 +52,21 @@ if ($method==='POST' && $path==='/terminals') {
     if(!$agentStmt->fetchColumn()) json_response(['ok'=>false,'error'=>'terminal_agent_unavailable','message'=>'عامل محلی فعال پیدا نشد'],409);
     try {
         $pdo->beginTransaction();
+        // Keep the connection route/device immutable while any payment is queued,
+        // processing, unknown, or approved but not yet attached to an order.
+        // The agent resolves the queued job from the terminal row, so editing it
+        // during an in-flight payment could otherwise redirect that payment.
+        $existingTerminal=$pdo->prepare('SELECT id FROM pos_payment_terminals WHERE id=? FOR UPDATE');
+        $existingTerminal->execute([$id]);
+        if($existingTerminal->fetchColumn()){
+            $activePayment=$pdo->prepare("SELECT id,status FROM pos_terminal_payments WHERE terminal_id=? AND (status IN ('queued','processing','unknown') OR (status='approved' AND order_id IS NULL)) ORDER BY requested_at DESC LIMIT 1 FOR UPDATE");
+            $activePayment->execute([$id]);
+            $active=$activePayment->fetch();
+            if(is_array($active)){
+                $pdo->rollBack();
+                json_response(['ok'=>false,'error'=>'terminal_has_unresolved_payment','message'=>'تا تعیین تکلیف تراکنش در صف یا نامشخص، تغییر کارت‌خوان و روش اتصال مجاز نیست','payment_id'=>$active['id'],'status'=>$active['status']],409);
+            }
+        }
         if($isDefault===1) $pdo->exec('UPDATE pos_payment_terminals SET is_default=0');
         $stmt=$pdo->prepare('INSERT INTO pos_payment_terminals (id,agent_id,local_terminal_key,name,provider_code,model_name,driver_code,connection_type,connection_mode,host,port,enabled,is_default,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE agent_id=VALUES(agent_id),local_terminal_key=VALUES(local_terminal_key),name=VALUES(name),provider_code=VALUES(provider_code),model_name=VALUES(model_name),driver_code=VALUES(driver_code),connection_type=VALUES(connection_type),connection_mode=VALUES(connection_mode),host=VALUES(host),port=VALUES(port),enabled=VALUES(enabled),is_default=VALUES(is_default)');
         $stmt->execute([$id,$agentId,$localKey,$name,$provider,$model!==''?$model:null,$driver,$connection,$connectionMode,$connectionMode==='lan_ssp1126'?$host:null,$connectionMode==='lan_ssp1126'?$port:null,$enabled,$isDefault,(int)$actor['id']]);
