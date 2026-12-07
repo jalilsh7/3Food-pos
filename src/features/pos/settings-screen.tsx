@@ -107,56 +107,65 @@ export function SettingsScreen({ saveRecord }: { saveRecord: <T extends { id: st
       setExporting(false);
     }
   }
+  const [activeSection, setActiveSection] = useState("appearance");
   return (
     <div className="pos-settings-screen space-y-4">
-      <PageHeading title="تنظیمات فروشگاه" description="ظاهر سامانه، اطلاعات فروشگاه، فیش‌پرینتر و پشتیبان‌گیری را پیکربندی کنید." />
-      <AppearanceSettingsPanel />
-      <TerminalSettingsPanel />
-      <SmsGatewaySettingsPanel />
-      <WooCommerceSettingsPanel />
-
+      <PageHeading title="تنظیمات فروشگاه" description="برای جلوگیری از شلوغی، موضوع موردنظر را انتخاب کنید؛ هر بار فقط همان بخش نمایش داده می‌شود." />
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        {([["appearance","ظاهر سامانه"],["terminal","کارت‌خوان"],["sms","پیامک"],["woocommerce","فروشگاه اینترنتی"],["sales","فروش و موجودی"],["shop","اطلاعات فروشگاه"],["loyalty","باشگاه مشتریان"],["receipt","چاپ و فیش"],["backup","پشتیبان‌گیری"]] as const).map(([id,label]) => (
+          <button key={id} type="button" onClick={() => setActiveSection(id)} aria-pressed={activeSection===id}
+            className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-medium text-right transition ${activeSection===id ? "border-leaf bg-leaf/10 text-ink shadow-sm" : "border-line bg-card text-muted hover:bg-surface"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {activeSection === "appearance" ? <AppearanceSettingsPanel /> : null}
+      {activeSection === "terminal" ? <TerminalSettingsPanel /> : null}
+      {activeSection === "sms" ? <SmsGatewaySettingsPanel /> : null}
+      {activeSection === "woocommerce" ? <WooCommerceSettingsPanel /> : null}
+      {activeSection === "sales" ? <div className="space-y-3">      <Card>
+              <SectionHeading title="وضعیت‌های قابل استفاده سفارش" description="فقط وضعیت‌های روشن در مدیریت سفارش‌ها به‌عنوان گزینه تغییر وضعیت نمایش داده می‌شوند." />
+              
+              <div className="grid gap-2 sm:grid-cols-2">
+                {STATUS_OPTIONS.map(([key, label]) => {
+                  const enabled = settings.orderStatusEnabled?.[key] !== false;
+                  return <label key={key} className={"flex items-center justify-between gap-3 rounded-xl border border-line p-3 transition " + (enabled ? "" : "opacity-50 blur-[0.35px]")}>
+                    <span className="font-medium">{label}</span>
+                    <input type="checkbox" checked={enabled} onChange={(e) => {
+                      const next = { ...(settings.orderStatusEnabled ?? {}), [key]: e.target.checked };
+                      patchSettings({ orderStatusEnabled: next });
+                      const current = usePos.getState().settings;
+                      void saveRecord("settings", { id: "main", ...current, orderStatusEnabled: next, smsUser: "", smsKey: "", smsFrom: "" }, () => {});
+                    }} />
+                  </label>;
+                })}
+              </div>
+            </Card>
       <Card>
-        <SectionHeading title="وضعیت‌های قابل استفاده سفارش" description="فقط وضعیت‌های روشن در مدیریت سفارش‌ها به‌عنوان گزینه تغییر وضعیت نمایش داده می‌شوند." />
-        
-        <div className="grid gap-2 sm:grid-cols-2">
-          {STATUS_OPTIONS.map(([key, label]) => {
-            const enabled = settings.orderStatusEnabled?.[key] !== false;
-            return <label key={key} className={"flex items-center justify-between gap-3 rounded-xl border border-line p-3 transition " + (enabled ? "" : "opacity-50 blur-[0.35px]")}>
-              <span className="font-medium">{label}</span>
-              <input type="checkbox" checked={enabled} onChange={(e) => {
-                const next = { ...(settings.orderStatusEnabled ?? {}), [key]: e.target.checked };
-                patchSettings({ orderStatusEnabled: next });
-                const current = usePos.getState().settings;
-                void saveRecord("settings", { id: "main", ...current, orderStatusEnabled: next, smsUser: "", smsKey: "", smsFrom: "" }, () => {});
-              }} />
-            </label>;
-          })}
-        </div>
-      </Card>
-      <Card>
-        <SectionHeading title="مدیریت موجودی و فروش" description="تعیین کنید ثبت سفارش چه اثری روی موجودی انبار داشته باشد." />
-        
-        <div className="mt-3 grid gap-2">
-          <Field label="روش مدیریت موجودی">
-            <select className={inputCls} value={settings.inventoryMode ?? "deduct"} onChange={(e) => { const value = e.target.value as "deduct" | "manual" | "sales_only"; patchSettings({ inventoryMode: value }); const current = usePos.getState().settings; void saveRecord("settings", { id: "main", ...current, inventoryMode: value, smsUser: "", smsKey: "", smsFrom: "" }, () => {}); }}>
-              <option value="deduct">کسر خودکار موجودی محصول و مواد اولیه</option>
-              <option value="manual">فروش ثبت شود؛ موجودی فقط دستی مدیریت شود</option>
-              <option value="sales_only">فقط شمارش فروش و گزارش‌گیری؛ بدون مدیریت موجودی</option>
-            </select>
-          </Field>
-          {settings.inventoryMode === "deduct" || !settings.inventoryMode ? (
-            <Field label="رفتار هنگام کمبود مواد اولیه">
-              <select className={inputCls} value={settings.stockPolicy ?? "warn_and_allow"} onChange={(e) => { const value = e.target.value as "block" | "warn_and_allow" | "allow_negative"; patchSettings({ stockPolicy: value }); const current = usePos.getState().settings; void saveRecord("settings", { id: "main", ...current, stockPolicy: value, smsUser: "", smsKey: "", smsFrom: "" }, () => {}); }}>
-                <option value="warn_and_allow">هشدار بده و فروش را ادامه بده</option>
-                <option value="block">در صورت کمبود، فروش را متوقف کن</option>
-                <option value="allow_negative">بدون هشدار؛ ثبت موجودی منفی</option>
-              </select>
-            </Field>
-          ) : <p className="rounded-lg bg-surface p-3 text-xs text-muted">در این حالت، موجودی محصول و مواد اولیه با ثبت فروش تغییر نمی‌کند؛ آمار فروش و گزارش‌های مالی همچنان ثبت می‌شوند.</p>}
-        </div>
-      </Card>
-      <Card className="grid gap-2 sm:grid-cols-2">
-        <SectionHeading className="sm:col-span-2" title="اطلاعات فروشگاه و محاسبات" description="اطلاعات پایه، مالیات، امتیازدهی و تنظیمات چاپ فیش." />
+              <SectionHeading title="مدیریت موجودی و فروش" description="تعیین کنید ثبت سفارش چه اثری روی موجودی انبار داشته باشد." />
+              
+              <div className="mt-3 grid gap-2">
+                <Field label="روش مدیریت موجودی">
+                  <select className={inputCls} value={settings.inventoryMode ?? "deduct"} onChange={(e) => { const value = e.target.value as "deduct" | "manual" | "sales_only"; patchSettings({ inventoryMode: value }); const current = usePos.getState().settings; void saveRecord("settings", { id: "main", ...current, inventoryMode: value, smsUser: "", smsKey: "", smsFrom: "" }, () => {}); }}>
+                    <option value="deduct">کسر خودکار موجودی محصول و مواد اولیه</option>
+                    <option value="manual">فروش ثبت شود؛ موجودی فقط دستی مدیریت شود</option>
+                    <option value="sales_only">فقط شمارش فروش و گزارش‌گیری؛ بدون مدیریت موجودی</option>
+                  </select>
+                </Field>
+                {settings.inventoryMode === "deduct" || !settings.inventoryMode ? (
+                  <Field label="رفتار هنگام کمبود مواد اولیه">
+                    <select className={inputCls} value={settings.stockPolicy ?? "warn_and_allow"} onChange={(e) => { const value = e.target.value as "block" | "warn_and_allow" | "allow_negative"; patchSettings({ stockPolicy: value }); const current = usePos.getState().settings; void saveRecord("settings", { id: "main", ...current, stockPolicy: value, smsUser: "", smsKey: "", smsFrom: "" }, () => {}); }}>
+                      <option value="warn_and_allow">هشدار بده و فروش را ادامه بده</option>
+                      <option value="block">در صورت کمبود، فروش را متوقف کن</option>
+                      <option value="allow_negative">بدون هشدار؛ ثبت موجودی منفی</option>
+                    </select>
+                  </Field>
+                ) : <p className="rounded-lg bg-surface p-3 text-xs text-muted">در این حالت، موجودی محصول و مواد اولیه با ثبت فروش تغییر نمی‌کند؛ آمار فروش و گزارش‌های مالی همچنان ثبت می‌شوند.</p>}
+              </div>
+            </Card></div> : null}
+      {activeSection === "shop" ? (
+        <Card className="grid gap-3 sm:grid-cols-2">
+          <SectionHeading className="sm:col-span-2" title="اطلاعات فروشگاه" description="نام و مشخصات تماس فروشگاه." />
         <Field label="نام فروشگاه"><input className={inputCls} value={settings.shopName} onChange={(e) => patchSettings({ shopName: e.target.value })} onBlur={persistSettings} /></Field>
         <Field label="عنوان پیش‌فرض مشتری در صندوق"><input className={inputCls} value={settings.defaultCustomerLabel ?? "مشتری عزیز"} onChange={(e) => patchSettings({ defaultCustomerLabel: e.target.value })} onBlur={persistSettings} placeholder="مثلاً مشتری خالی" /><p className="text-xs text-muted">این عبارت به‌عنوان نام اولیه مشتری در صندوق نمایش داده می‌شود و هر زمان قابل تغییر است.</p></Field>
         <SectionHeading className="sm:col-span-2 mt-2" title="اطلاعات تماس" />
@@ -168,7 +177,13 @@ export function SettingsScreen({ saveRecord }: { saveRecord: <T extends { id: st
           <input className={inputCls} type="number" min="1" max="240" value={settings.orderDelayMinutes ?? 20} onChange={(e) => patchSettings({ orderDelayMinutes: Math.min(240, Math.max(1, Number(e.target.value) || 1)) })} onBlur={persistSettings} />
         </Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.taxEnabled !== false} onChange={(e) => { const value = e.target.checked; patchSettings({ taxEnabled: value }); const current = usePos.getState().settings; void saveRecord("settings", { id: "main", ...current, taxEnabled: value, smsUser: "", smsKey: "", smsFrom: "" }, () => {}); }} />محاسبه مالیات فعال باشد</label>
-        <SectionHeading className="sm:col-span-2 mt-2" title="باشگاه مشتریان و امتیازها" />
+
+        </Card>
+      ) : null}
+      {activeSection === "loyalty" ? (
+        <Card className="grid gap-3 sm:grid-cols-2">
+          <SectionHeading className="sm:col-span-2" title="باشگاه مشتریان و امتیازها" description="قوانین امتیازدهی و سطح‌بندی اعضا." />
+
         <Field label="هر چند تومان یک امتیاز"><input className={inputCls} type="number" min="1" step="1" value={settings.pointsPerToman} onChange={(e) => patchSettings({ pointsPerToman: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} onBlur={persistSettings} /></Field>
         <Field label="ارزش هر امتیاز"><input className={inputCls} type="number" min="1" step="1" value={settings.tomanPerPoint} onChange={(e) => patchSettings({ tomanPerPoint: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} onBlur={persistSettings} /></Field>
         <Field label="آستانه عضویت نقره (امتیاز)"><input className={inputCls} type="number" min="1" value={settings.loyaltySilverPoints??500} onChange={e=>patchSettings({loyaltySilverPoints:Math.max(1,Number(e.target.value))})} onBlur={persistSettings}/></Field>
@@ -177,7 +192,13 @@ export function SettingsScreen({ saveRecord }: { saveRecord: <T extends { id: st
         <Field label="تخفیف طلا (%)"><input className={inputCls} type="number" min="0" max="100" value={settings.loyaltyGoldDiscount??5} onChange={e=>patchSettings({loyaltyGoldDiscount:Math.min(100,Math.max(0,Number(e.target.value)))})} onBlur={persistSettings}/></Field>
         <Field label="آستانه عضویت پلاتین (امتیاز)"><input className={inputCls} type="number" min={(settings.loyaltyGoldPoints??1500)+1} value={settings.loyaltyPlatinumPoints??4000} onChange={e=>patchSettings({loyaltyPlatinumPoints:Math.max((settings.loyaltyGoldPoints??1500)+1,Number(e.target.value))})} onBlur={persistSettings}/></Field>
         <Field label="تخفیف پلاتین (%)"><input className={inputCls} type="number" min="0" max="100" value={settings.loyaltyPlatinumDiscount??8} onChange={e=>patchSettings({loyaltyPlatinumDiscount:Math.min(100,Math.max(0,Number(e.target.value)))})} onBlur={persistSettings}/></Field>
-        <SectionHeading className="sm:col-span-2 mt-2" title="چاپ و فیش" />
+
+        </Card>
+      ) : null}
+      {activeSection === "receipt" ? (
+        <Card className="grid gap-3 sm:grid-cols-2">
+          <SectionHeading className="sm:col-span-2" title="چاپ و فیش" description="تنظیمات چاپ رسید مشتری و آشپزخانه." />
+
         <Field label="عرض کاغذ">
           <select className={inputCls} value={settings.paperWidth} onChange={(e) => patchSettings({ paperWidth: Number(e.target.value) as 58 | 80 })} onBlur={persistSettings}>
             <option value={58}>۵۸ میلی‌متر</option><option value={80}>۸۰ میلی‌متر</option>
@@ -188,8 +209,10 @@ export function SettingsScreen({ saveRecord }: { saveRecord: <T extends { id: st
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.autoPrint} onChange={(e) => { const value = e.target.checked; patchSettings({ autoPrint: value }); const current = usePos.getState().settings; void saveRecord("settings", { id: "main", ...current, autoPrint: value, smsUser: "", smsKey: "", smsFrom: "" }, () => {}); }} />چاپ خودکار</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.printCustomer} onChange={(e) => { const value = e.target.checked; patchSettings({ printCustomer: value }); const current = usePos.getState().settings; void saveRecord("settings", { id: "main", ...current, printCustomer: value, smsUser: "", smsKey: "", smsFrom: "" }, () => {}); }} />فیش مشتری</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.printKitchen} onChange={(e) => { const value = e.target.checked; patchSettings({ printKitchen: value }); const current = usePos.getState().settings; void saveRecord("settings", { id: "main", ...current, printKitchen: value, smsUser: "", smsKey: "", smsFrom: "" }, () => {}); }} />فیش آشپزخانه</label>
-      </Card>
-      <Card>
+
+        </Card>
+      ) : null}
+      {activeSection === "backup" ? <Card>
         <SectionHeading title="پشتیبان‌گیری و بازیابی اطلاعات" description="نسخه پشتیبان از MySQL شامل تاریخچه سفارش‌ها و دفترهای تراکنشی است؛ کلید پیامک داخل فایل قرار نمی‌گیرد." />
         <div className="flex flex-wrap gap-2">
           <Btn onClick={() => void download()} disabled={exporting}>{exporting ? "در حال تهیه..." : "دانلود پشتیبان MySQL"}</Btn>
@@ -199,7 +222,8 @@ export function SettingsScreen({ saveRecord }: { saveRecord: <T extends { id: st
           <p className="self-center text-xs text-muted">بازیابی فقط روی دیتابیس POS خالی انجام می‌شود؛ اطلاعات کاربران و ورود حفظ می‌شوند.</p>
         </div>
         {note ? <p className="mt-2 text-sm">{note}</p> : null}
-      </Card>
+      </Card> : null}
+      {note && activeSection === "backup" ? <p className="text-sm" role="status">{note}</p> : null}
     </div>
   );
 }
