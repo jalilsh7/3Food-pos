@@ -21,7 +21,7 @@ export function CodesScreen({ saveRecord, deleteRecord }: CodesScreenProps) {
   const removeDiscount = usePos((s) => s.removeDiscount);
   const [draft, setDraft] = useState<DiscountCode | null>(null);
   return (
-    <div className="space-y-3">
+    <div className="pos-codes-screen space-y-3">
       <div className="flex justify-between"><PageHeading title="کدهای تخفیف" description="کمپین‌های تخفیف را با محدودیت و شرایط استفاده تعریف کنید." /><Btn onClick={() => setDraft(emptyCode())}>کد جدید</Btn></div>
       {discounts.map((d) => (
         <Card key={d.id} className="space-y-3">

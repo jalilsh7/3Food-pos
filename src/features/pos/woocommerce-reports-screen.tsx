@@ -29,7 +29,7 @@ export function WooCommerceReportsScreen(){
   const statusRows=Object.entries(report?.statuses||{}).sort((a,b)=>b[1]-a[1]);
   const paymentRows=Object.entries(report?.payments||{});
   const couponRows=Object.entries(report?.coupons||{});
-  return <div className="space-y-4">
+  return <div className="pos-woocommerce-reports-screen space-y-4">
     <PageHeading title="گزارش‌های سایت" description="تحلیل سفارش‌ها و عملکرد فروشگاه اینترنتی ووکامرس؛ مستقل از گزارش فروش صندوق."/>
     <Card className="grid gap-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end print:hidden">
       <Field label="از تاریخ"><input className={inputCls} type="date" value={from} max={to} onChange={e=>setFrom(e.target.value)}/></Field>

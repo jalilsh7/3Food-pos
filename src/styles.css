@@ -997,3 +997,50 @@ button.bg-ink:hover {
   .pos-settings-screen form,
   .pos-sms-screen form { gap: 0.65rem; }
 }
+
+
+/* Final workspace screens — visual-only alignment with Minimal Light. */
+.pos-suppliers-screen,
+.pos-codes-screen,
+.pos-woocommerce-reports-screen,
+.pos-woocommerce-settings-screen,
+.pos-appearance-settings-screen,
+.pos-terminal-settings-screen { min-width: 0; }
+.pos-suppliers-screen > *,
+.pos-codes-screen > *,
+.pos-woocommerce-reports-screen > *,
+.pos-woocommerce-settings-screen > *,
+.pos-appearance-settings-screen > *,
+.pos-terminal-settings-screen > * { min-width: 0; }
+.pos-suppliers-screen > .pos-card,
+.pos-codes-screen > .pos-card,
+.pos-woocommerce-reports-screen > .pos-card,
+.pos-woocommerce-settings-screen,
+.pos-appearance-settings-screen,
+.pos-terminal-settings-screen {
+  border-color: var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+.pos-suppliers-screen .grid,
+.pos-codes-screen .grid,
+.pos-woocommerce-reports-screen .grid,
+.pos-woocommerce-settings-screen .grid,
+.pos-appearance-settings-screen .grid,
+.pos-terminal-settings-screen .grid { min-width: 0; }
+.pos-suppliers-screen form,
+.pos-codes-screen form,
+.pos-woocommerce-settings-screen form,
+.pos-appearance-settings-screen form,
+.pos-terminal-settings-screen form { min-width: 0; }
+.pos-suppliers-screen .rounded-xl.border,
+.pos-codes-screen .rounded-xl.border,
+.pos-woocommerce-settings-screen .rounded-xl.border,
+.pos-terminal-settings-screen .rounded-xl.border {
+  border-color: var(--color-line);
+}
+@media (max-width: 640px) {
+  .pos-suppliers-screen > .pos-card,
+  .pos-codes-screen > .pos-card,
+  .pos-woocommerce-reports-screen > .pos-card { padding: 0.9rem; }
+}

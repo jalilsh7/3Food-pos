@@ -95,7 +95,7 @@ export function WooCommerceSettingsPanel() {
   }
   const visible=(catalog?.woocommerce||[]).filter(p=>!search.trim()||normalize(p.name).includes(normalize(search))||p.sku.toLowerCase().includes(search.trim().toLowerCase()));
   const linkedCount=useMemo(()=>Object.keys(catalog?.links||{}).length,[catalog]);
-  return <Card>
+  return <Card className="pos-woocommerce-settings-screen">
     <h3 className="font-semibold">اتصال محصولات WooCommerce</h3>
     <p className="mt-1 text-xs text-muted">محصولات سایت را به‌صورت دستی به صندوق متصل کنید. پیشنهاد خودکار بر اساس SKU و نام فقط پیشنهاد می‌دهد و بدون تأیید شما اتصال ثبت نمی‌کند. موجودی همیشه از صندوق مدیریت می‌شود.</p>
     <div className="mt-3 rounded-xl border border-line p-3">
