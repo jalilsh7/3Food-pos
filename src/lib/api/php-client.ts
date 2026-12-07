@@ -19,7 +19,7 @@ export type ApiUser = {
   must_change_password?: boolean;
 };
 
-export type AppearanceSettings={brandName:string;primary:string;secondary:string;mode:"light"|"dark";fontFamily:"byekan";fontSize:number;cardRadius:number;buttonRadius:number;logoUrl:string|null};
+export type AppearanceSettings={brandName:string;primary:string;secondary:string;mode:"light"|"dark";fontFamily:"custom";fontUrl:string|null;fontName:string|null;fontSize:number;cardRadius:number;buttonRadius:number;logoUrl:string|null};
 
 export type TerminalAgent = {id:string;name:string;enabled:boolean|number;agent_version?:string|null;last_seen_at?:string|null;created_at?:string};
 export type PaymentTerminal = {id:string;agent_id?:string;agentId?:string;local_terminal_key?:string;name:string;provider_code?:string;providerCode?:string;model_name?:string|null;modelName?:string|null;driver_code?:string;driverCode?:string;connection_type?:"lan"|"wifi";connectionType?:"lan"|"wifi";host?:string;port?:number;enabled:boolean;is_default?:boolean;isDefault?:boolean;last_seen_at?:string|null;agent_name?:string;agent_enabled?:boolean};
@@ -119,6 +119,7 @@ export const phpApi = {
   saveAppearance:(settings:AppearanceSettings)=>request<ApiEnvelope<{settings:AppearanceSettings}>>("/appearance",{method:"POST",csrf:true,body:{settings}}),
   resetAppearance:()=>request<ApiEnvelope<{settings:AppearanceSettings}>>("/appearance/reset",{method:"POST",csrf:true,body:{}}),
   uploadAppearanceLogo:(image:string)=>request<ApiEnvelope<{logo_url:string}>>("/appearance/logo",{method:"POST",csrf:true,body:{image}}),
+  uploadAppearanceFont:(font:string,fileName:string)=>request<ApiEnvelope<{font_url:string;font_name:string}>>("/appearance/font",{method:"POST",csrf:true,body:{font,fileName}}),
 
   setupStatus: () =>
     request<ApiEnvelope<{ setup_required: boolean }>>("/setup/status"),
