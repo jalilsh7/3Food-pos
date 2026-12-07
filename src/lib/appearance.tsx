@@ -27,7 +27,7 @@ function applyAppearance(s:AppearanceSettings){
  const secondary=safeColor(s.secondary,DEFAULT_APPEARANCE.secondary);
  const resolvedSecondary=dark&&secondary.toLowerCase()===DEFAULT_APPEARANCE.secondary?"#5eead4":secondary;
  root.style.colorScheme=dark?"dark":"light";
- const fonts='"PosCustomFont", Tahoma, sans-serif';
+ const fonts=s.fontUrl?'"PosCustomFont", "B Yekan", "BYekan", Tahoma, sans-serif':'"B Yekan", "BYekan", Tahoma, sans-serif';
  if(s.fontUrl){let style=document.getElementById("pos-custom-font-face") as HTMLStyleElement|null;if(!style){style=document.createElement("style");style.id="pos-custom-font-face";document.head.appendChild(style);}style.textContent=`@font-face{font-family:"PosCustomFont";src:url("${s.fontUrl}") format("${s.fontUrl.endsWith(".woff2")?"woff2":s.fontUrl.endsWith(".woff")?"woff":s.fontUrl.endsWith(".otf")?"opentype":"truetype"}");font-style:normal;font-weight:100 1000;font-display:swap;}`;}else{document.getElementById("pos-custom-font-face")?.remove();}
  root.style.setProperty("--color-chili",safeColor(s.primary,DEFAULT_APPEARANCE.primary));root.style.setProperty("--color-leaf",resolvedSecondary);
  root.style.setProperty("--color-bg",dark?"#111a16":"#f7f9f8");root.style.setProperty("--color-surface",dark?"#1b2821":"#ffffff");root.style.setProperty("--color-ink",dark?"#f0f6f1":"#182522");
