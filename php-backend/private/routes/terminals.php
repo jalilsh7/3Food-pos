@@ -31,7 +31,7 @@ if ($method==='GET' && $path==='/terminals/available') {
 }
 if ($method==='GET' && $path==='/terminals') {
     require_role($pdo,['manager']);
-    $rows=$pdo->query('SELECT t.id,t.agent_id,t.local_terminal_key,t.name,t.provider_code,t.model_name,t.driver_code,t.connection_type,t.host,t.port,t.enabled,t.is_default,t.last_seen_at,a.name AS agent_name,a.enabled AS agent_enabled FROM pos_payment_terminals t JOIN app_terminal_agents a ON a.id=t.agent_id ORDER BY t.is_default DESC,t.name ASC')->fetchAll();
+    $rows=$pdo->query('SELECT t.id,t.agent_id,t.local_terminal_key,t.name,t.provider_code,t.model_name,t.driver_code,t.connection_type,t.connection_mode,t.host,t.port,t.enabled,t.is_default,t.last_seen_at,a.name AS agent_name,a.enabled AS agent_enabled FROM pos_payment_terminals t JOIN app_terminal_agents a ON a.id=t.agent_id ORDER BY t.is_default DESC,t.name ASC')->fetchAll();
     foreach($rows as &$row){$row['enabled']=(bool)$row['enabled'];$row['is_default']=(bool)$row['is_default'];$row['agent_enabled']=(bool)$row['agent_enabled'];$row['port']=(int)$row['port'];} unset($row);
     json_response(['ok'=>true,'items'=>$rows]);
 }
@@ -41,11 +41,11 @@ if ($method==='POST' && $path==='/terminals') {
     $localKey=trim((string)($body['localTerminalKey']??'')); $name=trim((string)($body['name']??''));
     $provider=preg_replace('/[^a-z0-9_-]/','',strtolower(trim((string)($body['providerCode']??'unknown'))));
     $driver=preg_replace('/[^a-z0-9_-]/','',strtolower(trim((string)($body['driverCode']??'unconfigured'))));
-    $connection=(string)($body['connectionType']??'lan'); $host=trim((string)($body['host']??'')); $port=filter_var($body['port']??null,FILTER_VALIDATE_INT);
+    $connection=(string)($body['connectionType']??'lan'); $connectionMode=(string)($body['connectionMode']??'lan_ssp1126'); $host=trim((string)($body['host']??'')); $port=filter_var($body['port']??null,FILTER_VALIDATE_INT);
     $model=trim((string)($body['modelName']??'')); $enabled=($body['enabled']??true)===true?1:0; $isDefault=($body['isDefault']??false)===true?1:0;
     if(!preg_match('/^[A-Za-z0-9_-]{1,100}$/D',$id)||!valid_uuid($agentId)||!preg_match('/^[A-Za-z0-9_-]{1,100}$/D',$localKey)||
        $name===''||utf8_length($name)>120||$provider===''||strlen($provider)>64||$driver===''||strlen($driver)>80||
-       !in_array($connection,['lan','wifi'],true)||(filter_var($host,FILTER_VALIDATE_IP)===false||!is_private_terminal_ip($host))||$port===false||$port<1||$port>65535||utf8_length($model)>120) {
+       !in_array($connection,['lan','wifi'],true)||!in_array($connectionMode,['lan_ssp1126','central_pcpos'],true)||($connectionMode==='lan_ssp1126'&&(filter_var($host,FILTER_VALIDATE_IP)===false||!is_private_terminal_ip($host)||$port===false||$port<1||$port>65535))||($connectionMode==='central_pcpos'&&($host!==''||$port!==false))||utf8_length($model)>120) {
         json_response(['ok'=>false,'error'=>'invalid_terminal','message'=>'مشخصات کارتخوان معتبر نیست'],422);
     }
     $agentStmt=$pdo->prepare('SELECT id FROM app_terminal_agents WHERE id=? AND enabled=1 LIMIT 1');$agentStmt->execute([$agentId]);
@@ -53,11 +53,11 @@ if ($method==='POST' && $path==='/terminals') {
     try {
         $pdo->beginTransaction();
         if($isDefault===1) $pdo->exec('UPDATE pos_payment_terminals SET is_default=0');
-        $stmt=$pdo->prepare('INSERT INTO pos_payment_terminals (id,agent_id,local_terminal_key,name,provider_code,model_name,driver_code,connection_type,host,port,enabled,is_default,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE agent_id=VALUES(agent_id),local_terminal_key=VALUES(local_terminal_key),name=VALUES(name),provider_code=VALUES(provider_code),model_name=VALUES(model_name),driver_code=VALUES(driver_code),connection_type=VALUES(connection_type),host=VALUES(host),port=VALUES(port),enabled=VALUES(enabled),is_default=VALUES(is_default)');
-        $stmt->execute([$id,$agentId,$localKey,$name,$provider,$model!==''?$model:null,$driver,$connection,$host,$port,$enabled,$isDefault,(int)$actor['id']]);
+        $stmt=$pdo->prepare('INSERT INTO pos_payment_terminals (id,agent_id,local_terminal_key,name,provider_code,model_name,driver_code,connection_type,connection_mode,host,port,enabled,is_default,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE agent_id=VALUES(agent_id),local_terminal_key=VALUES(local_terminal_key),name=VALUES(name),provider_code=VALUES(provider_code),model_name=VALUES(model_name),driver_code=VALUES(driver_code),connection_type=VALUES(connection_type),connection_mode=VALUES(connection_mode),host=VALUES(host),port=VALUES(port),enabled=VALUES(enabled),is_default=VALUES(is_default)');
+        $stmt->execute([$id,$agentId,$localKey,$name,$provider,$model!==''?$model:null,$driver,$connection,$connectionMode,$connectionMode==='lan_ssp1126'?$host:null,$connectionMode==='lan_ssp1126'?$port:null,$enabled,$isDefault,(int)$actor['id']]);
         audit($pdo,(int)$actor['id'],'terminal_saved','payment_terminal',$id,['provider'=>$provider,'driver'=>$driver,'enabled'=>$enabled===1]);
         $pdo->commit();
-        json_response(['ok'=>true,'terminal'=>['id'=>$id,'agentId'=>$agentId,'name'=>$name,'providerCode'=>$provider,'driverCode'=>$driver,'connectionType'=>$connection,'host'=>$host,'port'=>$port,'enabled'=>$enabled===1,'isDefault'=>$isDefault===1]],201);
+        json_response(['ok'=>true,'terminal'=>['id'=>$id,'agentId'=>$agentId,'name'=>$name,'providerCode'=>$provider,'driverCode'=>$driver,'connectionType'=>$connection,'connectionMode'=>$connectionMode,'host'=>$connectionMode==='lan_ssp1126'?$host:null,'port'=>$connectionMode==='lan_ssp1126'?$port:null,'enabled'=>$enabled===1,'isDefault'=>$isDefault===1]],201);
     } catch(Throwable $e) {
         if($pdo->inTransaction())$pdo->rollBack();
         error_log('[3Food POS] Terminal save failed: '.$e->getMessage());
@@ -183,11 +183,11 @@ if ($method==='GET' && $path==='/terminal-agent/next') {
         $pdo->beginTransaction();
         $agentVersion=substr(trim((string)($_SERVER['HTTP_X_TERMINAL_AGENT_VERSION']??'')),0,40);
         $heartbeat=$pdo->prepare('UPDATE app_terminal_agents SET last_seen_at=UTC_TIMESTAMP(),agent_version=COALESCE(NULLIF(?,\'\'),agent_version) WHERE id=?');$heartbeat->execute([$agentVersion,$agent['id']]);
-        $stmt=$pdo->prepare("SELECT p.id,p.amount,p.currency,p.status,t.id AS terminal_id,t.name AS terminal_name,t.provider_code,t.model_name,t.driver_code,t.connection_type,t.host,t.port,t.local_terminal_key FROM pos_terminal_payments p JOIN pos_payment_terminals t ON t.id=p.terminal_id WHERE t.agent_id=? AND t.enabled=1 AND p.status='queued' ORDER BY p.requested_at ASC LIMIT 1 FOR UPDATE");
+        $stmt=$pdo->prepare("SELECT p.id,p.amount,p.currency,p.status,t.id AS terminal_id,t.name AS terminal_name,t.provider_code,t.model_name,t.driver_code,t.connection_type,t.connection_mode,t.host,t.port,t.local_terminal_key FROM pos_terminal_payments p JOIN pos_payment_terminals t ON t.id=p.terminal_id WHERE t.agent_id=? AND t.enabled=1 AND p.status='queued' ORDER BY p.requested_at ASC LIMIT 1 FOR UPDATE");
         $stmt->execute([$agent['id']]);$payment=$stmt->fetch();
         if(is_array($payment)){
             $update=$pdo->prepare("UPDATE pos_terminal_payments SET status='processing' WHERE id=? AND status='queued'");$update->execute([$payment['id']]);
-            $payment['status']='processing';$payment['amount']=(int)$payment['amount'];$payment['port']=(int)$payment['port'];
+            $payment['status']='processing';$payment['amount']=(int)$payment['amount'];$payment['port']=$payment['port']===null?0:(int)$payment['port'];
         }
         $pdo->commit();
         json_response(['ok'=>true,'agent'=>['id'=>$agent['id'],'name'=>$agent['name']],'payment'=>$payment?:null]);
