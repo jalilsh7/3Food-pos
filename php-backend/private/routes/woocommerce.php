@@ -69,6 +69,13 @@ if ($path === '/woocommerce/sync-settings' && $method === 'POST') {
     json_response(['ok'=>true,'settings'=>$settings,'note'=>'برای اجرای خودکار، Cron هاست باید به اسکریپت زمان‌بندی ووکامرس متصل شود.']);
 }
 
+if ($path === '/woocommerce/sync-status' && $method === 'GET') {
+    require_role($pdo,['manager']);
+    $raw=$pdo->query("SELECT payload FROM pos_records WHERE resource='system_meta' AND id='woocommerce_sync_status' LIMIT 1")->fetchColumn();
+    $status=is_string($raw)?json_decode($raw,true):null;
+    json_response(['ok'=>true,'status'=>is_array($status)?$status:null]);
+}
+
 // Product catalog and explicit POS-to-WooCommerce links.
 if ($path === '/woocommerce/catalog' && $method === 'GET') {
     require_role($pdo,['manager']);

@@ -38,6 +38,7 @@ export function WooCommerceSettingsPanel() {
   const [syncInterval,setSyncInterval]=useState(60);
   const [syncFields,setSyncFields]=useState<string[]>(["name","price"]);
   const [syncSettingsBusy,setSyncSettingsBusy]=useState(false);
+  const [scheduledStatus,setScheduledStatus]=useState<{state:string;lastRunAt?:string;message?:string;result?:{updated?:number;pulled?:number;conflicts?:number}}|null>(null);
   async function checkConnection(){
     if(connectionChecking)return;
     setConnectionChecking(true);setConnectionMessage("");
@@ -51,7 +52,7 @@ export function WooCommerceSettingsPanel() {
       setConnectionMessage(e instanceof Error?e.message:"بررسی اتصال ناموفق بود.");
     }finally{setConnectionChecking(false);}
   }
-  useEffect(()=>{let alive=true;void phpApi.getWooCommerceSettings().then(r=>{if(alive){setConnected(!!r.connected);if(r.url)setUrl(r.url);setConnectionCheckedAt(r.lastCheckedAt||null);setConnectionMessage(r.connectionMessage||(r.connectionState==="unchecked"?"اطلاعات اتصال ذخیره شده؛ برای تأیید اولیه، بررسی اتصال را اجرا کنید.":r.connected?"اتصال قبلاً تأیید شده است.":"هنوز اتصال تأیید نشده است."));}}).catch(e=>{if(alive){setConnected(false);setConnectionMessage(e instanceof Error?e.message:"دریافت وضعیت اتصال ناموفق بود.");}});void phpApi.getWooCommerceSyncSettings().then(r=>{if(alive){setSyncDirection(r.settings.direction);setAutoSync(r.settings.autoEnabled);setSyncInterval(r.settings.intervalMinutes);setSyncFields(r.settings.syncFields);}}).catch(()=>{});return()=>{alive=false;};},[]);
+  useEffect(()=>{let alive=true;void phpApi.getWooCommerceSettings().then(r=>{if(alive){setConnected(!!r.connected);if(r.url)setUrl(r.url);setConnectionCheckedAt(r.lastCheckedAt||null);setConnectionMessage(r.connectionMessage||(r.connectionState==="unchecked"?"اطلاعات اتصال ذخیره شده؛ برای تأیید اولیه، بررسی اتصال را اجرا کنید.":r.connected?"اتصال قبلاً تأیید شده است.":"هنوز اتصال تأیید نشده است."));}}).catch(e=>{if(alive){setConnected(false);setConnectionMessage(e instanceof Error?e.message:"دریافت وضعیت اتصال ناموفق بود.");}});void phpApi.getWooCommerceSyncSettings().then(r=>{if(alive){setSyncDirection(r.settings.direction);setAutoSync(r.settings.autoEnabled);setSyncInterval(r.settings.intervalMinutes);setSyncFields(r.settings.syncFields);}}).catch(()=>{});void phpApi.getWooCommerceSyncStatus().then(r=>{if(alive)setScheduledStatus(r.status);}).catch(()=>{});return()=>{alive=false;};},[]);
   async function save(){
     if(busy)return;setBusy(true);setNote("");
     try{await phpApi.saveWooCommerceSettings({url:url.trim(),consumerKey:consumerKey.trim(),consumerSecret:consumerSecret.trim()});setConsumerKey("");setConsumerSecret("");setNote("اطلاعات اتصال ذخیره شد؛ یک‌بار دسترسی واقعی سایت بررسی می‌شود...");await checkConnection();}
@@ -72,7 +73,7 @@ export function WooCommerceSettingsPanel() {
   }
   async function sync(){
     if(syncBusy)return;setSyncBusy(true);setNote("");
-    try{const r=await phpApi.syncWooCommerceProducts();setNote(`همگام‌سازی انجام شد؛ ${r.updated} تغییر به سایت ارسال شد، ${r.pulled} تغییر از سایت دریافت شد و ${r.conflicts??0} تعارض نیازمند تصمیم شماست. موجودی مرجع: صندوق.`);await loadCatalog();}
+    try{const r=await phpApi.syncWooCommerceProducts();setNote(`همگام‌سازی انجام شد؛ ${r.updated} تغییر به سایت ارسال شد، ${r.pulled} تغییر از سایت دریافت شد و ${r.conflicts??0} تعارض نیازمند تصمیم شماست.`);await phpApi.getWooCommerceSyncStatus().then(v=>setScheduledStatus(v.status));await loadCatalog();}
     catch(e){setNote(e instanceof Error?e.message:"همگام‌سازی انجام نشد.");}
     finally{setSyncBusy(false);}
   }
@@ -157,6 +158,13 @@ export function WooCommerceSettingsPanel() {
       </div>
       <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-xs"><b>نکته مهم درباره اجرای خودکار</b><p className="mt-1">ذخیره این گزینه به‌تنهایی همگام‌سازی را اجرا نمی‌کند. اجرای خودکار فقط پس از نصب زمان‌بندی امن روی هاست فعال خواهد شد. تا آن زمان از دکمه «همگام‌سازی اولیه» برای اجرای دستی استفاده کنید.</p></div>
       <p className="mt-2 text-xs text-muted">در حال حاضر فقط نام و قیمت همگام می‌شوند. موجودی باید مطابق تنظیمات انبار صندوق مدیریت شود.</p>
+      <div className="mt-3 rounded-lg border border-line p-3 text-xs" aria-live="polite">
+        <b>وضعیت آخرین اجرای خودکار</b>
+        <p className="mt-1">{scheduledStatus?scheduledStatus.message|| (scheduledStatus.state==="success"?"آخرین اجرا موفق بود.":"آخرین اجرا ناموفق بود."):"هنوز اجرای زمان‌بندی‌شده‌ای ثبت نشده است."}</p>
+        {scheduledStatus?.lastRunAt?<p className="mt-1 text-muted">زمان آخرین اجرا: {new Date(scheduledStatus.lastRunAt).toLocaleString("fa-IR")}</p>:null}
+        {scheduledStatus?.result?<p className="mt-1 text-muted">ارسال به سایت: {scheduledStatus.result.updated??0} | دریافت از سایت: {scheduledStatus.result.pulled??0} | تعارض: {scheduledStatus.result.conflicts??0}</p>:null}
+      </div>
+      <p className="mt-2 text-xs text-muted">برای فعال‌سازی روی cPanel، فایل php-backend/cron/woocommerce-sync.php را با PHP CLI هر ۵ دقیقه اجرا کنید. فاصله انتخابی شما داخل برنامه رعایت می‌شود.</p>
       <div className="mt-3"><Btn onClick={()=>void saveSyncSettings()} disabled={syncSettingsBusy||!syncFields.length}>{syncSettingsBusy?"در حال ذخیره...":"ذخیره تنظیمات همگام‌سازی"}</Btn></div>
     </div>
     <div className="mt-3 flex flex-wrap gap-2">
