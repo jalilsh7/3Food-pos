@@ -222,7 +222,7 @@ export function WooCommerceSettingsPanel() {
                     <option value="">انتخاب محصول صندوق...</option>
                     {catalog.pos.map(p=><option key={p.id} value={p.id}>{p.name} · {p.price.toLocaleString("fa-IR")} تومان</option>)}
                   </select>
-                  <Btn onClick={()=>void link(remote,v.id,key)}>{current?"تغییر اتصال":"اتصال به صندوق"}</Btn>
+                  <Btn onClick={()=>void link(remote,v.id,key)} disabled={!!current&&(!selection[key]||selection[key]===current.posProductId)}>{current?(selection[key]&&selection[key]!==current.posProductId?"ذخیره تغییر اتصال":"متصل است ✓"):"اتصال به صندوق"}</Btn>
                 </div>;
               })}
             </div>:null}
