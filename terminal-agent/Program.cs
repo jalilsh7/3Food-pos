@@ -37,7 +37,13 @@ while (!stop.IsCancellationRequested) {
         var job = poll.Payment;
         Console.WriteLine($"Payment request {job.Id}; amount {job.Amount}; terminal {job.TerminalName}.");
         TerminalResult result;
-        if (!IsPrivateTerminalAddress(job.Host) || job.Port < 1 || job.Port > 65535) {
+        if (job.ConnectionMode == "central_pcpos") {
+            result = new TerminalResult { Status = "unknown", ResponseCode = "CENTRAL_PCPOS_NOT_CONFIGURED",
+                ResponseMessage = "Central PC-POS transport is not implemented or securely configured; no payment command was sent." };
+        } else if (job.ConnectionMode != "lan_ssp1126") {
+            result = new TerminalResult { Status = "unknown", ResponseCode = "UNSUPPORTED_CONNECTION_MODE",
+                ResponseMessage = "Unsupported terminal connection mode; no payment command was sent." };
+        } else if (!IsPrivateTerminalAddress(job.Host) || job.Port < 1 || job.Port > 65535) {
             result = new TerminalResult { Status = "unknown", ResponseCode = "INVALID_TERMINAL_ADDRESS",
                 ResponseMessage = "Terminal address is not a permitted private LAN address; no network command was sent." };
         } else if (!drivers.TryGetValue(job.DriverCode, out var driver)) {
