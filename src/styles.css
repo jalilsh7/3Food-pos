@@ -202,16 +202,7 @@ section.rounded-\[var\(--radius-card\)\] {
     gap: 0.4rem;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-  }
-}
+
 
 @media print {
   body * {
@@ -317,7 +308,7 @@ section.rounded-\[var\(--radius-card\)\] {
   .pos-main > div > h2:first-child { font-size: 1.02rem; }
   .pos-main section[class*="rounded-"] { padding: 1rem; }
 }
-@media (prefers-reduced-motion: reduce) { .pos-main { animation: none; } }
+
 
 /* Product-wide premium component system */
 
@@ -1235,9 +1226,7 @@ button.bg-ink:hover {
   .pos-main { padding-top: 0.1rem; }
   .pos-card, .pos-main section[class*="rounded-"] { border-radius: 1.15rem; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .pos-main { animation: none !important; }
-}
+
 
 /* Configurable premium palette + management dashboard charts */
 
@@ -1451,10 +1440,7 @@ body {
   .pos-main .pos-card { border-radius: 1rem; }
   .dash-period { width: 100%; justify-content: center; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .pos-main, .pos-auth-card, .dash-metric, .dash-chart-card, .pos-auth-shell::before, .pos-auth-shell::after { animation: none !important; }
-  .pos-main *, .pos-auth-card *, .dash-metric::after { transition-duration: .01ms !important; }
-}
+
 
 /* ===== V2 luminous motion refresh: replace decorative circles with moving light ===== */
 body { position: relative; isolation: isolate; }
@@ -1605,13 +1591,7 @@ body::before {
   .pos-main section[class*="rounded-"]:hover { transform: none; }
   .pos-auth-shell::before, .pos-auth-shell::after { width: 90vw; height: 58vw; }
 }
-@media (prefers-reduced-motion: reduce) {
-  body::before, .pos-auth-shell::before, .pos-auth-shell::after,
-  .pos-nav-item.is-active::after, .pos-auth-card::before,
-  .pos-auth-card button::after { animation: none !important; }
-  .pos-main .pos-card, .pos-main section[class*="rounded-"],
-  .dash-metric::after, .dash-metric-icon { transition: none !important; }
-}
+
 
 /* Motion polish: animated auth outline, responsive card entrances and micro-interactions. */
 @property --pos-auth-angle {
@@ -1693,15 +1673,7 @@ body::before {
 .pos-nav-item,
 .pos-logout { -webkit-tap-highlight-color: transparent; }
 .pos-nav-item.is-active > span:first-child { animation: pos-soft-pulse 3.2s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) {
-  .pos-auth-card,
-  .pos-auth-card::before,
-  .pos-auth-card .pos-field,
-  .pos-main .pos-card,
-  .pos-nav-item.is-active > span:first-child { animation: none !important; }
-  .pos-main .pos-card,
-  .pos-auth-card button[type="submit"] { transition: none !important; }
-}
+
 
 /* Dashboard: restrained rotating accent borders for the four headline metrics. */
 @property --pos-metric-angle {
@@ -1731,9 +1703,7 @@ body::before {
 .dash-metric:nth-child(2) .dash-metric-icon { animation-delay: .6s; }
 .dash-metric:nth-child(3) .dash-metric-icon { animation-delay: 1.2s; }
 .dash-metric:nth-child(4) .dash-metric-icon { animation-delay: 1.8s; }
-@media (prefers-reduced-motion: reduce) {
-  .dash-metric, .dash-metric-icon { animation: none !important; }
-}
+
 
 /* Stable login outline: the frame never rotates or moves independently. */
 @keyframes pos-login-frame-glow {
@@ -1780,9 +1750,7 @@ body::before {
   display: none !important;
   animation: none !important;
 }
-@media (prefers-reduced-motion: reduce) {
-  .pos-auth-frame { animation: none !important; }
-}
+
 
 /* Keep every sidebar destination reachable on short and tall screens. */
 .pos-nav {
@@ -1818,4 +1786,41 @@ body::before {
   .pos-app .pos-layout {
     padding-top: 0 !important;
   }
+}
+
+/* Accessibility: keep reduced-motion overrides together after all animations. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+    }
+
+  .pos-main { animation: none; }
+
+  .pos-main { animation: none !important; }
+
+  .pos-main, .pos-auth-card, .dash-metric, .dash-chart-card, .pos-auth-shell::before, .pos-auth-shell::after { animation: none !important; }
+    .pos-main *, .pos-auth-card *, .dash-metric::after { transition-duration: .01ms !important; }
+
+  body::before, .pos-auth-shell::before, .pos-auth-shell::after,
+    .pos-nav-item.is-active::after, .pos-auth-card::before,
+    .pos-auth-card button::after { animation: none !important; }
+    .pos-main .pos-card, .pos-main section[class*="rounded-"],
+    .dash-metric::after, .dash-metric-icon { transition: none !important; }
+
+  .pos-auth-card,
+    .pos-auth-card::before,
+    .pos-auth-card .pos-field,
+    .pos-main .pos-card,
+    .pos-nav-item.is-active > span:first-child { animation: none !important; }
+    .pos-main .pos-card,
+    .pos-auth-card button[type="submit"] { transition: none !important; }
+
+  .dash-metric, .dash-metric-icon { animation: none !important; }
+
+  .pos-auth-frame { animation: none !important; }
 }
