@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Btn, Card, Empty, Field, PageHeading, inputCls } from "./bits";
+import { Btn, Card, Empty, Field, PageHeading, inputCls, SectionHeading } from "./bits";
 import { money, TIER_LABEL, tierOf, uid, type Role } from "@/lib/pos/model";
 import { usePos } from "@/lib/pos/store";
 import { normalizeIranPhone } from "@/lib/pos/formatters";
@@ -31,7 +31,7 @@ export function CustomersScreen({ role, saveRecord }: CustomersScreenProps) {
       <p className="text-sm text-muted">سطوح عضویت: نقره از {Number(settings.loyaltySilverPoints??500).toLocaleString("fa-IR")} امتیاز ({settings.loyaltySilverDiscount??3}٪)، طلا از {Number(settings.loyaltyGoldPoints??1500).toLocaleString("fa-IR")} ({settings.loyaltyGoldDiscount??5}٪)، پلاتین از {Number(settings.loyaltyPlatinumPoints??4000).toLocaleString("fa-IR")} ({settings.loyaltyPlatinumDiscount??8}٪).</p>
       {role === "manager" ? (
         <Card>
-          <h3 className="mb-2 font-semibold">تنظیمات امتیازدهی باشگاه</h3>
+          <SectionHeading title="تنظیمات امتیازدهی باشگاه" description="نرخ تبدیل خرید به امتیاز و ارزش هر امتیاز برای تمام صندوق‌ها یکسان است." />
           <div className="grid gap-2 sm:grid-cols-2">
             <Field label="به‌ازای هر چند تومان خرید، یک امتیاز؟">
               <input className={inputCls} type="number" min="1" value={settings.pointsPerToman} onChange={(e) => patchSettings({ pointsPerToman: Math.max(1, Number(e.target.value)) })} onBlur={() => {
@@ -46,7 +46,7 @@ export function CustomersScreen({ role, saveRecord }: CustomersScreenProps) {
               }} />
             </Field>
           </div>
-          <p className="mt-2 text-xs text-muted">این نرخ‌ها برای تمام صندوق‌ها و کاربران یکسان اعمال می‌شود.</p>
+          
         </Card>
       ) : null}
       <Card>
@@ -79,7 +79,7 @@ export function CustomersScreen({ role, saveRecord }: CustomersScreenProps) {
       ))}
       {selectedCustomer ? (
         <Card>
-          <h3 className="font-bold">سوابق خرید {selectedCustomer.name}</h3>
+          <SectionHeading title={`سوابق خرید ${selectedCustomer.name}`} />
           <p className="mt-1 text-sm text-muted">موبایل: {selectedCustomer.phone} — مجموع خرید: {money(selectedCustomer.totalSpent)} — {selectedOrders.length.toLocaleString("fa-IR")} سفارش</p>
           {selectedOrders.length ? (
             <div className="mt-3 space-y-2">
