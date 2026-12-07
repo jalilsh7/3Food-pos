@@ -5,7 +5,7 @@ import { useAppearance } from "@/lib/appearance";
 
 export function AuthFrame({ children }: { children: ReactNode }) {
  const {settings:appearance}=useAppearance();
- return <div className="pos-auth-shell grid min-h-screen place-items-center bg-bg p-4"><Card className="pos-auth-card w-full max-w-md">{appearance.logoUrl?<img src={appearance.logoUrl} alt="لوگوی فروشگاه" className="mx-auto mb-3 h-16 max-w-40 object-contain"/>:null}{children}</Card></div>;
+ return <div className="pos-auth-shell grid min-h-screen place-items-center bg-bg p-4"><Card className="pos-auth-card w-full max-w-md"><div className="pos-auth-brand"><span className="pos-auth-brand-mark" aria-hidden="true">۳</span><span>{appearance.brandName || "صندوق فروشگاهی"}</span></div>{appearance.logoUrl?<img src={appearance.logoUrl} alt="لوگوی فروشگاه" className="mx-auto mb-4 h-16 max-w-40 object-contain"/>:null}{children}</Card></div>;
 }
 
 export function PhpLoginScreen({ setupRequired, onAuthenticated }: { setupRequired: boolean; onAuthenticated: (user: ApiUser) => void }) {
