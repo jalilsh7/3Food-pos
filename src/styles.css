@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  font-family: Tahoma, sans-serif;
+  font-family: "B Yekan", "BYekan", Tahoma, sans-serif;
   color-scheme: light;
 }
 
@@ -17,7 +17,7 @@
   --color-leaf-ink: #f0fdfa;
   --color-warn: #9a3412;
   --color-warn-bg: #fff1e6;
-  --font-sans: Tahoma, sans-serif;
+  --font-sans: "B Yekan", "BYekan", Tahoma, sans-serif;
   --radius-card: 1.25rem;
   --shadow-card: 0 12px 34px rgb(20 45 30 / 0.06);
 }
