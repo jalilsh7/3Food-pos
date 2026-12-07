@@ -37,8 +37,6 @@
   font-display: swap;
 }
 
-
-
 @theme {
   --color-bg: #f3f7f3;
   --color-surface: #ffffff;
@@ -239,7 +237,6 @@ section.rounded-\[var\(--radius-card\)\] {
   }
 }
 
-
 /* Premium SaaS workspace polish — shared by every authenticated and auth screen. */
 @layer base {
   html, body, #root { min-height: 100%; }
@@ -328,7 +325,6 @@ section.rounded-\[var\(--radius-card\)\] {
   .pos-main section[class*="rounded-"] { padding: 1rem; }
 }
 @media (prefers-reduced-motion: reduce) { .pos-main { animation: none; } }
-
 
 /* Product-wide premium component system */
 
@@ -563,7 +559,6 @@ section.rounded-\[var\(--radius-card\)\] {
   }
 }
 
-
 /* POS-focused product tiles, order cards and authentication surfaces */
 .pos-main button.rounded-2xl.border.bg-surface {
   min-height: 6.25rem;
@@ -614,7 +609,6 @@ section.rounded-\[var\(--radius-card\)\] {
     padding: 0.8rem;
   }
 }
-
 
 /* Clear semantic order states */
 .order-status {
@@ -668,7 +662,6 @@ section.rounded-\[var\(--radius-card\)\] {
 [data-theme="dark"] .pos-main [class*="border-line"] {
   border-color: var(--color-line);
 }
-
 
 /* Minimal Light Design System v1 — visual-only tokens and shared surfaces. */
 
@@ -787,7 +780,6 @@ button.bg-ink:hover {
   background: color-mix(in srgb, var(--color-chili) 18%, var(--color-surface));
 }
 
-
 /* Balanced-density page patterns */
 .pos-main {
   min-width: 0;
@@ -831,7 +823,6 @@ button.bg-ink:hover {
   .pos-nav-list { scrollbar-width: thin; }
   .pos-main .grid { min-width: 0; }
 }
-
 
 /* Shared component refinement — labels, controls and balanced action hierarchy. */
 .pos-field { display: block; min-width: 0; }
@@ -878,7 +869,6 @@ button.bg-ink:hover {
   .pos-main form > .pos-btn { min-height: 2.65rem; }
 }
 
-
 /* Core screen layout rhythm — presentation only. */
 .pos-sales-screen,
 .pos-orders-screen,
@@ -915,7 +905,6 @@ button.bg-ink:hover {
   .pos-orders-screen > .pos-card { padding: 0.9rem; }
   .pos-sales-screen { gap: 0.8rem; }
 }
-
 
 /* Secondary workspace screens — consistent section rhythm and content density. */
 .pos-customers-screen,
@@ -958,7 +947,6 @@ button.bg-ink:hover {
   .pos-settings-screen form,
   .pos-sms-screen form { gap: 0.65rem; }
 }
-
 
 /* Final workspace screens — visual-only alignment with Minimal Light. */
 .pos-suppliers-screen,
@@ -1005,7 +993,6 @@ button.bg-ink:hover {
   .pos-codes-screen > .pos-card,
   .pos-woocommerce-reports-screen > .pos-card { padding: 0.9rem; }
 }
-
 
 /* Commerly-inspired premium light workspace — visual layer only.
    Layout and color language are adapted to the Persian RTL POS, not copied as a template. */
@@ -1121,7 +1108,6 @@ body {
   color: var(--ref-forest);
   background: #e7f2e2;
 }
-.pos-nav-item.is-active::after { display: none; }
 .pos-nav > div:last-child {
   border: 0;
   border-radius: 1.25rem;
@@ -1289,7 +1275,6 @@ button.bg-ink:hover {
 [data-theme="dark"] .dash-metric-plain .dash-metric-icon{background:#29372f;color:#d4e2d7}
 [data-theme="dark"] .dash-donut:before{background:var(--color-surface)}
 @media(max-width:640px){.dash-chart-card{padding:1rem;min-height:0}.dash-line-wrap{height:190px}.dash-payment-layout{grid-template-columns:1fr;justify-items:center}.dash-payment-layout>div:last-child{width:100%}.pos-dashboard-screen .dash-metric{min-height:125px}}
-
 
 /* ===== 3Food V2 luxury visual system — cohesive, theme-aware and lightweight ===== */
 
@@ -1487,7 +1472,6 @@ body {
   .pos-main *, .pos-auth-card *, .dash-metric::after { transition-duration: .01ms !important; }
 }
 
-
 /* ===== V2 luminous motion refresh: replace decorative circles with moving light ===== */
 body { position: relative; isolation: isolate; }
 body::before {
@@ -1645,7 +1629,6 @@ body::before {
   .dash-metric::after, .dash-metric-icon { transition: none !important; }
 }
 
-
 /* Motion polish: animated auth outline, responsive card entrances and micro-interactions. */
 @property --pos-auth-angle {
   syntax: "<angle>";
@@ -1736,7 +1719,6 @@ body::before {
   .pos-auth-card button[type="submit"] { transition: none !important; }
 }
 
-
 /* Dashboard: restrained rotating accent borders for the four headline metrics. */
 @property --pos-metric-angle {
   syntax: "<angle>";
@@ -1768,7 +1750,6 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   .dash-metric, .dash-metric-icon { animation: none !important; }
 }
-
 
 /* Stable login outline: the frame never rotates or moves independently. */
 @keyframes pos-login-frame-glow {
