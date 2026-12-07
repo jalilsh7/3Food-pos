@@ -17,6 +17,7 @@ public sealed class TerminalJob {
     [JsonPropertyName("model_name")] public string? ModelName { get; init; }
     [JsonPropertyName("driver_code")] public string DriverCode { get; init; } = "unconfigured";
     [JsonPropertyName("connection_type")] public string ConnectionType { get; init; } = "lan";
+    [JsonPropertyName("connection_mode")] public string ConnectionMode { get; init; } = "lan_ssp1126";
     [JsonPropertyName("host")] public string Host { get; init; } = "";
     [JsonPropertyName("port")] public int Port { get; init; }
     [JsonPropertyName("local_terminal_key")] public string LocalTerminalKey { get; init; } = "";
