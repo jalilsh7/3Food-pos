@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__) . '/services/woocommerce-client.php';
+require_once dirname(__DIR__) . '/services/woocommerce-sync.php';
 
 // WooCommerce API route handlers.
 if ($path === '/woocommerce/settings' && $method === 'GET') {
