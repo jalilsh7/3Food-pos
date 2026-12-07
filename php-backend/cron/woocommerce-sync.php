@@ -20,7 +20,9 @@ try {
  $interval=max(15,min(1440,(int)($settings['intervalMinutes']??60)));
  $status=$readMeta($pdo,'woocommerce_sync_status');$last=strtotime((string)($status['lastRunAt']??''))?:0;
  if($last>0&&(time()-$last)<$interval*60){fwrite(STDOUT,"3Food POS: next run is not due\n");exit(0);}
+ $actorId=(int)$pdo->query("SELECT id FROM app_users WHERE role='manager' AND is_active=1 ORDER BY id ASC LIMIT 1")->fetchColumn();
+ if($actorId<1){fwrite(STDERR,"3Food POS: no active manager account found\n");exit(2);}
  $started=gmdate('c');
- try{$result=threefood_wc_sync_run($pdo,$config,0);$status=['state'=>'success','lastRunAt'=>gmdate('c'),'startedAt'=>$started,'message'=>'همگام‌سازی خودکار با موفقیت انجام شد.','result'=>$result];$saveMeta($pdo,'woocommerce_sync_status',$status);fwrite(STDOUT,"3Food POS: sync completed; pushed=".(int)($result['updated']??0).", pulled=".(int)($result['pulled']??0).", conflicts=".(int)($result['conflicts']??0)."\n");}
+ try{$result=threefood_wc_sync_run($pdo,$config,$actorId);$status=['state'=>'success','lastRunAt'=>gmdate('c'),'startedAt'=>$started,'message'=>'همگام‌سازی خودکار با موفقیت انجام شد.','result'=>$result];$saveMeta($pdo,'woocommerce_sync_status',$status);fwrite(STDOUT,"3Food POS: sync completed; pushed=".(int)($result['updated']??0).", pulled=".(int)($result['pulled']??0).", conflicts=".(int)($result['conflicts']??0)."\n");}
  catch(Throwable $e){$status=['state'=>'failed','lastRunAt'=>gmdate('c'),'startedAt'=>$started,'message'=>'همگام‌سازی انجام نشد؛ اتصال و دسترسی API را بررسی کنید.','error'=>substr($e->getMessage(),0,500)];$saveMeta($pdo,'woocommerce_sync_status',$status);error_log('[3Food POS] Scheduled WooCommerce sync failed: '.$e->getMessage());fwrite(STDERR,"3Food POS: sync failed\n");exit(1);}
 } finally {flock($lock,LOCK_UN);fclose($lock);}
