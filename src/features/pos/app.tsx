@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ChefHat, ClipboardList, LayoutDashboard, MessageSquare,
+  ChefHat, ChevronDown, ClipboardList, LayoutDashboard, MessageSquare,
   Settings as SettingsIcon, ShoppingBag, Users, UtensilsCrossed, Warehouse, LogOut,
 } from "lucide-react";
 import { Btn, Card, Empty, Field, PageHeading, inputCls } from "./bits";
@@ -258,24 +258,45 @@ function PosWorkspace({ allowed, view, setView, role, sessionError }: { allowed:
   const availableAllowed = allowed.filter(n => n.id !== "site-reports" || woocommerceConnected);
   const visibleAllowed = availableAllowed.filter(n => !["settings", "users", "sms", "customers"].includes(n.id));
   const current = availableAllowed.some((n) => n.id === view) ? view : visibleAllowed[0]?.id ?? "orders";
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  const primaryItems = visibleAllowed.filter(n => ["dashboard", "pos", "orders"].includes(n.id));
+  const managementItems = visibleAllowed.filter(n => ["menu", "stock"].includes(n.id));
+  const financeItems = visibleAllowed.filter(n => ["reports", "site-reports", "expenses"].includes(n.id));
+  const renderNavItem = (n: typeof NAV[number]) => {
+    const Icon = n.icon;
+    const on = current === n.id;
+    return (
+      <button key={n.id} type="button" aria-current={on ? "page" : undefined} onClick={() => setView(n.id)} className={`pos-nav-item inline-flex w-full min-w-0 items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold ${on ? "is-active" : ""}`}>
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl"><Icon size={18} strokeWidth={2} /></span>
+        <span className="truncate">{n.label}</span>
+      </button>
+    );
+  };
+  const renderGroup = (id: string, label: string, items: typeof NAV) => {
+    if (!items.length) return null;
+    const isCurrentGroup = items.some(item => item.id === current);
+    const expanded = !!expandedGroups[id] || isCurrentGroup;
+    return (
+      <section key={id} className="space-y-1">
+        <button type="button" aria-expanded={expanded} onClick={() => setExpandedGroups(previous => ({ ...previous, [id]: !expanded }))} className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-bold text-muted transition-colors hover:bg-leaf/10 hover:text-ink">
+          <span>{label}</span>
+          <ChevronDown size={16} className={`shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`} />
+        </button>
+        {expanded ? <div className="space-y-1 pr-1">{items.map(renderNavItem)}</div> : null}
+      </section>
+    );
+  };
   return (
-    <div className="pos-layout mx-auto grid w-full max-w-[1600px] min-w-0 gap-4 px-3 py-4 sm:px-6 lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-5 lg:px-8 lg:py-6">
+    <div className="pos-layout mx-auto grid w-full max-w-[1600px] min-w-0 gap-3 px-3 py-3 sm:px-6 lg:grid-cols-[208px_minmax(0,1fr)] lg:gap-5 lg:px-8 lg:py-5">
       <nav className="pos-nav min-w-0 lg:sticky lg:top-[88px] lg:flex lg:h-[calc(100vh-108px)] lg:flex-col">
-        <div className="hidden px-3 pb-4 pt-2 lg:block">
+        <div className="hidden px-3 pb-3 pt-2 lg:block">
           <p className="text-[10px] font-bold tracking-[0.18em] text-muted">WORKSPACE</p>
           <p className="mt-1 text-sm font-extrabold">دسترسی سریع</p>
         </div>
-        <div className="pos-nav-list flex min-w-0 gap-2 overflow-x-auto pb-2 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0">
-          {visibleAllowed.map((n) => {
-            const Icon = n.icon;
-            const on = current === n.id;
-            return (
-              <button key={n.id} type="button" aria-current={on ? "page" : undefined} onClick={() => setView(n.id)} className={`pos-nav-item inline-flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold ${on ? "is-active" : ""}`}>
-                <span className="grid h-8 w-8 place-items-center rounded-xl"><Icon size={18} strokeWidth={2} /></span>
-                <span>{n.label}</span>
-              </button>
-            );
-          })}
+        <div className="pos-nav-list flex min-w-0 flex-col gap-1.5 overflow-x-auto pb-2 lg:min-h-0 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0">
+          <div className="space-y-1">{primaryItems.map(renderNavItem)}</div>
+          {renderGroup("management", "مدیریت فروشگاه", managementItems)}
+          {renderGroup("finance", "مالی و گزارش‌ها", financeItems)}
         </div>
         <div className="mt-auto hidden rounded-2xl border border-line bg-surface/80 p-4 lg:block">
           <p className="text-xs font-bold text-ink">3Food POS</p>
