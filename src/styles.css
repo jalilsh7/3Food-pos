@@ -265,7 +265,7 @@ section.rounded-\[var\(--radius-card\)\] {
 }
 .pos-nav-item { font-weight: 700; letter-spacing: -0.01em; }
 .pos-nav-item:focus-visible { outline: 2px solid var(--color-chili); outline-offset: 3px; }
-.pos-main { min-width: 0; animation: pos-content-in 240ms ease both; }
+.pos-main { min-width: 0; }
 .pos-main > div > h2:first-child {
   display: flex;
   align-items: center;
@@ -312,10 +312,6 @@ section.rounded-\[var\(--radius-card\)\] {
   -webkit-backdrop-filter: blur(5px);
 }
 .pos-logout { box-shadow: 0 2px 8px color-mix(in srgb, var(--color-ink) 4%, transparent); }
-@keyframes pos-content-in {
-  from { opacity: 0.78; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
 [data-theme="dark"] .pos-topbar { background: color-mix(in srgb, var(--color-surface) 88%, transparent); }
 @media (max-width: 640px) {
   .pos-main > div > h2:first-child { font-size: 1.02rem; }
@@ -1110,7 +1106,6 @@ body {
 .pos-nav > div:last-child .text-leaf { color: #5b9e46; }
 .pos-main {
   padding: 0.45rem 0 1rem;
-  animation: none;
 }
 .pos-page-heading {
   margin-bottom: 1.15rem;
@@ -1349,7 +1344,6 @@ body {
   border: 1px solid color-mix(in srgb, var(--color-chili) 18%, transparent);
   border-radius: 42% 58% 64% 36% / 43% 42% 58% 57%;
   pointer-events: none;
-  animation: auth-orbit 18s ease-in-out infinite alternate;
 }
 .pos-auth-shell::before { inset: -12% auto auto -8%; box-shadow: 0 0 0 28px color-mix(in srgb, var(--color-chili) 3%, transparent), 0 0 0 58px color-mix(in srgb, var(--color-leaf) 3%, transparent); }
 .pos-auth-shell::after { inset: auto -12% -24% auto; width: min(34vw, 24rem); animation-delay: -7s; animation-direction: alternate-reverse; }
@@ -1362,7 +1356,6 @@ body {
   box-shadow: 0 28px 90px color-mix(in srgb, var(--color-ink) 15%, transparent), inset 0 1px 0 rgb(255 255 255 / .35);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  animation: auth-card-in .65s var(--pos-ease) both;
 }
 .pos-auth-brand {
   display: flex;
@@ -1453,8 +1446,6 @@ body {
 [data-theme="dark"] .dash-metric::after { background: color-mix(in srgb, var(--color-chili) 12%, transparent); }
 @keyframes pos-enter { from { opacity: .78; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes metric-in { from { opacity: 0; transform: translateY(10px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
-@keyframes auth-card-in { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
-@keyframes auth-orbit { from { transform: translate3d(0,0,0) rotate(-8deg); } to { transform: translate3d(18px, -14px, 0) rotate(9deg); } }
 @media (max-width: 640px) {
   .pos-auth-card { padding: 1.35rem; }
   .pos-main .pos-card { border-radius: 1rem; }
