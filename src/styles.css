@@ -1833,3 +1833,36 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   .pos-auth-frame { animation: none !important; }
 }
+
+
+/* Dashboard: restrained rotating accent borders for the four headline metrics. */
+@property --pos-metric-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes pos-metric-border-rotate {
+  to { --pos-metric-angle: 360deg; }
+}
+.dash-metric {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-color: transparent !important;
+  background:
+    linear-gradient(var(--color-surface), var(--color-surface)) padding-box,
+    conic-gradient(from var(--pos-metric-angle), color-mix(in srgb, var(--color-leaf) 12%, transparent), #34d399, color-mix(in srgb, var(--color-chili) 65%, #a3e635), color-mix(in srgb, var(--color-leaf) 12%, transparent)) border-box;
+  border: 1px solid transparent !important;
+  animation: pos-metric-border-rotate 12s linear infinite;
+}
+.dash-metric > * { position: relative; z-index: 1; }
+.dash-metric:hover {
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--color-leaf) 13%, transparent), 0 0 0 1px color-mix(in srgb, var(--color-leaf) 12%, transparent);
+}
+.dash-metric-icon { animation: pos-soft-pulse 4.5s ease-in-out infinite; }
+.dash-metric:nth-child(2) .dash-metric-icon { animation-delay: .6s; }
+.dash-metric:nth-child(3) .dash-metric-icon { animation-delay: 1.2s; }
+.dash-metric:nth-child(4) .dash-metric-icon { animation-delay: 1.8s; }
+@media (prefers-reduced-motion: reduce) {
+  .dash-metric, .dash-metric-icon { animation: none !important; }
+}
