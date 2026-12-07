@@ -81,6 +81,9 @@ if ($method==='POST' && $path==='/terminals') {
 }
 if (preg_match('#^/terminals/([A-Za-z0-9_-]{1,100})/disable$#D',$path,$m) && $method==='POST') {
     $actor=require_role($pdo,['manager']); require_csrf();
+    $activePayment=$pdo->prepare("SELECT id,status FROM pos_terminal_payments WHERE terminal_id=? AND (status IN ('queued','processing','unknown') OR (status='approved' AND order_id IS NULL)) ORDER BY requested_at DESC LIMIT 1");
+    $activePayment->execute([$m[1]]);$active=$activePayment->fetch();
+    if(is_array($active)) json_response(['ok'=>false,'error'=>'terminal_has_unresolved_payment','message'=>'تا تعیین تکلیف تراکنش در صف یا نامشخص، غیرفعال‌سازی کارت‌خوان مجاز نیست','payment_id'=>$active['id'],'status'=>$active['status']],409);
     $stmt=$pdo->prepare('UPDATE pos_payment_terminals SET enabled=0,is_default=0 WHERE id=?');$stmt->execute([$m[1]]);
     if($stmt->rowCount()===0) json_response(['ok'=>false,'error'=>'terminal_not_found','message'=>'کارتخوان پیدا نشد یا غیرفعال است'],404);
     audit($pdo,(int)$actor['id'],'terminal_disabled','payment_terminal',$m[1]);
