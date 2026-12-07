@@ -149,7 +149,7 @@ function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId, ?string $m
         $logPayload=json_encode($combined,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
         $logStmt=$pdo->prepare("INSERT INTO pos_records (id,resource,payload,updated_by) VALUES ('woocommerce_sync_log','system_meta',?,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload),updated_by=VALUES(updated_by)"); $logStmt->execute([$logPayload,$actorId]);
         audit($pdo,$actorId,'woocommerce_products_synced','integration','woocommerce',['pushed'=>$updated,'pulled'=>$pulled,'conflicts'=>$conflictCount]);
-        return ['ok'=>true,'created'=>0,'updated'=>$updated,'imported'=>$pulled,'pulled'=>$pulled,'conflicts'=>$conflictCount,'verified'=>count(array_filter($syncLog,static fn($item)=>($item['result']??'')==='success')),'failed'=>count(array_filter($syncLog,static fn($item)=>($item['result']??'')==='failed')),'stockSource'=>$syncStockToWooCommerce?'pos':'sales_only','manualDirection'=>$manualDirection];
+        return ['ok'=>true,'created'=>0,'updated'=>$updated,'imported'=>$pulled,'pulled'=>$pulled,'conflicts'=>$conflictCount,'verified'=>count(array_filter($syncLog,static fn($item)=>($item['result']??'')==='success')),'failed'=>count(array_filter($syncLog,static fn($item)=>($item['result']??'')==='failed')),'items'=>$syncLog,'stockSource'=>$syncStockToWooCommerce?'pos':'sales_only','manualDirection'=>$manualDirection];
 
     } catch(Throwable $e) {
         threefood_wc_connection_status_auth_failure($pdo,$e,$actorId);
