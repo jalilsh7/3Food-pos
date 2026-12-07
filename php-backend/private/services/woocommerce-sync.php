@@ -26,13 +26,14 @@ function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId, ?string $m
         $forceManualDirection=$manualDirection!==null;
         $syncFields=array_values(array_intersect((array)($syncSettings['syncFields']??['name','price']),['name','price']));
         if(!$syncFields)$syncFields=['name','price'];
-        $links=threefood_wc_links_read($pdo); $updated=0; $pulled=0; $conflictCount=0;
+        $links=threefood_wc_links_read($pdo); $updated=0; $pulled=0; $conflictCount=0; $syncLog=[];
         $write=$pdo->prepare("UPDATE pos_records SET payload=?,updated_by=? WHERE resource='products' AND id=?");
         foreach($links as $key=>&$link){
             $id=(string)($link['posProductId']??''); $wcId=(int)($link['woocommerceProductId']??0); $variationId=(int)($link['woocommerceVariationId']??0);
             if($id===''||$wcId<1||!isset($local[$id])) continue;
             $p=$local[$id]; $endpoint=$variationId>0?'products/'.$wcId.'/variations/'.$variationId:'products/'.$wcId;
             $remote=threefood_wc_request($cfg,'GET',$endpoint);
+            $logEntry=['at'=>gmdate('c'),'direction'=>$syncDirection,'posProductId'=>$id,'posProductName'=>(string)($p['name']??''),'woocommerceProductId'=>$wcId,'woocommerceVariationId'=>$variationId,'posPrice'=>(int)($p['price']??0),'wooPrice'=>(string)($remote['price']??''),'wooRegularPrice'=>(string)($remote['regular_price']??''),'wooSalePrice'=>(string)($remote['sale_price']??''),'result'=>'unchanged','detail'=>''];
             $base=is_array($link['baseline']??null)?$link['baseline']:[];
             $remoteName=(string)($remote['name']??'');
             $remotePrice=(string)($remote['regular_price']??$remote['price']??'');
@@ -90,9 +91,23 @@ function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId, ?string $m
                 if($variationId===0){
                     if(($remote['type']??'')!=='simple') unset($remotePatch['regular_price']);
                 }
-                if($remotePatch)threefood_wc_request($cfg,'PUT',$endpoint,$remotePatch);
-                foreach($remotePatch as $field=>$value){$f=$field==='regular_price'?'price':'name';$base[$f]=(string)$value;$base['woo'.ucfirst($f)]=(string)$value;}
-                $updated++;
+                if($remotePatch){
+                    try {
+                        if(array_key_exists('regular_price',$remotePatch) && !empty($remote['sale_price'])) $remotePatch['sale_price']='';
+                        threefood_wc_request($cfg,'PUT',$endpoint,$remotePatch);
+                        $verified=threefood_wc_request($cfg,'GET',$endpoint);
+                        foreach($remotePatch as $field=>$value){
+                            if($field==='regular_price'){
+                                $actual=(string)($verified['regular_price']??'');
+                                if(abs((float)$actual-(float)$value)>0.00001) throw new RuntimeException('WooCommerce price verification failed: expected '.$value.', received '.$actual);
+                                if((string)($verified['sale_price']??'')!=='') throw new RuntimeException('WooCommerce sale price is still active; displayed price may differ');
+                            } elseif($field==='name' && (string)($verified['name']??'')!==(string)$value) throw new RuntimeException('WooCommerce name verification failed');
+                        }
+                        foreach($remotePatch as $field=>$value){$f=$field==='regular_price'?'price':'name';$base[$f]=(string)$value;$base['woo'.ucfirst($f)]=(string)$value;}
+                        $updated++; $logEntry['result']='success'; $logEntry['detail']='مقدار پس از ذخیره مجدداً از ووکامرس خوانده و تأیید شد.';
+                        $logEntry['wooPrice']=(string)($verified['price']??''); $logEntry['wooRegularPrice']=(string)($verified['regular_price']??''); $logEntry['wooSalePrice']=(string)($verified['sale_price']??'');
+                    } catch(Throwable $pushError) { $logEntry['result']='failed'; $logEntry['detail']=$pushError->getMessage(); }
+                }
             }
             if($allowPull&&$localChanged){
                 // WooCommerce may update only catalog fields. Re-read the current POS
@@ -116,6 +131,8 @@ function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId, ?string $m
                     throw $syncWriteError;
                 }
             }
+            if($logEntry['result']==='unchanged') $logEntry['detail']=$conflicts?'تعارض یا فیلد غیرفعال؛ تغییری ارسال نشد.':'مقدار تغییری نداشت یا جهت انتخابی اجازه ارسال نمی‌دهد.';
+            $syncLog[]=$logEntry;
             $link['baseline']=$base; $link['conflicts']=$conflicts; $link['lastSyncedAt']=gmdate('c');
             // In sales-only mode inventory is intentionally unmanaged; do not overwrite WooCommerce stock.
             if($syncStockToWooCommerce && !$forceManualDirection){
@@ -126,8 +143,13 @@ function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId, ?string $m
         }
         unset($link);
         threefood_wc_links_save($pdo,$links,$actorId);
+        $logRaw=$pdo->query("SELECT payload FROM pos_records WHERE resource='system_meta' AND id='woocommerce_sync_log' LIMIT 1")->fetchColumn();
+        $previousLog=is_string($logRaw)?json_decode($logRaw,true):[]; if(!is_array($previousLog))$previousLog=[];
+        $combined=array_merge($syncLog,array_slice($previousLog,0,50)); $combined=array_slice($combined,0,50);
+        $logPayload=json_encode($combined,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+        $logStmt=$pdo->prepare("INSERT INTO pos_records (id,resource,payload,updated_by) VALUES ('woocommerce_sync_log','system_meta',?,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload),updated_by=VALUES(updated_by)"); $logStmt->execute([$logPayload,$actorId]);
         audit($pdo,$actorId,'woocommerce_products_synced','integration','woocommerce',['pushed'=>$updated,'pulled'=>$pulled,'conflicts'=>$conflictCount]);
-        return ['ok'=>true,'created'=>0,'updated'=>$updated,'imported'=>$pulled,'pulled'=>$pulled,'conflicts'=>$conflictCount,'stockSource'=>$syncStockToWooCommerce?'pos':'sales_only','manualDirection'=>$manualDirection];
+        return ['ok'=>true,'created'=>0,'updated'=>$updated,'imported'=>$pulled,'pulled'=>$pulled,'conflicts'=>$conflictCount,'verified'=>count(array_filter($syncLog,static fn($item)=>($item['result']??'')==='success')),'failed'=>count(array_filter($syncLog,static fn($item)=>($item['result']??'')==='failed')),'stockSource'=>$syncStockToWooCommerce?'pos':'sales_only','manualDirection'=>$manualDirection];
 
     } catch(Throwable $e) {
         threefood_wc_connection_status_auth_failure($pdo,$e,$actorId);
