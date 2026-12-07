@@ -20,7 +20,7 @@ function safeColor(value:string,fallback:string){return /^#[0-9a-f]{6}$/i.test(v
 function applyAppearance(s:AppearanceSettings){
  const root=document.documentElement,dark=s.mode==="dark";
  const brand=(s.brandName||"صندوق فروشگاهی").trim()||"صندوق فروشگاهی";
- document.title=brand;
+ document.title="3Food POS";
  const icon=document.querySelector<HTMLLinkElement>('link[rel="icon"]');
  if(icon&&s.logoUrl){icon.removeAttribute("type");icon.href=s.logoUrl;}
  else if(icon){icon.type="image/svg+xml";icon.href="/favicon.svg";}
