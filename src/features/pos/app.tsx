@@ -22,6 +22,7 @@ import { ExpensesScreen } from "./expenses-screen";
 import { CodesScreen } from "./codes-screen";
 import { CustomersScreen } from "./customers-screen";
 import { ReportsScreen } from "./reports-screen";
+import { DashboardScreen } from "./dashboard-screen";
 import { SettingsScreen } from "./settings-screen";
 import { WooCommerceReportsScreen } from "./woocommerce-reports-screen";
 import { hydratePosFromServer, resetPosForRole, type ExpenseCategory, type ServerBootstrap } from "./pos-data";
@@ -87,9 +88,10 @@ async function deleteCentralRecord(resource: string, id: string, commit: () => v
 
 const INITIAL_RENDER_TIME = Date.now();
 
-type View = "pos" | "orders" | "menu" | "stock" | "customers" | "reports" | "site-reports" | "expenses" | "sms" | "users" | "settings";
+type View = "dashboard" | "pos" | "orders" | "menu" | "stock" | "customers" | "reports" | "site-reports" | "expenses" | "sms" | "users" | "settings";
 
 const NAV: { id: View; label: string; icon: typeof ShoppingBag; roles: Role[] }[] = [
+  { id: "dashboard", label: "داشبورد مدیریت", icon: LayoutDashboard, roles: ["manager"] },
   { id: "pos", label: "فروش", icon: ShoppingBag, roles: ["manager", "cashier"] },
   { id: "orders", label: "سفارش‌ها", icon: ClipboardList, roles: ["manager", "cashier", "kitchen"] },
   { id: "menu", label: "منو", icon: UtensilsCrossed, roles: ["manager"] },
@@ -225,7 +227,7 @@ export function GrillApp() {
           </button>
         </div>
       </header>
-      <PosWorkspace allowed={allowed} initialView={viewFallback?.id ?? "orders"} role={user.role} sessionError={sessionError} />
+      <PosWorkspace allowed={allowed} initialView={user.role === "manager" ? "dashboard" : viewFallback?.id ?? "orders"} role={user.role} sessionError={sessionError} />
     </div>
   );
 }
@@ -269,6 +271,7 @@ function PosWorkspace({ allowed, initialView, role, sessionError }: { allowed: t
       </nav>
       <main className="pos-main min-w-0">
         {sessionError ? <div role="status" className="mb-3 rounded-xl border border-warn/30 bg-warn/10 p-3 text-sm text-warn">{sessionError} — اطلاعات تازه از سرور دریافت نشده؛ عملیات ثبت تا برقراری ارتباط با MySQL انجام نمی‌شود.</div> : null}
+        {current === "dashboard" ? <DashboardScreen /> : null}
         {current === "pos" ? <PosScreen role={role} /> : null}
         {current === "orders" ? <OrdersScreen role={role} /> : null}
         {current === "menu" ? <MenuScreen /> : null}
