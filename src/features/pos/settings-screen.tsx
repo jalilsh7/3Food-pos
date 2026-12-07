@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Btn, Card, Field, PageHeading, inputCls } from "./bits";
+import { Btn, Card, Field, PageHeading, SectionHeading, inputCls } from "./bits";
 import { AppearanceSettingsPanel } from "./appearance-settings";
 import { TerminalSettingsPanel } from "./terminal-settings";
 import { WooCommerceSettingsPanel } from "./woocommerce-settings";
@@ -116,8 +116,8 @@ export function SettingsScreen({ saveRecord }: { saveRecord: <T extends { id: st
       <WooCommerceSettingsPanel />
 
       <Card>
-        <h3 className="mb-2 font-semibold">وضعیت‌های قابل استفاده سفارش</h3>
-        <p className="mb-3 text-xs text-muted">فقط وضعیت‌های روشن در مدیریت سفارش‌ها به‌عنوان گزینه تغییر وضعیت نمایش داده می‌شوند. وضعیت خاموش در این فهرست محو نمایش داده می‌شود.</p>
+        <SectionHeading title="وضعیت‌های قابل استفاده سفارش" description="فقط وضعیت‌های روشن در مدیریت سفارش‌ها به‌عنوان گزینه تغییر وضعیت نمایش داده می‌شوند." />
+        
         <div className="grid gap-2 sm:grid-cols-2">
           {STATUS_OPTIONS.map(([key, label]) => {
             const enabled = settings.orderStatusEnabled?.[key] !== false;
@@ -134,8 +134,8 @@ export function SettingsScreen({ saveRecord }: { saveRecord: <T extends { id: st
         </div>
       </Card>
       <Card>
-        <h3 className="font-semibold">مدیریت موجودی و فروش</h3>
-        <p className="mt-1 text-sm text-muted">تعیین کنید ثبت سفارش چه اثری روی موجودی انبار داشته باشد. این انتخاب روی سفارش‌های جدید و ویرایش‌شده اعمال می‌شود.</p>
+        <SectionHeading title="مدیریت موجودی و فروش" description="تعیین کنید ثبت سفارش چه اثری روی موجودی انبار داشته باشد." />
+        
         <div className="mt-3 grid gap-2">
           <Field label="روش مدیریت موجودی">
             <select className={inputCls} value={settings.inventoryMode ?? "deduct"} onChange={(e) => { const value = e.target.value as "deduct" | "manual" | "sales_only"; patchSettings({ inventoryMode: value }); const current = usePos.getState().settings; void saveRecord("settings", { id: "main", ...current, inventoryMode: value, smsUser: "", smsKey: "", smsFrom: "" }, () => {}); }}>
@@ -156,19 +156,19 @@ export function SettingsScreen({ saveRecord }: { saveRecord: <T extends { id: st
         </div>
       </Card>
       <Card className="grid gap-2 sm:grid-cols-2">
-        <h3 className="sm:col-span-2 font-semibold">اطلاعات فروشگاه و محاسبات</h3>
+        <SectionHeading className="sm:col-span-2" title="اطلاعات فروشگاه و محاسبات" description="اطلاعات پایه، مالیات، امتیازدهی و تنظیمات چاپ فیش." />
         <Field label="نام فروشگاه"><input className={inputCls} value={settings.shopName} onChange={(e) => patchSettings({ shopName: e.target.value })} onBlur={persistSettings} /></Field>
         <Field label="عنوان پیش‌فرض مشتری در صندوق"><input className={inputCls} value={settings.defaultCustomerLabel ?? "مشتری عزیز"} onChange={(e) => patchSettings({ defaultCustomerLabel: e.target.value })} onBlur={persistSettings} placeholder="مثلاً مشتری خالی" /><p className="text-xs text-muted">این عبارت به‌عنوان نام اولیه مشتری در صندوق نمایش داده می‌شود و هر زمان قابل تغییر است.</p></Field>
-        <h4 className="sm:col-span-2 mt-2 border-b border-line pb-2 text-sm font-semibold">اطلاعات تماس</h4>
+        <SectionHeading className="sm:col-span-2 mt-2" title="اطلاعات تماس" />
         <Field label="تلفن"><input className={inputCls} value={settings.phone} onChange={(e) => patchSettings({ phone: e.target.value })} onBlur={persistSettings} /></Field>
         <Field label="آدرس"><input className={inputCls} value={settings.address} onChange={(e) => patchSettings({ address: e.target.value })} onBlur={persistSettings} /></Field>
-        <h4 className="sm:col-span-2 mt-2 border-b border-line pb-2 text-sm font-semibold">مالیات و سفارش</h4>
+        <SectionHeading className="sm:col-span-2 mt-2" title="مالیات و سفارش" />
         <Field label="مالیات درصد"><input className={inputCls} type="number" min="0" max="100" step="0.01" value={settings.taxPercent} onChange={(e) => patchSettings({ taxPercent: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} onBlur={persistSettings} /></Field>
         <Field label="آستانه هشدار تأخیر سفارش (دقیقه)">
           <input className={inputCls} type="number" min="1" max="240" value={settings.orderDelayMinutes ?? 20} onChange={(e) => patchSettings({ orderDelayMinutes: Math.min(240, Math.max(1, Number(e.target.value) || 1)) })} onBlur={persistSettings} />
         </Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.taxEnabled !== false} onChange={(e) => { const value = e.target.checked; patchSettings({ taxEnabled: value }); const current = usePos.getState().settings; void saveRecord("settings", { id: "main", ...current, taxEnabled: value, smsUser: "", smsKey: "", smsFrom: "" }, () => {}); }} />محاسبه مالیات فعال باشد</label>
-        <h4 className="sm:col-span-2 mt-2 border-b border-line pb-2 text-sm font-semibold">باشگاه مشتریان و امتیازها</h4>
+        <SectionHeading className="sm:col-span-2 mt-2" title="باشگاه مشتریان و امتیازها" />
         <Field label="هر چند تومان یک امتیاز"><input className={inputCls} type="number" min="1" step="1" value={settings.pointsPerToman} onChange={(e) => patchSettings({ pointsPerToman: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} onBlur={persistSettings} /></Field>
         <Field label="ارزش هر امتیاز"><input className={inputCls} type="number" min="1" step="1" value={settings.tomanPerPoint} onChange={(e) => patchSettings({ tomanPerPoint: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} onBlur={persistSettings} /></Field>
         <Field label="آستانه عضویت نقره (امتیاز)"><input className={inputCls} type="number" min="1" value={settings.loyaltySilverPoints??500} onChange={e=>patchSettings({loyaltySilverPoints:Math.max(1,Number(e.target.value))})} onBlur={persistSettings}/></Field>
@@ -177,7 +177,7 @@ export function SettingsScreen({ saveRecord }: { saveRecord: <T extends { id: st
         <Field label="تخفیف طلا (%)"><input className={inputCls} type="number" min="0" max="100" value={settings.loyaltyGoldDiscount??5} onChange={e=>patchSettings({loyaltyGoldDiscount:Math.min(100,Math.max(0,Number(e.target.value)))})} onBlur={persistSettings}/></Field>
         <Field label="آستانه عضویت پلاتین (امتیاز)"><input className={inputCls} type="number" min={(settings.loyaltyGoldPoints??1500)+1} value={settings.loyaltyPlatinumPoints??4000} onChange={e=>patchSettings({loyaltyPlatinumPoints:Math.max((settings.loyaltyGoldPoints??1500)+1,Number(e.target.value))})} onBlur={persistSettings}/></Field>
         <Field label="تخفیف پلاتین (%)"><input className={inputCls} type="number" min="0" max="100" value={settings.loyaltyPlatinumDiscount??8} onChange={e=>patchSettings({loyaltyPlatinumDiscount:Math.min(100,Math.max(0,Number(e.target.value)))})} onBlur={persistSettings}/></Field>
-        <h4 className="sm:col-span-2 mt-2 border-b border-line pb-2 text-sm font-semibold">چاپ و فیش</h4>
+        <SectionHeading className="sm:col-span-2 mt-2" title="چاپ و فیش" />
         <Field label="عرض کاغذ">
           <select className={inputCls} value={settings.paperWidth} onChange={(e) => patchSettings({ paperWidth: Number(e.target.value) as 58 | 80 })} onBlur={persistSettings}>
             <option value={58}>۵۸ میلی‌متر</option><option value={80}>۸۰ میلی‌متر</option>
@@ -190,7 +190,7 @@ export function SettingsScreen({ saveRecord }: { saveRecord: <T extends { id: st
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.printKitchen} onChange={(e) => { const value = e.target.checked; patchSettings({ printKitchen: value }); const current = usePos.getState().settings; void saveRecord("settings", { id: "main", ...current, printKitchen: value, smsUser: "", smsKey: "", smsFrom: "" }, () => {}); }} />فیش آشپزخانه</label>
       </Card>
       <Card>
-        <p className="mb-2 text-sm text-muted">نسخه پشتیبان از داده‌های مرکزی MySQL ساخته می‌شود و شامل تاریخچه سفارش‌ها و دفترهای تراکنشی است؛ کلید پیامک داخل فایل قرار نمی‌گیرد.</p>
+        <SectionHeading title="پشتیبان‌گیری و بازیابی اطلاعات" description="نسخه پشتیبان از MySQL شامل تاریخچه سفارش‌ها و دفترهای تراکنشی است؛ کلید پیامک داخل فایل قرار نمی‌گیرد." />
         <div className="flex flex-wrap gap-2">
           <Btn onClick={() => void download()} disabled={exporting}>{exporting ? "در حال تهیه..." : "دانلود پشتیبان MySQL"}</Btn>
           <Btn tone="ghost" onClick={() => void importLocalDataToMysql()} disabled={importing}>{importing ? "در حال انتقال..." : "انتقال داده این دستگاه به MySQL"}</Btn>
