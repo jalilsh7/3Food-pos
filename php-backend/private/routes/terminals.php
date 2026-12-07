@@ -25,7 +25,7 @@ if (preg_match('#^/terminal-agents/([a-f0-9-]{36})/disable$#iD',$path,$m) && $me
 }
 if ($method==='GET' && $path==='/terminals/available') {
     require_role($pdo,['manager','cashier']);
-    $rows=$pdo->query("SELECT t.id,t.name,t.provider_code,t.model_name,t.driver_code,t.is_default,a.last_seen_at FROM pos_payment_terminals t JOIN app_terminal_agents a ON a.id=t.agent_id WHERE t.enabled=1 AND a.enabled=1 AND t.driver_code<>'unconfigured' AND a.last_seen_at >= (UTC_TIMESTAMP() - INTERVAL 90 SECOND) ORDER BY t.is_default DESC,t.name ASC")->fetchAll();
+    $rows=$pdo->query("SELECT t.id,t.name,t.provider_code,t.model_name,t.driver_code,t.is_default,a.last_seen_at FROM pos_payment_terminals t JOIN app_terminal_agents a ON a.id=t.agent_id WHERE t.enabled=1 AND a.enabled=1 AND t.connection_mode='lan_ssp1126' AND t.driver_code<>'unconfigured' AND a.last_seen_at >= (UTC_TIMESTAMP() - INTERVAL 90 SECOND) ORDER BY t.is_default DESC,t.name ASC")->fetchAll();
     foreach($rows as &$row){$row['is_default']=(bool)$row['is_default'];} unset($row);
     json_response(['ok'=>true,'items'=>$rows]);
 }
@@ -81,13 +81,30 @@ if ($method==='POST' && $path==='/terminals') {
 }
 if (preg_match('#^/terminals/([A-Za-z0-9_-]{1,100})/disable$#D',$path,$m) && $method==='POST') {
     $actor=require_role($pdo,['manager']); require_csrf();
-    $activePayment=$pdo->prepare("SELECT id,status FROM pos_terminal_payments WHERE terminal_id=? AND (status IN ('queued','processing','unknown') OR (status='approved' AND order_id IS NULL)) ORDER BY requested_at DESC LIMIT 1");
-    $activePayment->execute([$m[1]]);$active=$activePayment->fetch();
-    if(is_array($active)) json_response(['ok'=>false,'error'=>'terminal_has_unresolved_payment','message'=>'تا تعیین تکلیف تراکنش در صف یا نامشخص، غیرفعال‌سازی کارت‌خوان مجاز نیست','payment_id'=>$active['id'],'status'=>$active['status']],409);
-    $stmt=$pdo->prepare('UPDATE pos_payment_terminals SET enabled=0,is_default=0 WHERE id=?');$stmt->execute([$m[1]]);
-    if($stmt->rowCount()===0) json_response(['ok'=>false,'error'=>'terminal_not_found','message'=>'کارتخوان پیدا نشد یا غیرفعال است'],404);
-    audit($pdo,(int)$actor['id'],'terminal_disabled','payment_terminal',$m[1]);
-    json_response(['ok'=>true]);
+    try {
+        $pdo->beginTransaction();
+        // Serialize disablement with payment creation and terminal configuration edits.
+        $terminalLock=$pdo->prepare('SELECT id,enabled FROM pos_payment_terminals WHERE id=? FOR UPDATE');
+        $terminalLock->execute([$m[1]]);$terminal=$terminalLock->fetch();
+        if(!is_array($terminal)||(int)$terminal['enabled']!==1){
+            $pdo->rollBack();json_response(['ok'=>false,'error'=>'terminal_not_found','message'=>'کارتخوان پیدا نشد یا غیرفعال است'],404);
+        }
+        $activePayment=$pdo->prepare("SELECT id,status FROM pos_terminal_payments WHERE terminal_id=? AND (status IN ('queued','processing','unknown') OR (status='approved' AND order_id IS NULL)) ORDER BY requested_at DESC LIMIT 1 FOR UPDATE");
+        $activePayment->execute([$m[1]]);$active=$activePayment->fetch();
+        if(is_array($active)){
+            $pdo->rollBack();
+            json_response(['ok'=>false,'error'=>'terminal_has_unresolved_payment','message'=>'تا تعیین تکلیف تراکنش در صف یا نامشخص، غیرفعال‌سازی کارت‌خوان مجاز نیست','payment_id'=>$active['id'],'status'=>$active['status']],409);
+        }
+        $stmt=$pdo->prepare('UPDATE pos_payment_terminals SET enabled=0,is_default=0 WHERE id=? AND enabled=1');$stmt->execute([$m[1]]);
+        if($stmt->rowCount()!==1){$pdo->rollBack();json_response(['ok'=>false,'error'=>'terminal_not_found','message'=>'کارتخوان پیدا نشد یا غیرفعال است'],404);}
+        audit($pdo,(int)$actor['id'],'terminal_disabled','payment_terminal',$m[1]);
+        $pdo->commit();
+        json_response(['ok'=>true]);
+    } catch(Throwable $e) {
+        if($pdo->inTransaction())$pdo->rollBack();
+        error_log('[3Food POS] Terminal disable failed: '.$e->getMessage());
+        json_response(['ok'=>false,'error'=>'terminal_disable_failed','message'=>'غیرفعال‌سازی کارتخوان انجام نشد'],500);
+    }
 }
 if ($method==='POST' && $path==='/terminal-payments') {
     $actor=require_role($pdo,['manager','cashier']); require_csrf(); $body=request_json();
