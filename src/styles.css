@@ -1704,3 +1704,98 @@ body::before {
   .pos-main .pos-card, .pos-main section[class*="rounded-"],
   .dash-metric::after, .dash-metric-icon { transition: none !important; }
 }
+
+
+/* Motion polish: animated auth outline, responsive card entrances and micro-interactions. */
+@property --pos-auth-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes pos-auth-border-spin {
+  to { --pos-auth-angle: 360deg; }
+}
+@keyframes pos-card-enter {
+  from { opacity: 0; transform: translateY(10px) scale(.992); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes pos-soft-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-chili) 0%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-chili) 7%, transparent); }
+}
+@keyframes pos-input-sheen {
+  from { background-position: 0% 50%; }
+  to { background-position: 200% 50%; }
+}
+.pos-auth-card {
+  isolation: isolate;
+  overflow: visible;
+  border-color: transparent !important;
+  animation: pos-card-enter 520ms cubic-bezier(.2,.75,.25,1) both;
+}
+.pos-auth-card::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: -2px;
+  padding: 2px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--pos-auth-angle), #0f766e, #34d399 16%, #a3e635 28%, #0f766e 42%, transparent 52%, #0f766e 70%, #34d399 84%, #0f766e);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: pos-auth-border-spin 5.5s linear infinite;
+}
+.pos-auth-card > * {
+  position: relative;
+  z-index: 1;
+}
+.pos-auth-card .pos-field {
+  animation: pos-card-enter 480ms ease both;
+}
+.pos-auth-card .pos-field:nth-of-type(2) { animation-delay: 55ms; }
+.pos-auth-card .pos-field:nth-of-type(3) { animation-delay: 100ms; }
+.pos-auth-card button[type="submit"] {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 7px 20px color-mix(in srgb, var(--color-chili) 18%, transparent);
+  transition: transform 180ms ease, box-shadow 220ms ease, filter 180ms ease;
+}
+.pos-auth-card button[type="submit"]:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 11px 26px color-mix(in srgb, var(--color-chili) 27%, transparent);
+  filter: saturate(1.12);
+}
+.pos-auth-card button[type="submit"]:active:not(:disabled) { transform: scale(.985); }
+.pos-auth-card input:focus {
+  border-color: var(--color-leaf);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-leaf) 13%, transparent), 0 5px 18px color-mix(in srgb, var(--color-chili) 7%, transparent);
+}
+.pos-main .pos-card {
+  transition: transform 220ms ease, box-shadow 240ms ease, border-color 220ms ease;
+  animation: pos-card-enter 420ms cubic-bezier(.2,.75,.25,1) both;
+}
+.pos-main .pos-card:hover {
+  border-color: color-mix(in srgb, var(--color-leaf) 28%, var(--color-line));
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--color-ink) 7%, transparent);
+}
+.pos-main .grid > .pos-card:nth-child(2),
+.pos-main .space-y-4 > .pos-card:nth-child(2) { animation-delay: 45ms; }
+.pos-main .grid > .pos-card:nth-child(3),
+.pos-main .space-y-4 > .pos-card:nth-child(3) { animation-delay: 90ms; }
+.pos-main .grid > .pos-card:nth-child(4),
+.pos-main .space-y-4 > .pos-card:nth-child(4) { animation-delay: 135ms; }
+.pos-main button:not(:disabled),
+.pos-nav-item,
+.pos-logout { -webkit-tap-highlight-color: transparent; }
+.pos-nav-item.is-active > span:first-child { animation: pos-soft-pulse 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .pos-auth-card,
+  .pos-auth-card::before,
+  .pos-auth-card .pos-field,
+  .pos-main .pos-card,
+  .pos-nav-item.is-active > span:first-child { animation: none !important; }
+  .pos-main .pos-card,
+  .pos-auth-card button[type="submit"] { transition: none !important; }
+}
