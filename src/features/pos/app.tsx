@@ -828,6 +828,11 @@ function OrdersScreen({ role }: { role: Role }) {
   const discounts = usePos((s) => s.discounts);
   const setStatus = usePos((s) => s.setStatus);
   const [focus, setFocus] = useState<Order | null>(null);
+  const [statusFilter, setStatusFilter] = useState<Order["status"] | "all">("all");
+  const filteredOrders = orders.filter(order => statusFilter === "all" || order.status === statusFilter);
+  const filterStatuses: (Order["status"] | "all")[] = role === "kitchen"
+    ? ["all", "new", "preparing", "ready"]
+    : ["all", "new", "preparing", "ready", "dispatched", "delivered", "cancelled"];
   const [clockNow, setClockNow] = useState(INITIAL_RENDER_TIME);
   useEffect(() => { queueMicrotask(() => setClockNow(Date.now())); const timer=window.setInterval(()=>setClockNow(Date.now()),30000); return ()=>window.clearInterval(timer); }, []);
   const [editing, setEditing] = useState<Order | null>(null);
@@ -1012,8 +1017,10 @@ function OrdersScreen({ role }: { role: Role }) {
   return (
     <div className="pos-orders-screen space-y-3">
       <PageHeading title="مدیریت سفارش‌ها" description="وضعیت سفارش‌ها، زمان آماده‌سازی و فیش هر سفارش را پیگیری کنید." icon={<ChefHat size={20} />} />
+      <div className="flex min-w-0 gap-2 overflow-x-auto pb-1" role="tablist" aria-label="فیلتر وضعیت سفارش‌ها">{filterStatuses.map(status=><button key={status} type="button" role="tab" aria-selected={statusFilter===status} onClick={()=>setStatusFilter(status)} className={"shrink-0 rounded-full border px-3 py-2 text-xs font-semibold transition "+(statusFilter===status?"border-leaf bg-leaf/10 text-ink":"border-line bg-surface text-muted hover:bg-leaf/5")}>{status==="all"?"همه سفارش‌ها":statusFa(status)}</button>)}</div>
       {orders.length === 0 ? <Empty text="هنوز سفارشی ثبت نشده" /> : null}
-      {orders.map((o) => (
+      {orders.length > 0 && filteredOrders.length === 0 ? <Empty text="سفارشی با این وضعیت پیدا نشد." /> : null}
+      {filteredOrders.map((o) => (
         <Card key={o.id}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
