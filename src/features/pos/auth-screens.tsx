@@ -35,7 +35,7 @@ export function PhpLoginScreen({ setupRequired, onAuthenticated }: { setupRequir
   return (
     <AuthFrame>
       <form onSubmit={(event) => void submit(event)} className="w-full min-w-[min(84vw,360px)] space-y-3">
-        <h1 className="text-xl font-bold">{setupRequired ? "راه‌اندازی مدیر اصلی" : "ورود به صندوق"}</h1>
+        {setupRequired ? <h1 className="text-xl font-bold">راه‌اندازی مدیر اصلی</h1> : null}
         {setupRequired ? <>
           <Field label="نام نمایشی"><input className={inputCls} value={displayName} onChange={(e) => setDisplayName(e.target.value)} required /></Field>
           <Field label="توکن یک‌بارمصرف راه‌اندازی"><input className={inputCls} type="password" value={setupToken} onChange={(e) => setSetupToken(e.target.value)} required autoComplete="off" /></Field>
