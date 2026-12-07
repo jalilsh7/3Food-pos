@@ -1,0 +1,117 @@
+<?php
+// Order route module loaded in the shared API dispatcher scope.
+if (preg_match('#^/orders/(\d+)/status$#', $path, $m) && $method === 'PATCH') {
+    $actor = require_role($pdo, ['manager','cashier','kitchen']);
+    require_csrf();
+    $id = (int)$m[1];
+    $body = request_json();
+    $status = (string)($body['status'] ?? '');
+    if (!in_array($status, ['new','preparing','ready','dispatched','delivered','cancelled'], true)) json_response(['ok' => false, 'error' => 'invalid_status'], 422);
+    // Serialize status changes and enforce a one-way kitchen workflow.
+    // A row lock prevents two devices from advancing the same order concurrently.
+    try {
+        $pdo->beginTransaction();
+        $orderStmt = $pdo->prepare('SELECT status, payment_method FROM pos_orders WHERE id = ? FOR UPDATE');
+        $orderStmt->execute([$id]);
+        $currentOrder = $orderStmt->fetch();
+        if (!is_array($currentOrder)) {
+            $pdo->rollBack();
+            json_response(['ok' => false, 'error' => 'order_not_found'], 404);
+        }
+        $currentStatus = (string)$currentOrder['status'];
+        $currentPaymentMethod = (string)($currentOrder['payment_method'] ?? 'cash');
+        // Cashiers and kitchen staff share the limited preparation workflow.
+        // The manager alone may deliver or cancel orders.
+        if (in_array($actor['role'], ['cashier', 'kitchen'], true) && !in_array($status, ['preparing', 'ready'], true)) {
+            $pdo->rollBack();
+            json_response(['ok' => false, 'error' => 'forbidden', 'message' => 'این نقش فقط مجاز به شروع آماده‌سازی و اعلام آماده‌شدن سفارش است'], 403);
+        }
+        if ($status === 'cancelled' && in_array($currentPaymentMethod, ['card','online'], true)) {
+            $pdo->rollBack();
+            json_response(['ok' => false, 'error' => 'payment_reconciliation_required', 'message' => 'لغو سفارش پرداخت‌شده بدون تعیین‌تکلیف تراکنش و بازپرداخت مجاز نیست'], 409);
+        }
+
+        $transitions = [
+            'new' => ['preparing', 'cancelled'],
+            'preparing' => ['ready', 'cancelled'],
+            'ready' => ['delivered', 'cancelled'],
+            'delivered' => [],
+            'cancelled' => [],
+        ];
+        if ($status === $currentStatus) {
+            $pdo->rollBack();
+            json_response(['ok' => true, 'status' => $currentStatus, 'unchanged' => true]);
+        }
+        $transitions = [
+            'new' => ['preparing', 'ready', 'dispatched', 'delivered', 'cancelled'],
+            'preparing' => ['ready', 'dispatched', 'delivered', 'cancelled'],
+            'ready' => ['dispatched', 'delivered', 'cancelled'],
+            'dispatched' => ['delivered', 'cancelled'],
+            'delivered' => [],
+            'cancelled' => [],
+        ];
+        if (!in_array($status, $transitions[(string)$currentStatus] ?? [], true)) {
+            $pdo->rollBack();
+            json_response([
+                'ok' => false,
+                'error' => 'invalid_status_transition',
+                'message' => 'تغییر وضعیت سفارش از وضعیت فعلی مجاز نیست',
+            ], 409);
+        }
+        if ($status === 'cancelled') {
+            $redemptionStmt = $pdo->prepare('SELECT id, discount_id FROM pos_discount_redemptions WHERE order_id = ? AND reversed_at IS NULL FOR UPDATE');
+            $redemptionStmt->execute([$id]);
+            $redemption = $redemptionStmt->fetch();
+            if (is_array($redemption)) {
+                $couponLock = $pdo->prepare("SELECT payload FROM pos_records WHERE resource = 'discounts' AND id = ? FOR UPDATE");
+                $couponLock->execute([(string)$redemption['discount_id']]);
+                $couponRaw = $couponLock->fetchColumn();
+                $coupon = is_string($couponRaw) ? json_decode($couponRaw, true) : null;
+                if (is_array($coupon)) {
+                    $coupon['usedCount'] = max(0, (int)($coupon['usedCount'] ?? 0) - 1);
+                    $couponUpdate = $pdo->prepare("UPDATE pos_records SET payload = ?, updated_by = ? WHERE resource = 'discounts' AND id = ?");
+                    $couponUpdate->execute([json_encode($coupon, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], (string)$redemption['discount_id']]);
+                }
+                $markRedemption = $pdo->prepare('UPDATE pos_discount_redemptions SET reversed_at = NOW() WHERE id = ? AND reversed_at IS NULL');
+                $markRedemption->execute([(int)$redemption['id']]);
+            }
+            // Reverse only effects recorded for this order. FOR UPDATE plus the
+            // order-row lock and reversed_at guard make this operation one-shot.
+            $effects = lock_active_order_effects($pdo, $id);
+            $productQuantities = aggregate_order_effect_quantities($effects, 'product');
+            apply_product_stock_deltas($pdo, $productQuantities, (int)$actor['id']);
+            $ingredientQuantities = aggregate_order_effect_quantities($effects, 'ingredient');
+            $ingredientStockResult = apply_ingredient_stock_effects($pdo, $ingredientQuantities, [], (int)$actor['id'], 'allow_negative');
+            if (!$ingredientStockResult['ok']) {
+                throw new RuntimeException('Ingredient missing while reversing order ' . $id);
+            }
+            $customerEffects = array_values(array_filter($effects, static fn(array $effect): bool => $effect['effect_type'] === 'customer'));
+            foreach ($customerEffects as $effect) {
+                $reversal = reverse_customer_order_effect($pdo, $effect, (int)$actor['id']);
+                if (!$reversal['ok']) {
+                    if (($reversal['error'] ?? '') === 'loyalty_points_already_spent') {
+                        $pdo->rollBack();
+                        json_response(['ok' => false, 'error' => 'loyalty_points_already_spent', 'message' => 'امتیاز حاصل از این سفارش قبلاً خرج شده است؛ برای جلوگیری از منفی‌شدن موجودی امتیاز، ابتدا حساب مشتری را بررسی کنید'], 409);
+                    }
+                    throw new RuntimeException('Customer missing while reversing order ' . $id);
+                }
+            }
+            mark_order_effects_reversed($pdo, $effects, (int)$actor['id']);
+        }
+
+
+
+        $update = $pdo->prepare('UPDATE pos_orders SET status = ?, updated_at = NOW() WHERE id = ?');
+        $update->execute([$status, $id]);
+        audit($pdo, (int)$actor['id'], 'order_status_changed', 'order', (string)$id, [
+            'from' => (string)$currentStatus,
+            'to' => $status,
+        ]);
+        $pdo->commit();
+        json_response(['ok' => true, 'status' => $status]);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('[3Food POS] Order status update failed: ' . $e->getMessage());
+        json_response(['ok' => false, 'error' => 'order_status_update_failed', 'message' => 'تغییر وضعیت سفارش انجام نشد'], 500);
+    }
+}
