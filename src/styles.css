@@ -515,9 +515,6 @@ section.rounded-\[var\(--radius-card\)\] {
     width: 2rem;
     height: 2rem;
   }
-  .pos-nav-item.is-active::after {
-    display: none;
-  }
 }
 @media (max-width: 640px) {
   .pos-app .pos-topbar {
@@ -701,7 +698,6 @@ body {
 .pos-nav-item.is-active > span:first-child {
   background: #d8eee6;
 }
-.pos-nav-item.is-active::after { display: none; }
 .pos-page-heading {
   margin-bottom: 1rem;
   padding-bottom: 0.85rem;
