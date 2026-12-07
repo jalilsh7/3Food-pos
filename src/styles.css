@@ -465,7 +465,7 @@ section.rounded-\[var\(--radius-card\)\] {
   min-height: 40px;
 }
 .pos-app .pos-layout {
-  padding-top: 1.35rem;
+  padding-top: 0;
 }
 [data-theme="dark"] .pos-nav {
   background: color-mix(in srgb, var(--color-surface) 96%, black);
@@ -514,7 +514,7 @@ section.rounded-\[var\(--radius-card\)\] {
   }
   .pos-app .pos-layout {
     gap: 0.85rem;
-    padding: 0.85rem 0.75rem 1.5rem;
+    padding: 0 0.75rem 1.5rem;
   }
   .pos-page-heading {
     gap: 0.65rem;
