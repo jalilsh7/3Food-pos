@@ -103,7 +103,7 @@ if ($path === '/woocommerce/catalog' && $method === 'GET') {
         $stmt=$pdo->query("SELECT id,payload FROM pos_records WHERE resource='products' ORDER BY created_at ASC");
         foreach($stmt->fetchAll() as $row){$p=json_decode((string)$row['payload'],true);if(is_array($p))$local[]=['id'=>(string)$row['id'],'name'=>(string)($p['name']??''),'sku'=>(string)($p['sku']??''),'price'=>(int)($p['price']??0)];}
         json_response(['ok'=>true,'woocommerce'=>$items,'pos'=>$local,'links'=>threefood_wc_links_read($pdo)]);
-    } catch(Throwable $e){error_log('[3Food POS] WooCommerce catalog failed: '.$e->getMessage());json_response(['ok'=>false,'error'=>'woocommerce_catalog_failed','message'=>'دریافت فهرست محصولات سایت انجام نشد'],502);}
+    } catch(Throwable $e){threefood_wc_connection_status_auth_failure($pdo,$e,0);error_log('[3Food POS] WooCommerce catalog failed: '.$e->getMessage());json_response(['ok'=>false,'error'=>'woocommerce_catalog_failed','message'=>'دریافت فهرست محصولات سایت انجام نشد'],502);}
 }
 if ($path === '/woocommerce/links' && $method === 'GET') {
     require_role($pdo,['manager']);
@@ -177,6 +177,7 @@ if ($path === '/woocommerce/links' && $method === 'POST') {
         audit($pdo,(int)$actor['id'],'woocommerce_product_linked','integration','woocommerce',['woocommerce_product_id'=>$wcProductId,'woocommerce_variation_id'=>$wcVariationId,'pos_product_id'=>$posProductId]);
         json_response(['ok'=>true,'link'=>$links[$key]]);
     } catch(Throwable $e) {
+        threefood_wc_connection_status_auth_failure($pdo,$e,0);
         error_log('[3Food POS] WooCommerce product link failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'woocommerce_link_baseline_failed','message'=>'اتصال محصول انجام نشد؛ اطلاعات سایت و صندوق را بررسی کنید'],502);
     }
@@ -249,6 +250,7 @@ if ($path === '/woocommerce/conflicts' && $method === 'POST') {
         audit($pdo,(int)$actor['id'],'woocommerce_conflict_resolved','integration','woocommerce',['link'=>$key,'field'=>$field,'choice'=>$choice]);
         json_response(['ok'=>true,'link'=>$currentLinks[$key]]);
     } catch(Throwable $e) {
+        threefood_wc_connection_status_auth_failure($pdo,$e,0);
         error_log('[3Food POS] WooCommerce conflict resolution failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'woocommerce_conflict_resolution_failed','message'=>'حل تعارض ووکامرس انجام نشد؛ اتصال و وضعیت محصول را بررسی کنید'],502);
     }
@@ -293,7 +295,7 @@ if ($path === '/woocommerce/reports/sync' && $method === 'POST') {
         $save->execute([$payload,(int)$actor['id']]);
         audit($pdo,(int)$actor['id'],'woocommerce_site_report_synced','integration','woocommerce',['from'=>$from,'to'=>$to,'orders'=>count($orders)]);
         json_response(['ok'=>true,'report'=>$snapshot]);
-    } catch(Throwable $e){error_log('[3Food POS] WooCommerce report sync failed: '.$e->getMessage());json_response(['ok'=>false,'error'=>'woocommerce_report_sync_failed','message'=>'دریافت گزارش سایت انجام نشد؛ اتصال و دسترسی REST API را بررسی کنید'],502);}
+    } catch(Throwable $e){threefood_wc_connection_status_auth_failure($pdo,$e,0);error_log('[3Food POS] WooCommerce report sync failed: '.$e->getMessage());json_response(['ok'=>false,'error'=>'woocommerce_report_sync_failed','message'=>'دریافت گزارش سایت انجام نشد؛ اتصال و دسترسی REST API را بررسی کنید'],502);}
 }
 if ($path === '/woocommerce/reports' && $method === 'GET') {
     require_role($pdo,['manager']);
