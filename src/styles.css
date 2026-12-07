@@ -98,6 +98,22 @@
   ::selection {
     background: rgb(20 83 45 / 0.16);
   }
+
+html, body, #root { min-height: 100%; }
+  body { transition: background-color 220ms ease, color 220ms ease; }
+  input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--color-chili); }
+  ::placeholder { opacity: 0.78; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; }
+  th {
+    color: var(--color-muted);
+    background: color-mix(in srgb, var(--color-bg) 78%, var(--color-surface));
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  th, td { padding: 0.8rem 0.9rem; border-bottom: 1px solid var(--color-line); text-align: right; }
+  tbody tr { transition: background-color 160ms ease; }
+  tbody tr:hover { background: color-mix(in srgb, var(--color-chili) 4%, var(--color-surface)); }
+  tbody tr:last-child td { border-bottom: 0; }
 }
 
 @layer components {
@@ -226,23 +242,7 @@ section.rounded-\[var\(--radius-card\)\] {
 }
 
 /* Premium SaaS workspace polish — shared by every authenticated and auth screen. */
-@layer base {
-  html, body, #root { min-height: 100%; }
-  body { transition: background-color 220ms ease, color 220ms ease; }
-  input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--color-chili); }
-  ::placeholder { opacity: 0.78; }
-  table { width: 100%; border-collapse: separate; border-spacing: 0; }
-  th {
-    color: var(--color-muted);
-    background: color-mix(in srgb, var(--color-bg) 78%, var(--color-surface));
-    font-weight: 800;
-    white-space: nowrap;
-  }
-  th, td { padding: 0.8rem 0.9rem; border-bottom: 1px solid var(--color-line); text-align: right; }
-  tbody tr { transition: background-color 160ms ease; }
-  tbody tr:hover { background: color-mix(in srgb, var(--color-chili) 4%, var(--color-surface)); }
-  tbody tr:last-child td { border-bottom: 0; }
-}
+
 
 .pos-app {
   min-height: 100vh;
