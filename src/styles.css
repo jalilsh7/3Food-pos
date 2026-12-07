@@ -1,4 +1,49 @@
-@import "tailwindcss";
+:root {
+  font-family: "B Yekan", "BYekan", Tahoma, sans-serif;
+  color-scheme: light;
+
+
+  --space-page: 1.25rem;
+  --surface-raised: color-mix(in srgb, var(--color-surface) 94%, var(--color-bg));
+
+
+  --color-bg: #f7f9f8;
+  --color-surface: #ffffff;
+  --color-ink: #182522;
+  --color-muted: #71807b;
+  --color-line: #e7edeb;
+  --color-chili: #087f68;
+  --color-chili-ink: #ffffff;
+  --color-leaf: #4b9b87;
+  --color-leaf-ink: #ffffff;
+  --color-warn: #b45309;
+  --color-warn-bg: #fff7ed;
+  --radius-card: 1rem;
+  --shadow-card: 0 2px 12px rgb(22 48 41 / 0.045), 0 1px 2px rgb(22 48 41 / 0.035);
+  --surface-raised: #fbfcfc;
+
+
+  --ref-lime: #9bdc6b;
+  --ref-lime-soft: #eff9e9;
+  --ref-forest: #174b3f;
+  --ref-forest-deep: #123b33;
+  --ref-canvas: #f5f6f5;
+  --radius-card: 1.65rem;
+  --shadow-card: 0 8px 26px rgb(22 44 36 / 0.035), 0 1px 3px rgb(22 44 36 / 0.025);
+
+
+ --ref-lime:var(--color-leaf);
+ --ref-lime-soft:color-mix(in srgb,var(--color-leaf) 13%,white);
+ --ref-forest:var(--color-chili);
+ --ref-forest-deep:color-mix(in srgb,var(--color-chili) 82%,black);
+
+
+  --pos-ease: cubic-bezier(.2,.75,.25,1);
+  --pos-glass: color-mix(in srgb, var(--color-surface) 86%, transparent);
+  --pos-accent-soft: color-mix(in srgb, var(--color-chili) 9%, var(--color-surface));
+  --pos-focus: color-mix(in srgb, var(--color-chili) 22%, transparent);
+
+}@import "tailwindcss";
 
 @font-face {
   font-family: "B Yekan";
@@ -8,10 +53,7 @@
   font-display: swap;
 }
 
-:root {
-  font-family: "B Yekan", "BYekan", Tahoma, sans-serif;
-  color-scheme: light;
-}
+
 
 @theme {
   --color-bg: #f3f7f3;
@@ -305,10 +347,7 @@ section.rounded-\[var\(--radius-card\)\] {
 
 
 /* Product-wide premium component system */
-:root {
-  --space-page: 1.25rem;
-  --surface-raised: color-mix(in srgb, var(--color-surface) 94%, var(--color-bg));
-}
+
 .pos-layout {
   align-items: start;
 }
@@ -648,22 +687,7 @@ section.rounded-\[var\(--radius-card\)\] {
 
 
 /* Minimal Light Design System v1 — visual-only tokens and shared surfaces. */
-:root {
-  --color-bg: #f7f9f8;
-  --color-surface: #ffffff;
-  --color-ink: #182522;
-  --color-muted: #71807b;
-  --color-line: #e7edeb;
-  --color-chili: #087f68;
-  --color-chili-ink: #ffffff;
-  --color-leaf: #4b9b87;
-  --color-leaf-ink: #ffffff;
-  --color-warn: #b45309;
-  --color-warn-bg: #fff7ed;
-  --radius-card: 1rem;
-  --shadow-card: 0 2px 12px rgb(22 48 41 / 0.045), 0 1px 2px rgb(22 48 41 / 0.035);
-  --surface-raised: #fbfcfc;
-}
+
 html { background: var(--color-bg); }
 body {
   background: var(--color-bg);
@@ -1001,15 +1025,7 @@ button.bg-ink:hover {
 
 /* Commerly-inspired premium light workspace — visual layer only.
    Layout and color language are adapted to the Persian RTL POS, not copied as a template. */
-:root {
-  --ref-lime: #9bdc6b;
-  --ref-lime-soft: #eff9e9;
-  --ref-forest: #174b3f;
-  --ref-forest-deep: #123b33;
-  --ref-canvas: #f5f6f5;
-  --radius-card: 1.65rem;
-  --shadow-card: 0 8px 26px rgb(22 44 36 / 0.035), 0 1px 3px rgb(22 44 36 / 0.025);
-}
+
 html, body { background: var(--ref-canvas); }
 body {
   background: var(--ref-canvas);
@@ -1266,12 +1282,7 @@ button.bg-ink:hover {
 }
 
 /* Configurable premium palette + management dashboard charts */
-:root {
- --ref-lime:var(--color-leaf);
- --ref-lime-soft:color-mix(in srgb,var(--color-leaf) 13%,white);
- --ref-forest:var(--color-chili);
- --ref-forest-deep:color-mix(in srgb,var(--color-chili) 82%,black);
-}
+
 .pos-dashboard-screen .dash-metric{min-height:150px;padding:1.25rem;border-radius:1.55rem}
 .dash-metric-icon{display:grid;place-items:center;width:2.55rem;height:2.55rem;border-radius:1rem;background:color-mix(in srgb,var(--color-leaf) 15%,white);color:var(--color-chili)}
 .dash-metric-forest .dash-metric-icon{background:color-mix(in srgb,var(--color-chili) 12%,white)}
@@ -1297,12 +1308,7 @@ button.bg-ink:hover {
 
 
 /* ===== 3Food V2 luxury visual system — cohesive, theme-aware and lightweight ===== */
-:root {
-  --pos-ease: cubic-bezier(.2,.75,.25,1);
-  --pos-glass: color-mix(in srgb, var(--color-surface) 86%, transparent);
-  --pos-accent-soft: color-mix(in srgb, var(--color-chili) 9%, var(--color-surface));
-  --pos-focus: color-mix(in srgb, var(--color-chili) 22%, transparent);
-}
+
 html { scroll-behavior: smooth; }
 body {
   background:
@@ -1747,40 +1753,6 @@ body::before {
 }
 
 
-/* Login border: animate a dedicated frame so the glow hugs the whole card. */
-@property --pos-auth-frame-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-@keyframes pos-auth-frame-rotate {
-  to { --pos-auth-frame-angle: 360deg; }
-}
-.pos-auth-frame {
-  position: relative;
-  isolation: isolate;
-  padding: 2px;
-  border-radius: var(--radius-card, 1.35rem);
-  background: conic-gradient(from var(--pos-auth-frame-angle), #0f766e, #34d399 16%, #a3e635 28%, #0f766e 42%, #d1fae5 54%, #0f766e 70%, #34d399 84%, #0f766e);
-  box-shadow: 0 12px 36px color-mix(in srgb, #0f766e 13%, transparent);
-  animation: pos-auth-frame-rotate 6.5s linear infinite;
-}
-.pos-auth-frame > .pos-auth-card {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  margin: 0;
-  border: 0 !important;
-  border-radius: calc(var(--radius-card, 1.35rem) - 2px);
-  overflow: hidden;
-  animation: none;
-}
-.pos-auth-frame > .pos-auth-card::before { content: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  .pos-auth-frame { animation: none !important; }
-}
-
-
 /* Dashboard: restrained rotating accent borders for the four headline metrics. */
 @property --pos-metric-angle {
   syntax: "<angle>";
@@ -1811,114 +1783,6 @@ body::before {
 .dash-metric:nth-child(4) .dash-metric-icon { animation-delay: 1.8s; }
 @media (prefers-reduced-motion: reduce) {
   .dash-metric, .dash-metric-icon { animation: none !important; }
-}
-
-
-/* Login frame v2: rotate a visible conic highlight around the complete card perimeter. */
-@keyframes pos-auth-frame-orbit {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-.pos-auth-frame {
-  position: relative !important;
-  isolation: isolate;
-  padding: 3px !important;
-  border: 0 !important;
-  border-radius: clamp(1.35rem, 3vw, 2rem) !important;
-  background: color-mix(in srgb, var(--color-leaf) 24%, var(--color-line)) !important;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-leaf) 22%, transparent),
-    0 12px 36px color-mix(in srgb, var(--color-leaf) 16%, transparent);
-}
-.pos-auth-frame::before {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  border-radius: inherit;
-  padding: 3px;
-  background: conic-gradient(from 0deg, transparent 0deg 215deg, #0f766e 245deg, #34d399 275deg, #d9f99d 292deg, #34d399 310deg, #0f766e 330deg, transparent 350deg 360deg);
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  animation: pos-auth-frame-orbit 4s linear infinite;
-}
-.pos-auth-frame > .pos-auth-card {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  margin: 0;
-  border: 0 !important;
-  border-radius: calc(clamp(1.35rem, 3vw, 2rem) - 3px) !important;
-  overflow: hidden;
-  animation: none;
-}
-.pos-auth-frame > .pos-auth-card::before { content: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  .pos-auth-frame::before { animation: none !important; }
-}
-
-
-/* FINAL AUTH FRAME FIX
-   Keep the frame stationary; animate only the gradient angle.
-   This overrides the earlier pseudo-element/rotating-layer experiments. */
-@property --pos-login-frame-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-@keyframes pos-login-frame-gradient {
-  to { --pos-login-frame-angle: 360deg; }
-}
-.pos-auth-frame {
-  position: relative !important;
-  isolation: isolate;
-  display: block;
-  width: 100%;
-  padding: 2px !important;
-  border: 0 !important;
-  border-radius: 1.35rem !important;
-  background: conic-gradient(
-    from var(--pos-login-frame-angle),
-    #0f766e 0deg,
-    #34d399 65deg,
-    #d9f99d 105deg,
-    #34d399 145deg,
-    #0f766e 205deg,
-    #0b5b55 270deg,
-    #34d399 320deg,
-    #0f766e 360deg
-  ) !important;
-  box-shadow: 0 10px 30px color-mix(in srgb, var(--color-leaf) 13%, transparent);
-  animation: pos-login-frame-gradient 8s linear infinite !important;
-  transform: none !important;
-}
-.pos-auth-frame::before,
-.pos-auth-frame::after {
-  content: none !important;
-  display: none !important;
-  animation: none !important;
-}
-.pos-auth-frame > .pos-auth-card {
-  position: relative !important;
-  z-index: 1;
-  display: block;
-  width: 100%;
-  margin: 0 !important;
-  border: 0 !important;
-  border-radius: calc(1.35rem - 2px) !important;
-  background: var(--color-surface) !important;
-  overflow: hidden !important;
-  animation: pos-card-enter 520ms cubic-bezier(.2,.75,.25,1) both !important;
-}
-.pos-auth-frame > .pos-auth-card::before,
-.pos-auth-frame > .pos-auth-card::after {
-  content: none !important;
-  display: none !important;
-  animation: none !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  .pos-auth-frame { animation: none !important; }
 }
 
 
