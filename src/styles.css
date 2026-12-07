@@ -1,55 +1,7 @@
 @import "tailwindcss";
 
-/*
- * IRANYekanWeb FarsiNum
- * Font files are hosted in cPanel at public_html/fonts/.
- * Public URL path: /fonts/
- */
-@font-face {
-  font-family: "IRANYekanWeb FarsiNum";
-  src: url("/fonts/iranyekanweblightfanum.woff") format("woff");
-  font-style: normal;
-  font-weight: 300;
-  font-display: swap;
-}
-@font-face {
-  font-family: "IRANYekanWeb FarsiNum";
-  src: url("/fonts/iranyekanwebmediumfanum.woff") format("woff");
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-}
-@font-face {
-  font-family: "IRANYekanWeb FarsiNum";
-  src: url("/fonts/iranyekanwebboldfanum.woff") format("woff");
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-}
-@font-face {
-  font-family: "IRANYekanWeb FarsiNum";
-  src: url("/fonts/iranyekanwebextraboldfanum.woff") format("woff");
-  font-style: normal;
-  font-weight: 800;
-  font-display: swap;
-}
-@font-face {
-  font-family: "IRANYekanWeb FarsiNum";
-  src: url("/fonts/iranyekanwebblackfanum.woff") format("woff");
-  font-style: normal;
-  font-weight: 900;
-  font-display: swap;
-}
-@font-face {
-  font-family: "IRANYekanWeb FarsiNum";
-  src: url("/fonts/iranyekanwebextrablackfanum.woff") format("woff");
-  font-style: normal;
-  font-weight: 950;
-  font-display: swap;
-}
-
 :root {
-  font-family: "IRANYekanWeb FarsiNum", Tahoma, sans-serif;
+  font-family: Tahoma, sans-serif;
   color-scheme: light;
 }
 
@@ -65,7 +17,7 @@
   --color-leaf-ink: #f0fdfa;
   --color-warn: #9a3412;
   --color-warn-bg: #fff1e6;
-  --font-sans: "IRANYekanWeb FarsiNum", Tahoma, sans-serif;
+  --font-sans: Tahoma, sans-serif;
   --radius-card: 1.25rem;
   --shadow-card: 0 12px 34px rgb(20 45 30 / 0.06);
 }
