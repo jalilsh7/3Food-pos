@@ -225,7 +225,7 @@ if ($method==='GET' && $path==='/terminal-agent/next') {
         $stmt->execute([$agent['id']]);$payment=$stmt->fetch();
         if(is_array($payment)){
             $update=$pdo->prepare("UPDATE pos_terminal_payments SET status='processing' WHERE id=? AND status='queued'");$update->execute([$payment['id']]);
-            $payment['status']='processing';$payment['amount']=(int)$payment['amount'];$payment['port']=$payment['port']===null?0:(int)$payment['port'];
+            $payment['status']='processing';$payment['amount']=(int)$payment['amount'];$payment['port']=$payment['port']===null?null:(int)$payment['port'];
         }
         $pdo->commit();
         json_response(['ok'=>true,'agent'=>['id'=>$agent['id'],'name'=>$agent['name']],'payment'=>$payment?:null]);
