@@ -59,16 +59,9 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   );
 }
 
-export function PageHeading({ title, description, icon }: { title: string; description?: string; icon?: ReactNode }) {
-  return (
-    <header className="pos-page-heading min-w-0">
-      <div className="pos-page-heading-mark" aria-hidden="true">{icon ?? <span />}</div>
-      <div className="min-w-0">
-        <h2>{title}</h2>
-        {description ? <p>{description}</p> : null}
-      </div>
-    </header>
-  );
+export function PageHeading(_props: { title: string; description?: string; icon?: ReactNode }) {
+  // Page titles are intentionally omitted to maximize the workspace area.
+  return null;
 }
 
 export function Empty({ text }: { text: string }) {
