@@ -99,7 +99,7 @@
     background: rgb(20 83 45 / 0.16);
   }
 
-html, body, #root { min-height: 100%; }
+  html, body, #root { min-height: 100%; }
   body { transition: background-color 220ms ease, color 220ms ease; }
   input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--color-chili); }
   ::placeholder { opacity: 0.78; }
@@ -1791,34 +1791,32 @@ body::before {
 /* Accessibility: keep reduced-motion overrides together after all animations. */
 @media (prefers-reduced-motion: reduce) {
   *,
-    *::before,
-    *::after {
-      scroll-behavior: auto !important;
-      transition-duration: 0.01ms !important;
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-    }
-
-  .pos-main { animation: none; }
-
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+ .pos-main { animation: none; } 
   .pos-main { animation: none !important; }
 
   .pos-main, .pos-auth-card, .dash-metric, .dash-chart-card, .pos-auth-shell::before, .pos-auth-shell::after { animation: none !important; }
-    .pos-main *, .pos-auth-card *, .dash-metric::after { transition-duration: .01ms !important; }
+  .pos-main *, .pos-auth-card *, .dash-metric::after { transition-duration: .01ms !important; }
 
   body::before, .pos-auth-shell::before, .pos-auth-shell::after,
-    .pos-nav-item.is-active::after, .pos-auth-card::before,
-    .pos-auth-card button::after { animation: none !important; }
-    .pos-main .pos-card, .pos-main section[class*="rounded-"],
-    .dash-metric::after, .dash-metric-icon { transition: none !important; }
+  .pos-nav-item.is-active::after, .pos-auth-card::before,
+  .pos-auth-card button::after { animation: none !important; }
+  .pos-main .pos-card, .pos-main section[class*="rounded-"],
+  .dash-metric::after, .dash-metric-icon { transition: none !important; }
 
   .pos-auth-card,
-    .pos-auth-card::before,
-    .pos-auth-card .pos-field,
-    .pos-main .pos-card,
-    .pos-nav-item.is-active > span:first-child { animation: none !important; }
-    .pos-main .pos-card,
-    .pos-auth-card button[type="submit"] { transition: none !important; }
+  .pos-auth-card::before,
+  .pos-auth-card .pos-field,
+  .pos-main .pos-card,
+  .pos-nav-item.is-active > span:first-child { animation: none !important; }
+  .pos-main .pos-card,
+  .pos-auth-card button[type="submit"] { transition: none !important; }
 
   .dash-metric, .dash-metric-icon { animation: none !important; }
 
