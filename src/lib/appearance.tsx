@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { phpApi, type AppearanceSettings } from "@/lib/api/php-client";
 // eslint-disable-next-line react-refresh/only-export-components
-export const DEFAULT_APPEARANCE: AppearanceSettings = { brandName:"صندوق فروشگاهی",primary:"#087f68",secondary:"#4b9b87",mode:"light",fontFamily:"byekan",fontSize:15,cardRadius:16,buttonRadius:12,logoUrl:null };
+export const DEFAULT_APPEARANCE: AppearanceSettings = { brandName:"صندوق فروشگاهی",primary:"#174b3f",secondary:"#9bdc6b",mode:"light",fontFamily:"byekan",fontSize:15,cardRadius:16,buttonRadius:12,logoUrl:null };
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const APPEARANCE_PRESETS = [
