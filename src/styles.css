@@ -1911,3 +1911,66 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   .pos-auth-frame::before { animation: none !important; }
 }
+
+
+/* FINAL AUTH FRAME FIX
+   Keep the frame stationary; animate only the gradient angle.
+   This overrides the earlier pseudo-element/rotating-layer experiments. */
+@property --pos-login-frame-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes pos-login-frame-gradient {
+  to { --pos-login-frame-angle: 360deg; }
+}
+.pos-auth-frame {
+  position: relative !important;
+  isolation: isolate;
+  display: block;
+  width: 100%;
+  padding: 2px !important;
+  border: 0 !important;
+  border-radius: 1.35rem !important;
+  background: conic-gradient(
+    from var(--pos-login-frame-angle),
+    #0f766e 0deg,
+    #34d399 65deg,
+    #d9f99d 105deg,
+    #34d399 145deg,
+    #0f766e 205deg,
+    #0b5b55 270deg,
+    #34d399 320deg,
+    #0f766e 360deg
+  ) !important;
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--color-leaf) 13%, transparent);
+  animation: pos-login-frame-gradient 8s linear infinite !important;
+  transform: none !important;
+}
+.pos-auth-frame::before,
+.pos-auth-frame::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+}
+.pos-auth-frame > .pos-auth-card {
+  position: relative !important;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: calc(1.35rem - 2px) !important;
+  background: var(--color-surface) !important;
+  overflow: hidden !important;
+  animation: pos-card-enter 520ms cubic-bezier(.2,.75,.25,1) both !important;
+}
+.pos-auth-frame > .pos-auth-card::before,
+.pos-auth-frame > .pos-auth-card::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pos-auth-frame { animation: none !important; }
+}
