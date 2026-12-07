@@ -32,7 +32,7 @@ if ($method==='GET' && $path==='/terminals/available') {
 if ($method==='GET' && $path==='/terminals') {
     require_role($pdo,['manager']);
     $rows=$pdo->query('SELECT t.id,t.agent_id,t.local_terminal_key,t.name,t.provider_code,t.model_name,t.driver_code,t.connection_type,t.connection_mode,t.host,t.port,t.enabled,t.is_default,t.last_seen_at,a.name AS agent_name,a.enabled AS agent_enabled FROM pos_payment_terminals t JOIN app_terminal_agents a ON a.id=t.agent_id ORDER BY t.is_default DESC,t.name ASC')->fetchAll();
-    foreach($rows as &$row){$row['enabled']=(bool)$row['enabled'];$row['is_default']=(bool)$row['is_default'];$row['agent_enabled']=(bool)$row['agent_enabled'];$row['port']=(int)$row['port'];} unset($row);
+    foreach($rows as &$row){$row['enabled']=(bool)$row['enabled'];$row['is_default']=(bool)$row['is_default'];$row['agent_enabled']=(bool)$row['agent_enabled'];$row['port']=$row['port']===null?null:(int)$row['port'];} unset($row);
     json_response(['ok'=>true,'items'=>$rows]);
 }
 if ($method==='POST' && $path==='/terminals') {
@@ -85,10 +85,13 @@ if ($method==='POST' && $path==='/terminal-payments') {
 
     try {
         $pdo->beginTransaction();
-        $device=$pdo->prepare('SELECT t.id,t.driver_code,t.enabled,a.enabled AS agent_enabled,a.last_seen_at FROM pos_payment_terminals t JOIN app_terminal_agents a ON a.id=t.agent_id WHERE t.id=? FOR UPDATE');
+        $device=$pdo->prepare('SELECT t.id,t.driver_code,t.connection_mode,t.enabled,a.enabled AS agent_enabled,a.last_seen_at FROM pos_payment_terminals t JOIN app_terminal_agents a ON a.id=t.agent_id WHERE t.id=? FOR UPDATE');
         $device->execute([$terminalId]);$terminal=$device->fetch();
         if(!is_array($terminal)||(int)$terminal['enabled']!==1||(int)$terminal['agent_enabled']!==1){
             $pdo->rollBack();json_response(['ok'=>false,'error'=>'terminal_unavailable','message'=>'کارتخوان فعال یا متصل نیست'],409);
+        }
+        if($terminal['connection_mode']==='central_pcpos'){
+            $pdo->rollBack();json_response(['ok'=>false,'error'=>'central_pcpos_not_implemented','message'=>'مسیر Central PC-POS در تنظیمات ثبت شده، اما تا دریافت مستندات رسمی و پیاده‌سازی و تأیید درایور، پرداخت واقعی از این مسیر فعال نیست'],409);
         }
         if($terminal['driver_code']==='unconfigured'){
             $pdo->rollBack();json_response(['ok'=>false,'error'=>'terminal_driver_unconfigured','message'=>'برای این مدل کارتخوان هنوز درایور تأییدشده نصب نشده است'],409);
