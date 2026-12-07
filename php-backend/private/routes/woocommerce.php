@@ -4,18 +4,37 @@ require_once dirname(__DIR__) . '/services/woocommerce-client.php';
 // WooCommerce API route handlers.
 if ($path === '/woocommerce/settings' && $method === 'GET') {
     require_role($pdo,['manager']);
-    $cfg = threefood_wc_read($pdo,(string)$config['app_key']);
-    $configured=!empty($cfg['url']) && !empty($cfg['key']) && !empty($cfg['secret']);
-    $connected=false;
-    if($configured){try{threefood_wc_request($cfg,'GET','products?per_page=1');$connected=true;}catch(Throwable $e){$connected=false;}}
-    json_response(['ok'=>true,'connected'=>$connected,'configured'=>$configured,'url'=>(string)($cfg['url']??''),'hasCredentials'=>!empty($cfg['key'])&&!empty($cfg['secret'])]);
+    $cfg=threefood_wc_read($pdo,(string)$config['app_key']);
+    $configured=!empty($cfg['url'])&&!empty($cfg['key'])&&!empty($cfg['secret']);
+    $status=threefood_wc_connection_status_read($pdo);
+    json_response(['ok'=>true,'connected'=>$configured&&(($status['state']??'')==='connected'),'configured'=>$configured,'url'=>(string)($cfg['url']??''),'hasCredentials'=>$configured,'connectionState'=>$configured?($status['state']??'unchecked'):'not_configured','lastCheckedAt'=>$status['checkedAt']??null,'connectionMessage'=>$status['message']??null]);
+}
+if ($path === '/woocommerce/check-connection' && $method === 'POST') {
+    $actor=require_role($pdo,['manager']); require_csrf();
+    $cfg=threefood_wc_read($pdo,(string)$config['app_key']);
+    if(empty($cfg['url'])||empty($cfg['key'])||empty($cfg['secret'])) json_response(['ok'=>false,'error'=>'woocommerce_not_configured','message'=>'ابتدا آدرس و کلیدهای اتصال را ذخیره کنید'],409);
+    $checkedAt=gmdate('c');
+    try {
+        threefood_wc_request($cfg,'GET','products?per_page=1');
+        $status=['state'=>'connected','checkedAt'=>$checkedAt,'message'=>'ارتباط و دسترسی REST API تأیید شد.'];
+        threefood_wc_connection_status_save($pdo,$status,(int)$actor['id']);
+        audit($pdo,(int)$actor['id'],'woocommerce_connection_verified','integration','woocommerce',[]);
+        json_response(['ok'=>true,'connected'=>true,'connectionState'=>'connected','lastCheckedAt'=>$checkedAt,'message'=>$status['message']]);
+    } catch(Throwable $e) {
+        $raw=$e->getMessage();
+        $auth=(strpos($raw,'HTTP 401')!==false||strpos($raw,'HTTP 403')!==false);
+        $state=$auth?'auth_failed':'temporarily_unavailable';
+        $message=$auth?'کلیدها یا مجوز دسترسی ووکامرس معتبر نیستند.':'فعلاً سایت یا REST API پاسخ‌گو نیست؛ بعداً دوباره تلاش کنید.';
+        threefood_wc_connection_status_save($pdo,['state'=>$state,'checkedAt'=>$checkedAt,'message'=>$message],(int)$actor['id']);
+        json_response(['ok'=>true,'connected'=>false,'connectionState'=>$state,'lastCheckedAt'=>$checkedAt,'message'=>$message]);
+    }
 }
 if ($path === '/woocommerce/settings' && $method === 'POST') {
     $actor = require_role($pdo,['manager']); require_csrf(); $body=request_json();
     $url=rtrim(trim((string)($body['url']??'')),'/');
     $key=trim((string)($body['consumerKey']??'')); $secret=trim((string)($body['consumerSecret']??''));
     if (!filter_var($url,FILTER_VALIDATE_URL) || strtolower((string)parse_url($url,PHP_URL_SCHEME))!=='https' || parse_url($url,PHP_URL_USER)!==null || parse_url($url,PHP_URL_QUERY)!==null || parse_url($url,PHP_URL_FRAGMENT)!==null || strlen($url)>300 || !preg_match('/^ck_[A-Za-z0-9]{20,}$/D',$key) || !preg_match('/^cs_[A-Za-z0-9]{20,}$/D',$secret)) json_response(['ok'=>false,'error'=>'invalid_woocommerce_credentials','message'=>'آدرس HTTPS و کلیدهای معتبر WooCommerce را وارد کنید'],422);
-    try { threefood_wc_save($pdo,['url'=>$url,'key'=>$key,'secret'=>$secret],(string)$config['app_key'],(int)$actor['id']); audit($pdo,(int)$actor['id'],'woocommerce_credentials_saved','integration','woocommerce',[]); json_response(['ok'=>true,'saved'=>true]); }
+    try { threefood_wc_save($pdo,['url'=>$url,'key'=>$key,'secret'=>$secret],(string)$config['app_key'],(int)$actor['id']); threefood_wc_connection_status_save($pdo,['state'=>'unchecked','checkedAt'=>null,'message'=>'اطلاعات اتصال تغییر کرده؛ بررسی مجدد لازم است.'],(int)$actor['id']); audit($pdo,(int)$actor['id'],'woocommerce_credentials_saved','integration','woocommerce',[]); json_response(['ok'=>true,'saved'=>true]); }
     catch(Throwable $e){ error_log('[3Food POS] WooCommerce credential save failed: '.$e->getMessage()); json_response(['ok'=>false,'error'=>'woocommerce_save_failed','message'=>'ذخیره اتصال ووکامرس انجام نشد'],500); }
 }
 
