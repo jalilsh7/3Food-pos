@@ -43,7 +43,7 @@ while (!stop.IsCancellationRequested) {
         } else if (job.ConnectionMode != "lan_ssp1126") {
             result = new TerminalResult { Status = "unknown", ResponseCode = "UNSUPPORTED_CONNECTION_MODE",
                 ResponseMessage = "Unsupported terminal connection mode; no payment command was sent." };
-        } else if (!IsPrivateTerminalAddress(job.Host) || job.Port < 1 || job.Port > 65535) {
+        } else if (job.Host is null || job.Port is null || !IsPrivateTerminalAddress(job.Host) || job.Port.Value < 1 || job.Port.Value > 65535) {
             result = new TerminalResult { Status = "unknown", ResponseCode = "INVALID_TERMINAL_ADDRESS",
                 ResponseMessage = "Terminal address is not a permitted private LAN address; no network command was sent." };
         } else if (!drivers.TryGetValue(job.DriverCode, out var driver)) {
