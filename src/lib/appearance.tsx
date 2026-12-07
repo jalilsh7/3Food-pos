@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { phpApi, type AppearanceSettings } from "@/lib/api/php-client";
 // eslint-disable-next-line react-refresh/only-export-components
-export const DEFAULT_APPEARANCE: AppearanceSettings = { brandName:"صندوق فروشگاهی",primary:"#174b3f",secondary:"#9bdc6b",mode:"light",fontFamily:"byekan",fontSize:15,cardRadius:16,buttonRadius:12,logoUrl:null };
+export const DEFAULT_APPEARANCE: AppearanceSettings = { brandName:"صندوق فروشگاهی",primary:"#174b3f",secondary:"#9bdc6b",mode:"light",fontFamily:"custom",fontUrl:null,fontName:null,fontSize:15,cardRadius:16,buttonRadius:12,logoUrl:null };
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const APPEARANCE_PRESETS = [
@@ -14,7 +14,7 @@ export const APPEARANCE_PRESETS = [
  { id:"ice-blue", name:"آبی یخی", description:"سفید تمیز با آبی شفاف و حس تکنولوژیک", primary:"#2563eb", secondary:"#06b6d4", mode:"light" },
  { id:"coral", name:"مرجانی و صورتی", description:"گرم، دوستانه و امروزی با زمینه روشن", primary:"#e11d48", secondary:"#f97316", mode:"light" },
 ] as const;
-type AppearanceContextValue={settings:AppearanceSettings;update:(patch:Partial<AppearanceSettings>)=>void;save:()=>Promise<void>;reset:()=>Promise<void>;uploadLogo:(file:File)=>Promise<void>;loading:boolean};
+type AppearanceContextValue={settings:AppearanceSettings;update:(patch:Partial<AppearanceSettings>)=>void;save:()=>Promise<void>;reset:()=>Promise<void>;uploadLogo:(file:File)=>Promise<void>;uploadFont:(file:File)=>Promise<void>;loading:boolean};
 const AppearanceContext=createContext<AppearanceContextValue|null>(null);
 function safeColor(value:string,fallback:string){return /^#[0-9a-f]{6}$/i.test(value)?value:fallback;}
 function applyAppearance(s:AppearanceSettings){
@@ -27,14 +27,15 @@ function applyAppearance(s:AppearanceSettings){
  const secondary=safeColor(s.secondary,DEFAULT_APPEARANCE.secondary);
  const resolvedSecondary=dark&&secondary.toLowerCase()===DEFAULT_APPEARANCE.secondary?"#5eead4":secondary;
  root.style.colorScheme=dark?"dark":"light";
- const fonts={byekan:'"IRANYekanWeb FarsiNum", Tahoma, sans-serif'};
+ const fonts='"PosCustomFont", Tahoma, sans-serif';
+ if(s.fontUrl){let style=document.getElementById("pos-custom-font-face") as HTMLStyleElement|null;if(!style){style=document.createElement("style");style.id="pos-custom-font-face";document.head.appendChild(style);}style.textContent=`@font-face{font-family:"PosCustomFont";src:url("${s.fontUrl}") format("${s.fontUrl.endsWith(".woff2")?"woff2":s.fontUrl.endsWith(".woff")?"woff":"truetype"}");font-style:normal;font-weight:100 1000;font-display:swap;}`;}
  root.style.setProperty("--color-chili",safeColor(s.primary,DEFAULT_APPEARANCE.primary));root.style.setProperty("--color-leaf",resolvedSecondary);
  root.style.setProperty("--color-bg",dark?"#111a16":"#f7f9f8");root.style.setProperty("--color-surface",dark?"#1b2821":"#ffffff");root.style.setProperty("--color-ink",dark?"#f0f6f1":"#182522");
  root.style.setProperty("--color-muted",dark?"#b2c2b7":"#71807b");root.style.setProperty("--color-line",dark?"#52685a":"#e7edeb");root.style.setProperty("--color-price",dark?"#86efac":safeColor(s.primary,DEFAULT_APPEARANCE.primary));
  root.style.setProperty("--color-leaf-ink",dark?"#14362e":"#f0fdfa");root.style.setProperty("--color-warn",dark?"#fdba74":"#9a3412");root.style.setProperty("--color-warn-bg",dark?"#3b2a1f":"#fff1e6");
  root.style.setProperty("--color-overlay",dark?"rgb(0 0 0 / 0.64)":"rgb(23 37 29 / 0.42)");root.style.setProperty("--shadow-card",dark?"0 14px 36px rgb(0 0 0 / 0.22)":"0 2px 12px rgb(22 48 41 / 0.045), 0 1px 2px rgb(22 48 41 / 0.035)");
  root.style.setProperty("--radius-card",`${Math.min(28,Math.max(8,s.cardRadius))}px`);root.style.setProperty("--radius-2xl",`${Math.min(28,Math.max(8,s.cardRadius))}px`);
- root.style.setProperty("--radius-xl",`${Math.min(24,Math.max(6,s.buttonRadius))}px`);root.style.setProperty("--font-sans",fonts[s.fontFamily]??fonts.byekan);
+ root.style.setProperty("--radius-xl",`${Math.min(24,Math.max(6,s.buttonRadius))}px`);root.style.setProperty("--font-sans",fonts);
  root.style.setProperty("--app-font-size",`${Math.min(20,Math.max(13,s.fontSize))}px`);root.dataset.theme=dark?"dark":"light";
 }
 export function AppearanceProvider({children}:{children:ReactNode}){
@@ -50,7 +51,8 @@ export function AppearanceProvider({children}:{children:ReactNode}){
  const uploadLogo=async(file:File)=>{if(!["image/png","image/jpeg","image/webp"].includes(file.type))throw Error("لوگو باید PNG، JPG یا WebP باشد.");if(file.size<1||file.size>512*1024)throw Error("حجم لوگو باید حداکثر ۵۱۲ کیلوبایت باشد.");
  const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error("خواندن فایل لوگو انجام نشد."));reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(Error("فایل لوگو معتبر نیست."));reader.readAsDataURL(file);});
  const r=await phpApi.uploadAppearanceLogo(data.slice(data.indexOf(",")+1));update({logoUrl:r.logo_url});};
- const value={settings,update,save,reset,uploadLogo,loading};
+ const uploadFont=async(file:File)=>{const allowed=["font/woff","font/woff2","font/ttf","font/otf","application/font-woff","application/octet-stream"];const ext=file.name.toLowerCase().split(".").pop();if(!["woff","woff2","ttf","otf"].includes(ext||"")||(!allowed.includes(file.type)&&file.type!==""))throw Error("فقط فایل فونت WOFF، WOFF2، TTF یا OTF پذیرفته می‌شود.");if(file.size<1||file.size>5*1024*1024)throw Error("حجم فایل فونت باید حداکثر ۵ مگابایت باشد.");const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error("خواندن فایل فونت انجام نشد."));reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(Error("فایل فونت معتبر نیست."));reader.readAsDataURL(file);});const r=await phpApi.uploadAppearanceFont(data.slice(data.indexOf(",")+1),file.name);update({fontFamily:"custom",fontUrl:r.font_url,fontName:r.font_name});};
+ const value={settings,update,save,reset,uploadLogo,uploadFont,loading};
  return <AppearanceContext.Provider value={value}>{children}</AppearanceContext.Provider>;
 }
 export function useAppearance(){const value=useContext(AppearanceContext);if(!value)throw Error("useAppearance must be used inside AppearanceProvider");return value;}
