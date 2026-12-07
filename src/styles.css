@@ -1546,3 +1546,161 @@ body {
   .pos-main, .pos-auth-card, .dash-metric, .dash-chart-card, .pos-auth-shell::before, .pos-auth-shell::after { animation: none !important; }
   .pos-main *, .pos-auth-card *, .dash-metric::after { transition-duration: .01ms !important; }
 }
+
+
+/* ===== V2 luminous motion refresh: replace decorative circles with moving light ===== */
+body { position: relative; isolation: isolate; }
+body::before {
+  content: "";
+  position: fixed;
+  inset: -22%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 18% 28%, color-mix(in srgb, var(--color-chili) 16%, transparent), transparent 28%),
+    radial-gradient(ellipse at 78% 68%, color-mix(in srgb, var(--color-leaf) 15%, transparent), transparent 31%),
+    radial-gradient(ellipse at 52% 8%, color-mix(in srgb, var(--color-chili) 7%, transparent), transparent 26%);
+  filter: blur(28px);
+  opacity: .8;
+  animation: ambient-drift 24s ease-in-out infinite alternate;
+}
+.pos-main .pos-card,
+.pos-main section[class*="rounded-"],
+.pos-nav,
+.pos-topbar {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.pos-main .pos-card::before,
+.pos-main section[class*="rounded-"]::before,
+.pos-nav::before,
+.pos-topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0 12% auto;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-chili) 58%, white), color-mix(in srgb, var(--color-leaf) 48%, white), transparent);
+  opacity: .5;
+}
+.pos-main .pos-card,
+.pos-main section[class*="rounded-"] {
+  transition: transform .38s var(--pos-ease), box-shadow .38s var(--pos-ease), border-color .38s ease, background-color .38s ease;
+}
+.pos-main .pos-card:hover,
+.pos-main section[class*="rounded-"]:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--color-chili) 30%, var(--color-line));
+  box-shadow: 0 18px 42px color-mix(in srgb, var(--color-chili) 10%, transparent), 0 0 0 1px color-mix(in srgb, var(--color-leaf) 8%, transparent);
+}
+/* Dashboard tiles: a diagonal light sweep, no floating circular ornaments */
+.dash-metric::after {
+  inset: -55% auto -55% -45%;
+  width: 42%;
+  height: auto;
+  border-radius: 0;
+  transform: skewX(-22deg) translateX(-180%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-leaf) 15%, transparent), color-mix(in srgb, var(--color-chili) 9%, transparent), transparent);
+  opacity: 0;
+  transition: opacity .25s ease;
+  pointer-events: none;
+}
+.dash-metric:hover::after {
+  opacity: 1;
+  transform: skewX(-22deg) translateX(520%);
+  transition: transform 1.05s cubic-bezier(.16,.7,.25,1), opacity .2s ease;
+}
+.dash-metric-icon {
+  border: 1px solid color-mix(in srgb, var(--color-chili) 12%, var(--color-line));
+  box-shadow: 0 5px 18px color-mix(in srgb, var(--color-chili) 10%, transparent), inset 0 1px 0 rgb(255 255 255 / .42);
+  transition: transform .35s var(--pos-ease), box-shadow .35s ease;
+}
+.dash-metric:hover .dash-metric-icon {
+  transform: translateY(-3px) rotate(-4deg);
+  box-shadow: 0 9px 24px color-mix(in srgb, var(--color-chili) 18%, transparent);
+}
+.pos-nav-item { transition: transform .25s var(--pos-ease), background .25s ease, box-shadow .25s ease; }
+.pos-nav-item:hover { transform: translateX(-3px); }
+.pos-nav-item.is-active { position: relative; overflow: hidden; }
+.pos-nav-item.is-active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 20%, rgb(255 255 255 / .16) 48%, transparent 72%);
+  transform: translateX(-120%);
+  animation: nav-glint 5.5s ease-in-out infinite;
+}
+.pos-auth-shell { overflow: hidden; isolation: isolate; }
+.pos-auth-shell::before,
+.pos-auth-shell::after {
+  border: 0;
+  border-radius: 0;
+  width: 58vw;
+  height: 34vw;
+  aspect-ratio: auto;
+  background: linear-gradient(115deg, transparent 20%, color-mix(in srgb, var(--color-chili) 10%, transparent), color-mix(in srgb, var(--color-leaf) 9%, transparent), transparent 78%);
+  filter: blur(42px);
+  opacity: .8;
+  transform: rotate(-18deg);
+}
+.pos-auth-shell::before { inset: -16% auto auto -18%; box-shadow: none; animation: auth-light-pass 15s ease-in-out infinite alternate; }
+.pos-auth-shell::after { inset: auto -20% -18% auto; animation: auth-light-pass 19s ease-in-out infinite alternate-reverse; }
+.pos-auth-card { position: relative; overflow: hidden; }
+.pos-auth-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 8% auto;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--color-chili), var(--color-leaf), transparent);
+  background-size: 200% 100%;
+  animation: edge-flow 5s linear infinite;
+}
+.pos-auth-card > img { filter: drop-shadow(0 8px 18px color-mix(in srgb, var(--color-chili) 18%, transparent)); }
+.pos-auth-card button { position: relative; overflow: hidden; }
+.pos-auth-card button::after {
+  content: "";
+  position: absolute;
+  inset: -80% auto -80% -45%;
+  width: 28%;
+  transform: skewX(-24deg);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / .28), transparent);
+  animation: button-glint 4.8s ease-in-out infinite;
+  pointer-events: none;
+}
+[data-theme="dark"] body::before { opacity: .62; filter: blur(42px); }
+[data-theme="dark"] .pos-main .pos-card:hover,
+[data-theme="dark"] .pos-main section[class*="rounded-"]:hover {
+  box-shadow: 0 18px 46px rgb(0 0 0 / .28), 0 0 24px color-mix(in srgb, var(--color-chili) 9%, transparent);
+}
+@keyframes ambient-drift {
+  0% { transform: translate3d(-2%, -1%, 0) rotate(0deg) scale(1); }
+  50% { transform: translate3d(3%, 2%, 0) rotate(4deg) scale(1.08); }
+  100% { transform: translate3d(-1%, 4%, 0) rotate(-3deg) scale(1.03); }
+}
+@keyframes nav-glint {
+  0%, 65%, 100% { transform: translateX(-120%); }
+  82% { transform: translateX(120%); }
+}
+@keyframes auth-light-pass {
+  from { translate: -5% -3%; rotate: -5deg; }
+  to { translate: 12% 9%; rotate: 7deg; }
+}
+@keyframes edge-flow { to { background-position: -200% 0; } }
+@keyframes button-glint {
+  0%, 58%, 100% { left: -45%; }
+  78% { left: 135%; }
+}
+@media (max-width: 640px) {
+  .pos-main .pos-card:hover,
+  .pos-main section[class*="rounded-"]:hover { transform: none; }
+  .pos-auth-shell::before, .pos-auth-shell::after { width: 90vw; height: 58vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before, .pos-auth-shell::before, .pos-auth-shell::after,
+  .pos-nav-item.is-active::after, .pos-auth-card::before,
+  .pos-auth-card button::after { animation: none !important; }
+  .pos-main .pos-card, .pos-main section[class*="rounded-"],
+  .dash-metric::after, .dash-metric-icon { transition: none !important; }
+}
