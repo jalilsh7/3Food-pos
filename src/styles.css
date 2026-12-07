@@ -1314,3 +1314,33 @@ button.bg-ink:hover {
 @media (prefers-reduced-motion: reduce) {
   .pos-main { animation: none !important; }
 }
+
+/* Configurable premium palette + management dashboard charts */
+:root {
+ --ref-lime:var(--color-leaf);
+ --ref-lime-soft:color-mix(in srgb,var(--color-leaf) 13%,white);
+ --ref-forest:var(--color-chili);
+ --ref-forest-deep:color-mix(in srgb,var(--color-chili) 82%,black);
+}
+.pos-dashboard-screen .dash-metric{min-height:150px;padding:1.25rem;border-radius:1.55rem}
+.dash-metric-icon{display:grid;place-items:center;width:2.55rem;height:2.55rem;border-radius:1rem;background:color-mix(in srgb,var(--color-leaf) 15%,white);color:var(--color-chili)}
+.dash-metric-forest .dash-metric-icon{background:color-mix(in srgb,var(--color-chili) 12%,white)}
+.dash-metric-plain .dash-metric-icon{background:#f0f2f0;color:#58635c}
+.dash-chart-card{min-height:300px;padding:1.35rem}
+.dash-chart-total{color:var(--color-chili);font-size:1.15rem;font-weight:850;font-variant-numeric:tabular-nums}
+.dash-line-wrap{width:100%;height:230px;margin-top:1.1rem}
+.dash-line-wrap svg{width:100%;height:100%;overflow:visible}
+.dash-payment-layout{display:grid;grid-template-columns:minmax(130px,1fr) minmax(100px,1fr);align-items:center;gap:1rem;margin-top:2rem}
+.dash-donut{display:grid;place-items:center;width:min(100%,180px);aspect-ratio:1;border-radius:50%;margin:auto;position:relative}
+.dash-donut:before{content:"";position:absolute;inset:17%;border-radius:50%;background:var(--color-surface)}
+.dash-donut>div{z-index:1;display:grid;text-align:center;gap:.2rem;max-width:80%}
+.dash-donut b{font-size:.8rem;overflow-wrap:anywhere}
+.dash-donut span{color:var(--color-muted);font-size:.65rem}
+.dash-product-track{height:9px;overflow:hidden;border-radius:99px;background:var(--color-line)}
+.dash-product-track span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--color-leaf),var(--color-chili))}
+.dash-period{display:flex;align-items:center;gap:.25rem;padding:.3rem;border:1px solid var(--color-line);border-radius:999px;background:var(--color-surface);color:var(--color-muted)}
+.dash-period button{padding:.45rem .85rem;border-radius:999px;font-size:.75rem;font-weight:700}
+.dash-period button.active{background:var(--color-chili);color:var(--color-chili-ink)}
+[data-theme="dark"] .dash-metric-plain .dash-metric-icon{background:#29372f;color:#d4e2d7}
+[data-theme="dark"] .dash-donut:before{background:var(--color-surface)}
+@media(max-width:640px){.dash-chart-card{padding:1rem;min-height:0}.dash-line-wrap{height:190px}.dash-payment-layout{grid-template-columns:1fr;justify-items:center}.dash-payment-layout>div:last-child{width:100%}.pos-dashboard-screen .dash-metric{min-height:125px}}
