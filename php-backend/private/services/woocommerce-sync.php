@@ -5,7 +5,8 @@
  */
 require_once __DIR__ . '/woocommerce-client.php';
 
-function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId): array {
+function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId, ?string $manualDirection = null): array {
+    $manualDirection = $manualDirection !== null && in_array($manualDirection, ['pos_to_woo','woo_to_pos'], true) ? $manualDirection : null;
     $cfg=threefood_wc_read($pdo,(string)($config['app_key']??''));
     if(empty($cfg['url'])||empty($cfg['key'])||empty($cfg['secret'])) throw new RuntimeException('woocommerce_not_configured');
     try {
@@ -20,8 +21,10 @@ function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId): array {
         $syncSettingsRaw=$pdo->query("SELECT payload FROM pos_records WHERE resource='system_meta' AND id='woocommerce_sync_settings' LIMIT 1")->fetchColumn();
         $syncSettings=is_string($syncSettingsRaw)?json_decode($syncSettingsRaw,true):[];
         if(!is_array($syncSettings))$syncSettings=[];
-        $syncDirection=in_array(($syncSettings['direction']??'both'),['woo_to_pos','pos_to_woo','both'],true)?$syncSettings['direction']:'both';
+        $syncDirection=$manualDirection ?? (in_array(($syncSettings['direction']??'both'),['woo_to_pos','pos_to_pos','both'],true)?$syncSettings['direction']:'both');
+        if($syncDirection==='pos_to_pos')$syncDirection='pos_to_woo';
         $allowPush=$syncDirection!=='woo_to_pos'; $allowPull=$syncDirection!=='pos_to_woo';
+        $forceManualDirection=$manualDirection!==null;
         $syncFields=array_values(array_intersect((array)($syncSettings['syncFields']??['name','price']),['name','price']));
         if(!$syncFields)$syncFields=['name','price'];
         $links=threefood_wc_links_read($pdo); $updated=0; $pulled=0; $conflictCount=0;
@@ -44,6 +47,18 @@ function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId): array {
             $fields=$variationId>0?array_values(array_intersect(['price'],$syncFields)):(($remote['type']??'')==='simple'?$syncFields:array_values(array_intersect(['name'],$syncFields)));
             $remotePatch=[]; $localChanged=false; $catalogPull=[];
             foreach($fields as $field){
+                if($forceManualDirection){
+                    if($manualDirection==='pos_to_woo'){
+                        if($field==='name' && $variationId===0 && ($remote['type']??'')==='simple') $remotePatch['name']=$posName;
+                        elseif($field==='price' && ($variationId>0 || ($remote['type']??'')==='simple') && is_numeric($posPrice)) $remotePatch['regular_price']=$posPrice;
+                        $base[$field]=$field==='name'?$posName:$posPrice;
+                        $base['woo'.ucfirst($field)]=$field==='name'?$posName:$posPrice;
+                    } else {
+                        if($field==='name' && $variationId===0 && ($remote['type']??'')==='simple'){$p['name']=$remoteName;$catalogPull['name']=$remoteName;$base['name']=$remoteName;$base['wooName']=$remoteName;$localChanged=true;}
+                        elseif($field==='price' && is_numeric($remotePrice)){$numeric=(int)round((float)$remotePrice);$p['price']=max(0,$numeric);$catalogPull['price']=$p['price'];$base['price']=(string)$p['price'];$base['wooPrice']=$remotePrice;$localChanged=true;}
+                    }
+                    continue;
+                }
                 if(isset($conflicts[$field])){$conflictCount++;continue;}
                 $posValue=$field==='name'?$posName:$posPrice;
                 $wooValue=$field==='name'?$remoteName:$remotePrice;
@@ -104,7 +119,7 @@ function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId): array {
             }
             $link['baseline']=$base; $link['conflicts']=$conflicts; $link['lastSyncedAt']=gmdate('c');
             // In sales-only mode inventory is intentionally unmanaged; do not overwrite WooCommerce stock.
-            if($syncStockToWooCommerce){
+            if($syncStockToWooCommerce && !$forceManualDirection){
                 $stock=max(0,(int)($p['stock']??0));
                 if($variationId>0)threefood_wc_request($cfg,'PUT',$endpoint,['manage_stock'=>true,'stock_quantity'=>$stock]);
                 elseif(($remote['type']??'')==='simple')threefood_wc_request($cfg,'PUT',$endpoint,['manage_stock'=>true,'stock_quantity'=>$stock]);
@@ -113,7 +128,7 @@ function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId): array {
         unset($link);
         threefood_wc_links_save($pdo,$links,$actorId);
         audit($pdo,$actorId,'woocommerce_products_synced','integration','woocommerce',['pushed'=>$updated,'pulled'=>$pulled,'conflicts'=>$conflictCount]);
-        return ['ok'=>true,'created'=>0,'updated'=>$updated,'imported'=>$pulled,'pulled'=>$pulled,'conflicts'=>$conflictCount,'stockSource'=>$syncStockToWooCommerce?'pos':'sales_only'];
+        return ['ok'=>true,'created'=>0,'updated'=>$updated,'imported'=>$pulled,'pulled'=>$pulled,'conflicts'=>$conflictCount,'stockSource'=>$syncStockToWooCommerce?'pos':'sales_only','manualDirection'=>$manualDirection];
 
     } catch(Throwable $e) {
         threefood_wc_connection_status_auth_failure($pdo,$e,$actorId);
