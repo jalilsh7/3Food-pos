@@ -3,7 +3,6 @@
 :root {
   font-family: "B Yekan", "BYekan", Tahoma, sans-serif;
   color-scheme: light;
-  --space-page: 1.25rem;
   --surface-raised: #fbfcfc;
   --color-bg: #f7f9f8;
   --color-surface: #ffffff;
@@ -25,8 +24,6 @@
   --ref-canvas: #f5f6f5;
   --pos-ease: cubic-bezier(.2,.75,.25,1);
   --pos-glass: color-mix(in srgb, var(--color-surface) 86%, transparent);
-  --pos-accent-soft: color-mix(in srgb, var(--color-chili) 9%, var(--color-surface));
-  --pos-focus: color-mix(in srgb, var(--color-chili) 22%, transparent);
 }
 
 @font-face {
