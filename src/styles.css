@@ -1866,3 +1866,48 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   .dash-metric, .dash-metric-icon { animation: none !important; }
 }
+
+
+/* Login frame v2: rotate a visible conic highlight around the complete card perimeter. */
+@keyframes pos-auth-frame-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.pos-auth-frame {
+  position: relative !important;
+  isolation: isolate;
+  padding: 3px !important;
+  border: 0 !important;
+  border-radius: clamp(1.35rem, 3vw, 2rem) !important;
+  background: color-mix(in srgb, var(--color-leaf) 24%, var(--color-line)) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-leaf) 22%, transparent),
+    0 12px 36px color-mix(in srgb, var(--color-leaf) 16%, transparent);
+}
+.pos-auth-frame::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: inherit;
+  padding: 3px;
+  background: conic-gradient(from 0deg, transparent 0deg 215deg, #0f766e 245deg, #34d399 275deg, #d9f99d 292deg, #34d399 310deg, #0f766e 330deg, transparent 350deg 360deg);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: pos-auth-frame-orbit 4s linear infinite;
+}
+.pos-auth-frame > .pos-auth-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  margin: 0;
+  border: 0 !important;
+  border-radius: calc(clamp(1.35rem, 3vw, 2rem) - 3px) !important;
+  overflow: hidden;
+  animation: none;
+}
+.pos-auth-frame > .pos-auth-card::before { content: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .pos-auth-frame::before { animation: none !important; }
+}
