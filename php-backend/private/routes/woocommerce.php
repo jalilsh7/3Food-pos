@@ -315,8 +315,8 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
         $inventorySettings=is_string($inventorySettingsRaw)?json_decode($inventorySettingsRaw,true):[];
         if(!is_array($inventorySettings))$inventorySettings=[];
         $inventoryMode=in_array(($inventorySettings['inventoryMode']??'deduct'),['deduct','manual','sales_only'],true)?$inventorySettings['inventoryMode']:'deduct';
-        // POS is always the authoritative inventory source for WooCommerce.
-        $syncStockToWooCommerce=true;
+        // POS is the authoritative inventory source unless inventory is configured as sales-only.
+        $syncStockToWooCommerce=$inventoryMode!=='sales_only';
         $stmt=$pdo->query("SELECT id,payload FROM pos_records WHERE resource='products' ORDER BY created_at ASC");
         $local=[]; foreach($stmt->fetchAll() as $row){$p=json_decode((string)$row['payload'],true);if(is_array($p))$local[(string)$row['id']]=$p;}
         $syncSettingsRaw=$pdo->query("SELECT payload FROM pos_records WHERE resource='system_meta' AND id='woocommerce_sync_settings' LIMIT 1")->fetchColumn();
@@ -405,8 +405,7 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
                 }
             }
             $link['baseline']=$base; $link['conflicts']=$conflicts; $link['lastSyncedAt']=gmdate('c');
-            // POS owns stock except in sales-only mode, where inventory is intentionally unmanaged.
-            // In that mode never overwrite WooCommerce stock as a side effect of catalog sync.
+            // In sales-only mode inventory is intentionally unmanaged; do not overwrite WooCommerce stock.
             if($syncStockToWooCommerce){
                 $stock=max(0,(int)($p['stock']??0));
                 if($variationId>0)threefood_wc_request($cfg,'PUT',$endpoint,['manage_stock'=>true,'stock_quantity'=>$stock]);

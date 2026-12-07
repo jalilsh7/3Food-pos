@@ -135,11 +135,11 @@ export function WooCommerceSettingsPanel() {
     </div>
     <div className="mt-4 rounded-xl border border-line p-3">
       <h4 className="font-semibold">تنظیمات همگام‌سازی محصولات</h4>
-      <p className="mt-1 text-xs text-muted">جهت همگام‌سازی محصولات قابل انتخاب است؛ موجودی انبار مستقل از این گزینه‌ها همیشه از صندوق به ووکامرس ارسال می‌شود.</p>
+      <p className="mt-1 text-xs text-muted">این انتخاب مشخص می‌کند تغییرات نام و قیمت از کدام طرف پذیرفته و منتقل شوند. موجودی انبار تنظیم جداگانه‌ای دارد.</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-3 text-sm">
-        <label className="flex items-center gap-2"><input type="radio" name="wc-direction" checked={syncDirection==="woo_to_pos"} onChange={()=>setSyncDirection("woo_to_pos")}/> ووکامرس به صندوق</label>
-        <label className="flex items-center gap-2"><input type="radio" name="wc-direction" checked={syncDirection==="pos_to_woo"} onChange={()=>setSyncDirection("pos_to_woo")}/> صندوق به ووکامرس</label>
-        <label className="flex items-center gap-2"><input type="radio" name="wc-direction" checked={syncDirection==="both"} onChange={()=>setSyncDirection("both")}/> دوطرفه</label>
+        <label className="flex items-start gap-2 rounded-lg border border-line p-2"><input className="mt-1" type="radio" name="wc-direction" checked={syncDirection==="pos_to_woo"} onChange={()=>setSyncDirection("pos_to_woo")}/><span><b>صندوق مرجع باشد</b><span className="block text-xs text-muted">تغییر نام و قیمت در صندوق به سایت منتقل می‌شود؛ تغییر سایت به صندوق برنمی‌گردد.</span></span></label>
+        <label className="flex items-start gap-2 rounded-lg border border-line p-2"><input className="mt-1" type="radio" name="wc-direction" checked={syncDirection==="woo_to_pos"} onChange={()=>setSyncDirection("woo_to_pos")}/><span><b>سایت مرجع باشد</b><span className="block text-xs text-muted">تغییر نام و قیمت در سایت به صندوق منتقل می‌شود؛ تغییر صندوق به سایت برنمی‌گردد.</span></span></label>
+        <label className="flex items-start gap-2 rounded-lg border border-line p-2"><input className="mt-1" type="radio" name="wc-direction" checked={syncDirection==="both"} onChange={()=>setSyncDirection("both")}/><span><b>همگام‌سازی دوطرفه</b><span className="block text-xs text-muted">تغییر هر طرف به طرف دیگر منتقل می‌شود؛ تغییر هم‌زمان و متفاوت برای تصمیم مدیر متوقف می‌شود.</span></span></label>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" checked={autoSync} onChange={e=>setAutoSync(e.target.checked)}/> فعال‌سازی همگام‌سازی خودکار</label>
@@ -155,12 +155,13 @@ export function WooCommerceSettingsPanel() {
           {([["name","نام"],["price","قیمت"]] as const).map(([key,label])=><label key={key} className="flex items-center gap-2"><input type="checkbox" checked={syncFields.includes(key)} onChange={e=>setSyncFields(v=>e.target.checked?[...v,key]:v.filter(x=>x!==key))}/>{label}</label>)}
         </div>
       </div>
-      <p className="mt-2 text-xs text-muted">توجه: فعلاً نام و قیمت پشتیبانی می‌شوند. تنظیم خودکار ذخیره می‌شود اما تا نصب و فعال‌سازی Cron هاست، اجرای زمان‌بندی‌شده انجام نمی‌شود.</p>
+      <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-xs"><b>نکته مهم درباره اجرای خودکار</b><p className="mt-1">ذخیره این گزینه به‌تنهایی همگام‌سازی را اجرا نمی‌کند. اجرای خودکار فقط پس از نصب زمان‌بندی امن روی هاست فعال خواهد شد. تا آن زمان از دکمه «همگام‌سازی اولیه» برای اجرای دستی استفاده کنید.</p></div>
+      <p className="mt-2 text-xs text-muted">در حال حاضر فقط نام و قیمت همگام می‌شوند. موجودی باید مطابق تنظیمات انبار صندوق مدیریت شود.</p>
       <div className="mt-3"><Btn onClick={()=>void saveSyncSettings()} disabled={syncSettingsBusy||!syncFields.length}>{syncSettingsBusy?"در حال ذخیره...":"ذخیره تنظیمات همگام‌سازی"}</Btn></div>
     </div>
     <div className="mt-3 flex flex-wrap gap-2">
       <Btn onClick={()=>void save()} disabled={busy||!consumerKey.trim()||!consumerSecret.trim()}>{busy?"در حال ذخیره...":"ذخیره اتصال"}</Btn>
-      <Btn tone="ghost" onClick={()=>void sync()} disabled={!connected||syncBusy}>{syncBusy?"در حال همگام‌سازی...":"همگام‌سازی اولیه"}</Btn>
+      <Btn tone="ghost" onClick={()=>void sync()} disabled={!connected||syncBusy}>{syncBusy?"در حال همگام‌سازی...":"اجرای همگام‌سازی دستی"}</Btn>
       <Btn tone="ghost" onClick={()=>void loadCatalog()} disabled={!connected||catalogBusy}>{catalogBusy?"در حال دریافت...":"مدیریت اتصال محصولات"}</Btn>
     </div>
     {catalog?<>
