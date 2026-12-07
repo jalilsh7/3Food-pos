@@ -74,7 +74,7 @@ export function WooCommerceSettingsPanel() {
   }
   async function sync(){
     if(syncBusy)return;setSyncBusy(true);setNote("");
-    try{const r=await phpApi.syncWooCommerceProducts(manualDirection);setNote(manualDirection==="pos_to_woo"?`ارسال دستی از صندوق به سایت انجام شد؛ ${r.updated} محصول/تغییر به سایت ارسال شد.`:`دریافت دستی از سایت به صندوق انجام شد؛ ${r.pulled} محصول/تغییر در صندوق به‌روزرسانی شد.`);await phpApi.getWooCommerceSyncStatus().then(v=>setScheduledStatus(v.status));await loadCatalog();}
+    try{const r=await phpApi.syncWooCommerceProducts(manualDirection);await phpApi.getWooCommerceSyncStatus().then(v=>setScheduledStatus(v.status));await loadCatalog();setNote(manualDirection==="pos_to_woo"?`ارسال دستی از صندوق به سایت انجام شد؛ ${r.updated} محصول/تغییر به سایت ارسال شد.`:`دریافت دستی از سایت به صندوق انجام شد؛ ${r.pulled} محصول/تغییر در صندوق به‌روزرسانی شد.`);}
     catch(e){setNote(e instanceof Error?e.message:"همگام‌سازی انجام نشد.");}
     finally{setSyncBusy(false);}
   }
@@ -157,7 +157,7 @@ export function WooCommerceSettingsPanel() {
           {([["name","نام"],["price","قیمت"]] as const).map(([key,label])=><label key={key} className="flex items-center gap-2"><input type="checkbox" checked={syncFields.includes(key)} onChange={e=>setSyncFields(v=>e.target.checked?[...v,key]:v.filter(x=>x!==key))}/>{label}</label>)}
         </div>
       </div>
-      <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-xs"><b>نکته مهم درباره اجرای خودکار</b><p className="mt-1">ذخیره این گزینه به‌تنهایی همگام‌سازی را اجرا نمی‌کند. اجرای خودکار فقط پس از نصب زمان‌بندی امن روی هاست فعال خواهد شد. تا آن زمان از دکمه «همگام‌سازی اولیه» برای اجرای دستی استفاده کنید.</p></div>
+      <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-xs"><b>نکته مهم درباره اجرای خودکار</b><p className="mt-1">ذخیره این گزینه به‌تنهایی همگام‌سازی را اجرا نمی‌کند. اجرای خودکار فقط پس از نصب زمان‌بندی امن روی هاست فعال خواهد شد. برای اجرای دستی، جهت را در بخش «جهت اجرای دستی» انتخاب کنید؛ این انتخاب مستقل از مرجع خودکار است.</p></div>
       <p className="mt-2 text-xs text-muted">در حال حاضر فقط نام و قیمت همگام می‌شوند. موجودی باید مطابق تنظیمات انبار صندوق مدیریت شود.</p>
       <div className="mt-3 rounded-lg border border-line p-3 text-xs" aria-live="polite">
         <b>وضعیت آخرین اجرای خودکار</b>
