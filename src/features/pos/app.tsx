@@ -251,7 +251,7 @@ function PosWorkspace({ allowed, initialView, role, sessionError }: { allowed: t
           <p className="text-[10px] font-bold tracking-[0.18em] text-muted">WORKSPACE</p>
           <p className="mt-1 text-sm font-extrabold">دسترسی سریع</p>
         </div>
-        <div className="pos-nav-list flex min-w-0 gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
+        <div className="pos-nav-list flex min-w-0 gap-2 overflow-x-auto pb-2 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0">
           {visibleAllowed.map((n) => {
             const Icon = n.icon;
             const on = current === n.id;
