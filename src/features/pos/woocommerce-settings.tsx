@@ -27,6 +27,7 @@ export function WooCommerceSettingsPanel() {
   const [connectionMessage,setConnectionMessage]=useState("");
   const [busy,setBusy]=useState(false);
   const [syncBusy,setSyncBusy]=useState(false);
+  const [manualDirection,setManualDirection]=useState<"pos_to_woo"|"woo_to_pos">("pos_to_woo");
   const [catalogBusy,setCatalogBusy]=useState(false);
   const [catalog,setCatalog]=useState<Catalog|null>(null);
   const [search,setSearch]=useState("");
@@ -73,7 +74,7 @@ export function WooCommerceSettingsPanel() {
   }
   async function sync(){
     if(syncBusy)return;setSyncBusy(true);setNote("");
-    try{const r=await phpApi.syncWooCommerceProducts();setNote(`همگام‌سازی انجام شد؛ ${r.updated} تغییر به سایت ارسال شد، ${r.pulled} تغییر از سایت دریافت شد و ${r.conflicts??0} تعارض نیازمند تصمیم شماست.`);await phpApi.getWooCommerceSyncStatus().then(v=>setScheduledStatus(v.status));await loadCatalog();}
+    try{const r=await phpApi.syncWooCommerceProducts(manualDirection);setNote(manualDirection==="pos_to_woo"?`ارسال دستی از صندوق به سایت انجام شد؛ ${r.updated} محصول/تغییر به سایت ارسال شد.`:`دریافت دستی از سایت به صندوق انجام شد؛ ${r.pulled} محصول/تغییر در صندوق به‌روزرسانی شد.`);await phpApi.getWooCommerceSyncStatus().then(v=>setScheduledStatus(v.status));await loadCatalog();}
     catch(e){setNote(e instanceof Error?e.message:"همگام‌سازی انجام نشد.");}
     finally{setSyncBusy(false);}
   }
@@ -167,11 +168,18 @@ export function WooCommerceSettingsPanel() {
       <p className="mt-2 text-xs text-muted">برای فعال‌سازی روی cPanel، فایل cron/woocommerce-sync.php داخل بسته آپدیت را با PHP CLI هر ۵ دقیقه اجرا کنید. فاصله انتخابی شما داخل برنامه رعایت می‌شود.</p>
       <div className="mt-3"><Btn onClick={()=>void saveSyncSettings()} disabled={syncSettingsBusy||!syncFields.length}>{syncSettingsBusy?"در حال ذخیره...":"ذخیره تنظیمات همگام‌سازی"}</Btn></div>
     </div>
-    <div className="mt-3 flex flex-wrap gap-2">
+    <div className="mt-3 flex flex-wrap items-end gap-2">
       <Btn onClick={()=>void save()} disabled={busy||!consumerKey.trim()||!consumerSecret.trim()}>{busy?"در حال ذخیره...":"ذخیره اتصال"}</Btn>
-      <Btn tone="ghost" onClick={()=>void sync()} disabled={!connected||syncBusy}>{syncBusy?"در حال همگام‌سازی...":"اجرای همگام‌سازی دستی"}</Btn>
+      <label className="min-w-[220px] flex-1 text-xs font-medium text-muted">جهت اجرای دستی
+        <select className={inputCls+" mt-1"} value={manualDirection} onChange={e=>setManualDirection(e.target.value as "pos_to_woo"|"woo_to_pos")}>
+          <option value="pos_to_woo">ارسال اطلاعات صندوق به سایت</option>
+          <option value="woo_to_pos">دریافت اطلاعات سایت در صندوق</option>
+        </select>
+      </label>
+      <Btn tone="ghost" onClick={()=>void sync()} disabled={!connected||syncBusy||!syncFields.length}>{syncBusy?"در حال همگام‌سازی...":"اجرای همگام‌سازی دستی"}</Btn>
       <Btn tone="ghost" onClick={()=>void loadCatalog()} disabled={!connected||catalogBusy}>{catalogBusy?"در حال دریافت...":"مدیریت اتصال محصولات"}</Btn>
     </div>
+    <p className="mt-2 text-xs text-muted">جهت دستی مستقل از مرجع همگام‌سازی خودکار است و فقط فیلدهای انتخاب‌شده (نام و قیمت) را روی محصولات متصل‌شده اعمال می‌کند؛ موجودی انبار در این عملیات تغییر نمی‌کند.</p>
     {catalog?<>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
         <h4 className="font-semibold">اتصال دستی و پیشنهاد اتصال</h4>
