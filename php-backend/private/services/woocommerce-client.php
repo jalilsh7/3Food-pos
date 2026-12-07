@@ -59,3 +59,9 @@ function threefood_wc_connection_status_save(PDO $pdo,array $status,int $actorId
     $stmt=$pdo->prepare("INSERT INTO pos_records (id,resource,payload,updated_by) VALUES ('woocommerce_connection_status','system_meta',?,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload),updated_by=VALUES(updated_by)");
     $stmt->execute([$payload,$actorId]);
 }
+
+function threefood_wc_connection_status_auth_failure(PDO $pdo,Throwable $error,int $actorId): void {
+    $message=$error->getMessage();
+    if(strpos($message,'HTTP 401')===false&&strpos($message,'HTTP 403')===false)return;
+    threefood_wc_connection_status_save($pdo,['state'=>'auth_failed','checkedAt'=>gmdate('c'),'message'=>'کلیدها یا مجوز دسترسی ووکامرس رد شده‌اند؛ اتصال را دوباره بررسی کنید.'], $actorId);
+}
