@@ -100,6 +100,7 @@ const packageRoot = resolve(root, "dist-cpanel");
 const publicRoot = resolve(packageRoot, "public");
 const privateRoot = resolve(packageRoot, "private");
 const databaseRoot = resolve(packageRoot, "database");
+const cronRoot = resolve(packageRoot, "cron");
 
 const requiredBuildFiles = ["index.html", "assets"];
 for (const name of requiredBuildFiles) {
@@ -116,6 +117,7 @@ rmSync(packageRoot, { recursive: true, force: true });
 mkdirSync(publicRoot, { recursive: true });
 mkdirSync(privateRoot, { recursive: true });
 mkdirSync(databaseRoot, { recursive: true });
+mkdirSync(cronRoot, { recursive: true });
 
 cpSync(builtPublic, publicRoot, { recursive: true });
 cpSync(resolve(root, "php-backend/public/.htaccess"), resolve(publicRoot, ".htaccess"));
@@ -156,6 +158,7 @@ cpSync(resolve(root, "php-backend/migrations"), resolve(databaseRoot, "migration
   recursive: true,
 });
 cpSync(resolve(root, "php-backend/README-FA.md"), resolve(packageRoot, "README-FA.md"));
+cpSync(resolve(root, "php-backend/cron/woocommerce-sync.php"), resolve(cronRoot, "woocommerce-sync.php"));
 
 const guide = [
   "# بسته استقرار 3Food POS روی cPanel",
@@ -175,6 +178,14 @@ const guide = [
   "5. فقط migrationهایی را اجرا کنید که قبلاً روی دیتابیس اجرا نشده‌اند. روی دیتابیس دارای اطلاعات، `database/schema.sql` را دوباره import نکنید.",
   "6. پس از تنظیم Document Root روی پوشه `public/` نسخه جدید، مسیرهای `/api/v1/health` و `/api/v1/preflight` را بررسی و ورود، ثبت سفارش، چاپ و دسترسی نقش‌ها را در staging آزمایش کنید.",
   "7. نسخه قبلی را تا اطمینان از کارکرد نسخه جدید و قابل بازیابی بودن backup نگه دارید.",
+  "",
+  "## زمان‌بندی همگام‌سازی خودکار ووکامرس",
+  "",
+  "پس از فعال‌کردن همگام‌سازی خودکار در تنظیمات صندوق، در cPanel بخش Cron Jobs یک کار زمان‌بندی‌شده با اجرای هر ۵ دقیقه بسازید. دستور نمونه (مسیر PHP و مسیر واقعی حساب هاست خود را جایگزین کنید):",
+  "",
+  "`/usr/local/bin/php /home/CPANEL_USER/cron/woocommerce-sync.php`",
+  "",
+  "اسکریپت فقط با PHP CLI اجرا می‌شود، فاصله انتخاب‌شده در تنظیمات را رعایت می‌کند و اجرای هم‌زمان را قفل می‌کند. مسیر PHP CLI در بعضی هاست‌ها ممکن است `/usr/bin/php` باشد؛ آن را از پشتیبانی هاست بگیرید.",
   "",
   "## نصب",
   "",
@@ -229,6 +240,7 @@ const packagedFiles = [
   "private/routes/reports-sms.php",
   "private/routes/terminals.php",
   "private/config.example.php",
+  "cron/woocommerce-sync.php",
   "private/birthday-sms.php",
   "private/birthday-sms-inbox.php",
   "database/schema.sql",
