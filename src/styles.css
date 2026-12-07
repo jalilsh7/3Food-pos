@@ -1798,7 +1798,6 @@ body::before {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
- .pos-main { animation: none; } 
   .pos-main { animation: none !important; }
 
   .pos-main, .pos-auth-card, .dash-metric, .dash-chart-card, .pos-auth-shell::before, .pos-auth-shell::after { animation: none !important; }
