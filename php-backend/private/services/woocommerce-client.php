@@ -47,3 +47,15 @@ function threefood_wc_links_save(PDO $pdo,array $links,int $actorId): void {
     $stmt=$pdo->prepare("INSERT INTO pos_records (id,resource,payload,updated_by) VALUES ('woocommerce_product_links','system_meta',?,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload),updated_by=VALUES(updated_by)");
     $stmt->execute([$payload,$actorId]);
 }
+
+/** Persist the result of the user's explicit WooCommerce connection check. */
+function threefood_wc_connection_status_read(PDO $pdo): array {
+    $raw=$pdo->query("SELECT payload FROM pos_records WHERE resource='system_meta' AND id='woocommerce_connection_status' LIMIT 1")->fetchColumn();
+    $data=is_string($raw)?json_decode($raw,true):null;
+    return is_array($data)?$data:[];
+}
+function threefood_wc_connection_status_save(PDO $pdo,array $status,int $actorId): void {
+    $payload=json_encode($status,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+    $stmt=$pdo->prepare("INSERT INTO pos_records (id,resource,payload,updated_by) VALUES ('woocommerce_connection_status','system_meta',?,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload),updated_by=VALUES(updated_by)");
+    $stmt->execute([$payload,$actorId]);
+}
