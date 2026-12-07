@@ -39,7 +39,7 @@ function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId, ?string $m
             $remotePrice=(string)($remote['regular_price']??$remote['price']??'');
             $posName=(string)($p['name']??''); $posPrice=(string)max(0,(int)($p['price']??0));
             // First sync after a legacy mapping establishes a baseline without overwriting either side.
-            if(!array_key_exists('price',$base)||!array_key_exists('name',$base)){
+            if(!$forceManualDirection && (!array_key_exists('price',$base)||!array_key_exists('name',$base))){
                 $link['baseline']=['name'=>$posName,'price'=>$posPrice,'wooName'=>$remoteName,'wooPrice'=>$remotePrice];
                 $link['conflicts']=[]; continue;
             }
