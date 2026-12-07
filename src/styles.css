@@ -1799,3 +1799,37 @@ body::before {
   .pos-main .pos-card,
   .pos-auth-card button[type="submit"] { transition: none !important; }
 }
+
+
+/* Login border: animate a dedicated frame so the glow hugs the whole card. */
+@property --pos-auth-frame-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes pos-auth-frame-rotate {
+  to { --pos-auth-frame-angle: 360deg; }
+}
+.pos-auth-frame {
+  position: relative;
+  isolation: isolate;
+  padding: 2px;
+  border-radius: var(--radius-card, 1.35rem);
+  background: conic-gradient(from var(--pos-auth-frame-angle), #0f766e, #34d399 16%, #a3e635 28%, #0f766e 42%, #d1fae5 54%, #0f766e 70%, #34d399 84%, #0f766e);
+  box-shadow: 0 12px 36px color-mix(in srgb, #0f766e 13%, transparent);
+  animation: pos-auth-frame-rotate 6.5s linear infinite;
+}
+.pos-auth-frame > .pos-auth-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  margin: 0;
+  border: 0 !important;
+  border-radius: calc(var(--radius-card, 1.35rem) - 2px);
+  overflow: hidden;
+  animation: none;
+}
+.pos-auth-frame > .pos-auth-card::before { content: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .pos-auth-frame { animation: none !important; }
+}
