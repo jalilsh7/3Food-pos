@@ -28,7 +28,7 @@ function applyAppearance(s:AppearanceSettings){
  const resolvedSecondary=dark&&secondary.toLowerCase()===DEFAULT_APPEARANCE.secondary?"#5eead4":secondary;
  root.style.colorScheme=dark?"dark":"light";
  const fonts='"PosCustomFont", Tahoma, sans-serif';
- if(s.fontUrl){let style=document.getElementById("pos-custom-font-face") as HTMLStyleElement|null;if(!style){style=document.createElement("style");style.id="pos-custom-font-face";document.head.appendChild(style);}style.textContent=`@font-face{font-family:"PosCustomFont";src:url("${s.fontUrl}") format("${s.fontUrl.endsWith(".woff2")?"woff2":s.fontUrl.endsWith(".woff")?"woff":"truetype"}");font-style:normal;font-weight:100 1000;font-display:swap;}`;}
+ if(s.fontUrl){let style=document.getElementById("pos-custom-font-face") as HTMLStyleElement|null;if(!style){style=document.createElement("style");style.id="pos-custom-font-face";document.head.appendChild(style);}style.textContent=`@font-face{font-family:"PosCustomFont";src:url("${s.fontUrl}") format("${s.fontUrl.endsWith(".woff2")?"woff2":s.fontUrl.endsWith(".woff")?"woff":s.fontUrl.endsWith(".otf")?"opentype":"truetype"}");font-style:normal;font-weight:100 1000;font-display:swap;}`;}
  root.style.setProperty("--color-chili",safeColor(s.primary,DEFAULT_APPEARANCE.primary));root.style.setProperty("--color-leaf",resolvedSecondary);
  root.style.setProperty("--color-bg",dark?"#111a16":"#f7f9f8");root.style.setProperty("--color-surface",dark?"#1b2821":"#ffffff");root.style.setProperty("--color-ink",dark?"#f0f6f1":"#182522");
  root.style.setProperty("--color-muted",dark?"#b2c2b7":"#71807b");root.style.setProperty("--color-line",dark?"#52685a":"#e7edeb");root.style.setProperty("--color-price",dark?"#86efac":safeColor(s.primary,DEFAULT_APPEARANCE.primary));
