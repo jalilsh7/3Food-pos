@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Btn, Card, Field, inputCls } from "./bits";
+import { Btn, Card, Field, SectionHeading, inputCls } from "./bits";
 import type { AppearanceSettings } from "@/lib/api/php-client";
 import { APPEARANCE_PRESETS, useAppearance } from "@/lib/appearance";
 
@@ -11,10 +11,9 @@ export function AppearanceSettingsPanel(){
  async function font(file?:File){if(!file)return;setFontBusy(true);setNote("");try{await uploadFont(file);setNote("فونت اختصاصی بارگذاری و در پیش‌نمایش سراسری اعمال شد؛ برای ثبت نهایی ذخیره ظاهر را بزنید.");}catch(e){setNote(e instanceof Error?e.message:"بارگذاری فونت انجام نشد.");}finally{setFontBusy(false);}}
  async function logo(file?:File){if(!file)return;setLogoBusy(true);setNote("");try{await uploadLogo(file);setNote("لوگو بارگذاری شد؛ پس از ذخیره، در سربرگ صندوق و آیکون تب مرورگر نمایش داده می‌شود.");}catch(e){setNote(e instanceof Error?e.message:"بارگذاری لوگو انجام نشد.");}finally{setLogoBusy(false);}}
  return <Card className="pos-appearance-settings-screen space-y-4">
- <div><h3 className="font-semibold">طراحی ظاهری سراسری</h3><p className="mt-1 text-xs text-muted">تغییرات زنده پیش‌نمایش می‌شوند؛ پس از ذخیره برای همه کاربران و دستگاه‌ها اعمال خواهند شد.</p></div>
+ <SectionHeading title="طراحی ظاهری سراسری" description="تغییرات زنده پیش‌نمایش می‌شوند؛ پس از ذخیره برای همه کاربران و دستگاه‌ها اعمال خواهند شد." />
  <div>
-  <p className="mb-2 text-sm font-semibold">ترکیب‌رنگ‌های آماده</p>
-  <p className="mb-3 text-xs text-muted">پالت‌های کلاسیک و مدرن آماده؛ سه ترکیب مدرن به‌صورت خودکار روی حالت روشن قرار می‌گیرند.</p>
+  <SectionHeading title="ترکیب‌رنگ‌های آماده" description="پالت‌های کلاسیک و مدرن؛ سه ترکیب مدرن به‌صورت خودکار روی حالت روشن قرار می‌گیرند." />
   <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
    {APPEARANCE_PRESETS.map(preset=>{
     const selected=settings.primary.toLowerCase()===preset.primary.toLowerCase()&&settings.secondary.toLowerCase()===preset.secondary.toLowerCase()&&(!("mode" in preset)||settings.mode===preset.mode);
