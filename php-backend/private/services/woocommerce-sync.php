@@ -22,7 +22,6 @@ function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId, ?string $m
         $syncSettings=is_string($syncSettingsRaw)?json_decode($syncSettingsRaw,true):[];
         if(!is_array($syncSettings))$syncSettings=[];
         $syncDirection=$manualDirection ?? (in_array(($syncSettings['direction']??'both'),['woo_to_pos','pos_to_woo','both'],true)?$syncSettings['direction']:'both');
-        if($syncDirection==='pos_to_pos')$syncDirection='pos_to_woo';
         $allowPush=$syncDirection!=='woo_to_pos'; $allowPull=$syncDirection!=='pos_to_woo';
         $forceManualDirection=$manualDirection!==null;
         $syncFields=array_values(array_intersect((array)($syncSettings['syncFields']??['name','price']),['name','price']));
