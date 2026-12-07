@@ -42,20 +42,19 @@ export function WooCommerceSettingsPanel() {
     if(connectionChecking)return;
     setConnectionChecking(true);setConnectionMessage("");
     try{
-      const r=await phpApi.getWooCommerceSettings();
+      const r=await phpApi.checkWooCommerceConnection();
       setConnected(!!r.connected);
-      if(r.url)setUrl(r.url);
-      setConnectionCheckedAt(new Date().toISOString());
-      setConnectionMessage(r.connected?"ارتباط با REST API ووکامرس برقرار است.":"اطلاعات اتصال ذخیره شده، اما پاسخ معتبر از سایت دریافت نشد. آدرس سایت، کلیدها و دسترسی REST API را بررسی کنید.");
+      setConnectionCheckedAt(r.lastCheckedAt||new Date().toISOString());
+      setConnectionMessage(r.message|| (r.connected?"اتصال برقرار است.":"اتصال نیاز به بررسی دارد."));
     }catch(e){
       setConnected(false);setConnectionCheckedAt(new Date().toISOString());
       setConnectionMessage(e instanceof Error?e.message:"بررسی اتصال ناموفق بود.");
     }finally{setConnectionChecking(false);}
   }
-  useEffect(()=>{let alive=true;void phpApi.getWooCommerceSettings().then(r=>{if(alive){setConnected(!!r.connected);if(r.url)setUrl(r.url);setConnectionCheckedAt(new Date().toISOString());setConnectionMessage(r.connected?"ارتباط با REST API ووکامرس برقرار است.":"اتصال برقرار نیست یا هنوز تنظیم نشده است.");}}).catch(e=>{if(alive){setConnected(false);setConnectionCheckedAt(new Date().toISOString());setConnectionMessage(e instanceof Error?e.message:"بررسی اتصال ناموفق بود.");}});void phpApi.getWooCommerceSyncSettings().then(r=>{if(alive){setSyncDirection(r.settings.direction);setAutoSync(r.settings.autoEnabled);setSyncInterval(r.settings.intervalMinutes);setSyncFields(r.settings.syncFields);}}).catch(()=>{});return()=>{alive=false;};},[]);
+  useEffect(()=>{let alive=true;void phpApi.getWooCommerceSettings().then(r=>{if(alive){setConnected(!!r.connected);if(r.url)setUrl(r.url);setConnectionCheckedAt(r.lastCheckedAt||null);setConnectionMessage(r.connectionMessage||(r.connectionState==="unchecked"?"اطلاعات اتصال ذخیره شده؛ برای تأیید اولیه، بررسی اتصال را اجرا کنید.":r.connected?"اتصال قبلاً تأیید شده است.":"هنوز اتصال تأیید نشده است."));}}).catch(e=>{if(alive){setConnected(false);setConnectionMessage(e instanceof Error?e.message:"دریافت وضعیت اتصال ناموفق بود.");}});void phpApi.getWooCommerceSyncSettings().then(r=>{if(alive){setSyncDirection(r.settings.direction);setAutoSync(r.settings.autoEnabled);setSyncInterval(r.settings.intervalMinutes);setSyncFields(r.settings.syncFields);}}).catch(()=>{});return()=>{alive=false;};},[]);
   async function save(){
     if(busy)return;setBusy(true);setNote("");
-    try{await phpApi.saveWooCommerceSettings({url:url.trim(),consumerKey:consumerKey.trim(),consumerSecret:consumerSecret.trim()});setConsumerKey("");setConsumerSecret("");setNote("اطلاعات اتصال ذخیره شد؛ در حال بررسی دسترسی واقعی سایت...");await checkConnection();}
+    try{await phpApi.saveWooCommerceSettings({url:url.trim(),consumerKey:consumerKey.trim(),consumerSecret:consumerSecret.trim()});setConsumerKey("");setConsumerSecret("");setNote("اطلاعات اتصال ذخیره شد؛ یک‌بار دسترسی واقعی سایت بررسی می‌شود...");await checkConnection();}
     catch(e){setNote(e instanceof Error?e.message:"ذخیره اتصال انجام نشد.");}
     finally{setBusy(false);}
   }
@@ -127,7 +126,7 @@ export function WooCommerceSettingsPanel() {
       </div>
       <p className="mt-2 text-xs text-muted">{connectionMessage||"برای بررسی دسترسی واقعی سایت، دکمه بررسی اتصال را بزنید."}</p>
       {connectionCheckedAt?<p className="mt-1 text-xs text-muted">آخرین بررسی: {new Date(connectionCheckedAt).toLocaleString("fa-IR")}</p>:null}
-      <p className="mt-1 text-xs text-muted">آزمون با ارسال درخواست امن به REST API ووکامرس انجام می‌شود؛ صرف ذخیره بودن کلیدها به معنی برقرار بودن اتصال نیست.</p>
+      <p className="mt-1 text-xs text-muted">بررسی واقعی فقط هنگام تأیید اولیه یا پس از تغییر آدرس و کلیدها انجام می‌شود. در استفاده‌های بعدی، وضعیت ذخیره‌شده خوانده می‌شود و درخواست آزمایشی تکرار نمی‌شود.</p>
     </div>
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <Field label="آدرس سایت"><input className={inputCls} type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://3food.ir"/></Field>
