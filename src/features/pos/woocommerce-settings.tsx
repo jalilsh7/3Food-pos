@@ -194,29 +194,35 @@ export function WooCommerceSettingsPanel() {
           return <section key={remote.id} className="rounded-xl border border-line p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div><p className="font-semibold">{remote.name}</p><p className="text-xs text-muted">شناسه سایت: {remote.id} · {remote.type==="variable"?"محصول متغیر":"محصول ساده"}{remote.sku?" · SKU: "+remote.sku:""}</p></div>
-              <span className="text-xs text-muted">{parentLink?"اتصال ثبت‌شده":"بدون اتصال"}</span>
+              {remote.type==="variable"?<span className="text-xs text-muted">محصول مادر؛ اتصال قیمت لازم ندارد</span>:<span className="text-xs text-muted">{parentLink?"متصل به صندوق":"بدون اتصال"}</span>}
             </div>
-            <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto]">
-              <select className={inputCls} value={selection[parentKey]??parentLink?.posProductId??suggested?.id??""} onChange={e=>setSelection(s=>({...s,[parentKey]:e.target.value}))}>
-                <option value="">انتخاب محصول صندوق...</option>
-                {catalog.pos.map(p=><option key={p.id} value={p.id}>{p.name} · {p.price.toLocaleString("fa-IR")} تومان{p.sku?" · "+p.sku:""}</option>)}
-              </select>
-              <Btn onClick={()=>void link(remote,0,parentKey)}>{parentLink?"تغییر اتصال":"تأیید اتصال"}</Btn>
-            </div>
-            {suggested&&!parentLink?<p className="mt-1 text-xs text-muted">پیشنهاد سیستم: {suggested.name} — برای ثبت، تأیید اتصال را بزنید.</p>:null}
+            {remote.type!=="variable"?<>
+              <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto]">
+                <select className={inputCls} value={selection[parentKey]??parentLink?.posProductId??suggested?.id??""} onChange={e=>setSelection(s=>({...s,[parentKey]:e.target.value}))}>
+                  <option value="">انتخاب محصول صندوق...</option>
+                  {catalog.pos.map(p=><option key={p.id} value={p.id}>{p.name} · {p.price.toLocaleString("fa-IR")} تومان{p.sku?" · "+p.sku:""}</option>)}
+                </select>
+                <Btn onClick={()=>void link(remote,0,parentKey)}>{parentLink?"تغییر اتصال":"اتصال به صندوق"}</Btn>
+              </div>
+              {suggested&&!parentLink?<p className="mt-1 text-xs text-muted">پیشنهاد سیستم: {suggested.name} — برای ثبت اتصال، دکمه را بزنید.</p>:null}
+            </>:null}
             {remote.type==="variable"?<div className="mt-3 space-y-2 border-t border-line pt-3">
-              <p className="text-sm font-semibold">اتصال متغیرها و موجودی مستقل</p>
+              <p className="text-sm font-semibold">وضعیت اتصال متغیرها</p>
               {remote.variations.map(v=>{
                 const key=remote.id+":"+v.id;
                 const current=catalog.links[key];
                 const guess=suggestion(v.name,v.sku,catalog.pos);
                 return <div key={v.id} className="grid gap-2 rounded-lg bg-soft p-2 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
-                  <div><p className="text-sm">{v.name}</p><p className="text-xs text-muted">شناسه متغیر: {v.id}{v.sku?" · SKU: "+v.sku:""} · {v.price} تومان</p></div>
+                  <div>
+                    <p className="text-sm font-semibold">{v.name}</p>
+                    <p className="text-xs text-muted">شناسه متغیر: {v.id}{v.sku?" · SKU: "+v.sku:""} · قیمت سایت: {v.price||"ثبت‌نشده"} تومان</p>
+                    <p className={current?"mt-1 text-xs text-emerald-700":"mt-1 text-xs text-amber-700"}>{current?"متصل به صندوق: "+(catalog.pos.find(p=>p.id===current.posProductId)?.name||current.posProductId):"این متغیر هنوز به محصولی در صندوق متصل نیست"}</p>
+                  </div>
                   <select className={inputCls} value={selection[key]??current?.posProductId??guess?.id??""} onChange={e=>setSelection(s=>({...s,[key]:e.target.value}))}>
                     <option value="">انتخاب محصول صندوق...</option>
                     {catalog.pos.map(p=><option key={p.id} value={p.id}>{p.name} · {p.price.toLocaleString("fa-IR")} تومان</option>)}
                   </select>
-                  <Btn onClick={()=>void link(remote,v.id,key)}>{current?"تغییر اتصال":"تأیید"}</Btn>
+                  <Btn onClick={()=>void link(remote,v.id,key)}>{current?"تغییر اتصال":"اتصال به صندوق"}</Btn>
                 </div>;
               })}
             </div>:null}
