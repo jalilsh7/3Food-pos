@@ -64,6 +64,15 @@ export function PageHeading(_props: { title: string; description?: string; icon?
   return null;
 }
 
+export function SectionHeading({ title, description, className = "" }: { title: string; description?: string; className?: string }) {
+  return (
+    <div className={`mb-3 flex min-w-0 flex-col gap-0.5 border-b border-line pb-2 ${className}`}>
+      <h3 className="text-sm font-bold text-ink">{title}</h3>
+      {description ? <p className="text-xs leading-5 text-muted">{description}</p> : null}
+    </div>
+  );
+}
+
 export function Empty({ text }: { text: string }) {
   return <p className="py-8 text-center text-muted">{text}</p>;
 }
