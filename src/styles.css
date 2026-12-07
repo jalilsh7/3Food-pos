@@ -1984,3 +1984,20 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   .pos-auth-frame { animation: none !important; }
 }
+
+/* Keep every sidebar destination reachable on short and tall screens. */
+.pos-nav {
+  overflow: visible;
+}
+.pos-nav-list {
+  scrollbar-width: thin;
+}
+@media (min-width: 1024px) {
+  .pos-nav-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain;
+  }
+}
