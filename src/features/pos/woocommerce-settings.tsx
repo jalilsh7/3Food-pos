@@ -164,7 +164,7 @@ export function WooCommerceSettingsPanel() {
         {scheduledStatus?.lastRunAt?<p className="mt-1 text-muted">زمان آخرین اجرا: {new Date(scheduledStatus.lastRunAt).toLocaleString("fa-IR")}</p>:null}
         {scheduledStatus?.result?<p className="mt-1 text-muted">ارسال به سایت: {scheduledStatus.result.updated??0} | دریافت از سایت: {scheduledStatus.result.pulled??0} | تعارض: {scheduledStatus.result.conflicts??0}</p>:null}
       </div>
-      <p className="mt-2 text-xs text-muted">برای فعال‌سازی روی cPanel، فایل php-backend/cron/woocommerce-sync.php را با PHP CLI هر ۵ دقیقه اجرا کنید. فاصله انتخابی شما داخل برنامه رعایت می‌شود.</p>
+      <p className="mt-2 text-xs text-muted">برای فعال‌سازی روی cPanel، فایل cron/woocommerce-sync.php داخل بسته آپدیت را با PHP CLI هر ۵ دقیقه اجرا کنید. فاصله انتخابی شما داخل برنامه رعایت می‌شود.</p>
       <div className="mt-3"><Btn onClick={()=>void saveSyncSettings()} disabled={syncSettingsBusy||!syncFields.length}>{syncSettingsBusy?"در حال ذخیره...":"ذخیره تنظیمات همگام‌سازی"}</Btn></div>
     </div>
     <div className="mt-3 flex flex-wrap gap-2">
