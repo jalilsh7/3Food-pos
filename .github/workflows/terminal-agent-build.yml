@@ -2,6 +2,7 @@ name: Windows terminal agent
 on:
   push:
     branches:
+      - main
       - feature/3food-pos-next-release-v2
     paths:
       - 'terminal-agent/**'
