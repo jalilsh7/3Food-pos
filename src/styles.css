@@ -2008,9 +2008,9 @@ body::before {
     padding-top: 0 !important;
   }
   .pos-app .pos-nav {
-    top: 5.1rem !important;
-    height: calc(100vh - 5.1rem) !important;
-    max-height: calc(100vh - 5.1rem) !important;
+    top: 4rem !important;
+    height: calc(100vh - 4rem) !important;
+    max-height: calc(100vh - 4rem) !important;
   }
 }
 @media (max-width: 1023px) {
