@@ -20,6 +20,7 @@ export function TerminalSettingsPanel() {
   const [connection,setConnection]=useState<"lan"|"wifi">("lan");
   const [connectionMode,setConnectionMode]=useState<"lan_ssp1126"|"central_pcpos">("lan_ssp1126");
   const [isDefault,setIsDefault]=useState(false);
+  const [editingTerminalId,setEditingTerminalId]=useState<string|null>(null);
   const [busy,setBusy]=useState(false);
   const [note,setNote]=useState("");
   async function refresh(){
@@ -33,12 +34,33 @@ export function TerminalSettingsPanel() {
     try{const result=await phpApi.createTerminalAgent(agentName.trim());setNewToken(result.token);await refresh();setAgentId(result.agent.id);setNote("عامل محلی ساخته شد. توکن فقط همین یک‌بار نمایش داده می‌شود.");}
     catch(e){setNote(e instanceof Error?e.message:"ساخت عامل محلی انجام نشد");}finally{setBusy(false);}
   }
+  function startEdit(t:PaymentTerminal){
+    setEditingTerminalId(t.id);
+    setAgentId(t.agent_id??t.agentId??"");
+    setLocalKey(t.local_terminal_key??"terminal-1");
+    setTerminalName(t.name);
+    setProvider(t.provider_code??t.providerCode??"unknown");
+    setModel(t.model_name??t.modelName??"");
+    setDriverCode(t.driver_code??t.driverCode??"unconfigured");
+    setHost(t.host??"");
+    setPort(t.port==null?"":String(t.port));
+    setConnection(t.connection_type??t.connectionType??"lan");
+    setConnectionMode(t.connection_mode??t.connectionMode??"lan_ssp1126");
+    setIsDefault(Boolean(t.is_default??t.isDefault));
+    setNote("ویرایش کارتخوان انتخاب‌شده؛ تا زمان ذخیره، تغییری در تنظیمات سرور ایجاد نمی‌شود.");
+  }
+  function cancelEdit(){
+    setEditingTerminalId(null);setTerminalName("کارتخوان اصلی");setLocalKey("terminal-1");
+    setProvider("unknown");setModel("");setDriverCode("unconfigured");setHost("192.168.1.100");
+    setPort("5000");setConnection("lan");setConnectionMode("lan_ssp1126");setIsDefault(false);
+    setNote("ویرایش لغو شد.");
+  }
   async function saveTerminal(){
     setBusy(true);setNote("");
     try{
       if(!agentId)throw new Error("ابتدا یک کامپیوتر صندوق تعریف کنید.");
-      await phpApi.saveTerminal({id:uid("pt"),agentId,localTerminalKey:localKey.trim(),name:terminalName.trim(),providerCode:provider,modelName:model.trim(),driverCode:driverCode.trim()||"unconfigured",connectionType:connection,connectionMode,host:connectionMode==="lan_ssp1126"?host.trim():undefined,port:connectionMode==="lan_ssp1126"?Number(port):undefined,enabled:true,isDefault:isDefault||terminals.length===0});
-      await refresh();setNote("مشخصات کارتخوان ذخیره شد. تا نصب درایور تأییدشده، پرداخت واقعی غیرفعال می‌ماند.");
+      await phpApi.saveTerminal({id:editingTerminalId??uid("pt"),agentId,localTerminalKey:localKey.trim(),name:terminalName.trim(),providerCode:provider,modelName:model.trim(),driverCode:driverCode.trim()||"unconfigured",connectionType:connection,connectionMode,host:connectionMode==="lan_ssp1126"?host.trim():undefined,port:connectionMode==="lan_ssp1126"?Number(port):undefined,enabled:true,isDefault:isDefault||terminals.length===0});
+      await refresh();setEditingTerminalId(null);setNote("مشخصات کارتخوان ذخیره شد. تا نصب درایور تأییدشده، پرداخت واقعی غیرفعال می‌ماند.");
     }catch(e){setNote(e instanceof Error?e.message:"ذخیره کارتخوان انجام نشد");}finally{setBusy(false);}
   }
   async function disableAgent(id:string){if(!window.confirm("عامل محلی غیرفعال شود؟ دستگاه‌های متصل به آن دیگر پرداخت نمی‌پذیرند."))return;setBusy(true);try{await phpApi.disableTerminalAgent(id);await refresh();}catch(e){setNote(e instanceof Error?e.message:"غیرفعال‌سازی انجام نشد");}finally{setBusy(false);}}
@@ -52,7 +74,7 @@ export function TerminalSettingsPanel() {
       {agents.length?<div className="space-y-2">{agents.map(a=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface p-3"><div><p className="text-sm font-medium">{a.name}</p><p className="text-xs text-muted">{a.enabled?"فعال":"غیرفعال"} · آخرین ارتباط: {a.last_seen_at??"هنوز متصل نشده"}</p></div>{a.enabled?<Btn tone="ghost" onClick={()=>void disableAgent(a.id)} disabled={busy}>غیرفعال‌سازی</Btn>:null}</div>)}</div>:<p className="text-xs text-muted">هنوز کامپیوتر صندوقی ثبت نشده است.</p>}
     </div>
     <div className="space-y-3">
-      <p className="text-sm font-semibold">۲. افزودن کارتخوان شبکه‌ای</p>
+      <p className="text-sm font-semibold">۲. {editingTerminalId?"ویرایش کارتخوان":"افزودن کارتخوان شبکه‌ای"}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="کامپیوتر صندوق"><select className={inputCls} value={agentId} onChange={e=>setAgentId(e.target.value)}><option value="">انتخاب کنید</option>{agents.filter(a=>Boolean(a.enabled)).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
         <Field label="نام کارتخوان"><input className={inputCls} value={terminalName} onChange={e=>setTerminalName(e.target.value)}/></Field>
@@ -66,8 +88,8 @@ export function TerminalSettingsPanel() {
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={isDefault} onChange={e=>setIsDefault(e.target.checked)}/> انتخاب به‌عنوان کارتخوان پیش‌فرض</label>
       <div className="rounded-lg bg-bg p-3 text-xs leading-6 text-muted">کد درایور باید دقیقاً با افزونه معتبر نصب‌شده روی عامل محلی مطابقت داشته باشد. تا زمانی که درایور رسمی و تأییدشده نصب نشده، مقدار را «unconfigured» نگه دارید؛ واردکردن IP یا کد دلخواه به‌تنهایی اتصال بانکی ایجاد نمی‌کند.</div>
-      <Btn onClick={()=>void saveTerminal()} disabled={busy||!agentId||!terminalName.trim()||!localKey.trim()||(connectionMode==="lan_ssp1126"&&(!host.trim()||!Number.isInteger(Number(port))||Number(port)<1||Number(port)>65535))}>ذخیره کارتخوان</Btn>
-      {terminals.length?<div className="space-y-2">{terminals.map(t=><div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface p-3"><div><p className="text-sm font-medium">{t.name}</p><p className="text-xs text-muted" dir="ltr">{t.connection_mode==="central_pcpos"?"Central PC-POS":`${t.host??"—"}:${t.port??"—"}`} · {t.provider_code??"unknown"} · {t.driver_code??"unconfigured"}</p><p className="text-xs text-muted">{t.enabled?"فعال":"غیرفعال"}{t.is_default?" · پیش‌فرض":""} · {t.agent_name??""}</p></div>{t.enabled?<Btn tone="ghost" onClick={()=>void disableTerminal(t.id)} disabled={busy}>غیرفعال‌سازی</Btn>:null}</div>)}</div>:null}
+      <div className="flex flex-wrap gap-2"><Btn onClick={()=>void saveTerminal()} disabled={busy||!agentId||!terminalName.trim()||!localKey.trim()||(connectionMode==="lan_ssp1126"&&(!host.trim()||!Number.isInteger(Number(port))||Number(port)<1||Number(port)>65535))}>{editingTerminalId?"ذخیره تغییرات کارتخوان":"ذخیره کارتخوان"}</Btn>{editingTerminalId?<Btn tone="ghost" onClick={cancelEdit} disabled={busy}>لغو ویرایش</Btn>:null}</div>
+      {terminals.length?<div className="space-y-2">{terminals.map(t=><div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface p-3"><div><p className="text-sm font-medium">{t.name}</p><p className="text-xs text-muted" dir="ltr">{t.connection_mode==="central_pcpos"?"Central PC-POS":`${t.host??"—"}:${t.port??"—"}`} · {t.provider_code??"unknown"} · {t.driver_code??"unconfigured"}</p><p className="text-xs text-muted">{t.enabled?"فعال":"غیرفعال"}{t.is_default?" · پیش‌فرض":""} · {t.agent_name??""}</p></div><div className="flex gap-2">{t.agent_enabled?<Btn tone="ghost" onClick={()=>startEdit(t)} disabled={busy}>ویرایش</Btn>:null}{t.enabled?<Btn tone="ghost" onClick={()=>void disableTerminal(t.id)} disabled={busy}>غیرفعال‌سازی</Btn>:null}</div></div>)}</div>:null}
     </div>
     {note?<p className="text-sm text-muted" role="status">{note}</p>:null}
   </Card><TerminalConnectionGuide /></>;
