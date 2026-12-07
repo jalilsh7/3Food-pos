@@ -1,3 +1,5 @@
+@import "tailwindcss";
+
 :root {
   font-family: "B Yekan", "BYekan", Tahoma, sans-serif;
   color-scheme: light;
@@ -26,7 +28,6 @@
   --pos-accent-soft: color-mix(in srgb, var(--color-chili) 9%, var(--color-surface));
   --pos-focus: color-mix(in srgb, var(--color-chili) 22%, transparent);
 }
-@import "tailwindcss";
 
 @font-face {
   font-family: "B Yekan";
