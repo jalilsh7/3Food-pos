@@ -1,12 +1,8 @@
 :root {
   font-family: "B Yekan", "BYekan", Tahoma, sans-serif;
   color-scheme: light;
-
-
   --space-page: 1.25rem;
-  --surface-raised: color-mix(in srgb, var(--color-surface) 94%, var(--color-bg));
-
-
+  --surface-raised: #fbfcfc;
   --color-bg: #f7f9f8;
   --color-surface: #ffffff;
   --color-ink: #182522;
@@ -18,32 +14,19 @@
   --color-leaf-ink: #ffffff;
   --color-warn: #b45309;
   --color-warn-bg: #fff7ed;
-  --radius-card: 1rem;
-  --shadow-card: 0 2px 12px rgb(22 48 41 / 0.045), 0 1px 2px rgb(22 48 41 / 0.035);
-  --surface-raised: #fbfcfc;
-
-
-  --ref-lime: #9bdc6b;
-  --ref-lime-soft: #eff9e9;
-  --ref-forest: #174b3f;
-  --ref-forest-deep: #123b33;
-  --ref-canvas: #f5f6f5;
   --radius-card: 1.65rem;
   --shadow-card: 0 8px 26px rgb(22 44 36 / 0.035), 0 1px 3px rgb(22 44 36 / 0.025);
-
-
- --ref-lime:var(--color-leaf);
- --ref-lime-soft:color-mix(in srgb,var(--color-leaf) 13%,white);
- --ref-forest:var(--color-chili);
- --ref-forest-deep:color-mix(in srgb,var(--color-chili) 82%,black);
-
-
+  --ref-lime: var(--color-leaf);
+  --ref-lime-soft: color-mix(in srgb,var(--color-leaf) 13%,white);
+  --ref-forest: var(--color-chili);
+  --ref-forest-deep: color-mix(in srgb,var(--color-chili) 82%,black);
+  --ref-canvas: #f5f6f5;
   --pos-ease: cubic-bezier(.2,.75,.25,1);
   --pos-glass: color-mix(in srgb, var(--color-surface) 86%, transparent);
   --pos-accent-soft: color-mix(in srgb, var(--color-chili) 9%, var(--color-surface));
   --pos-focus: color-mix(in srgb, var(--color-chili) 22%, transparent);
-
-}@import "tailwindcss";
+}
+@import "tailwindcss";
 
 @font-face {
   font-family: "B Yekan";
