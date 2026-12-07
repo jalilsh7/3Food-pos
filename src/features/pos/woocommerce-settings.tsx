@@ -74,7 +74,7 @@ export function WooCommerceSettingsPanel() {
   }
   async function sync(){
     if(syncBusy)return;setSyncBusy(true);setNote("");
-    try{const r=await phpApi.syncWooCommerceProducts(manualDirection);await phpApi.getWooCommerceSyncStatus().then(v=>setScheduledStatus(v.status));await loadCatalog();setNote(manualDirection==="pos_to_woo"?`ارسال دستی از صندوق به سایت انجام شد؛ ${r.updated} محصول/تغییر به سایت ارسال شد.`:`دریافت دستی از سایت به صندوق انجام شد؛ ${r.pulled} محصول/تغییر در صندوق به‌روزرسانی شد.`);}
+    try{const r=await phpApi.syncWooCommerceProducts(manualDirection);await phpApi.getWooCommerceSyncStatus().then(v=>setScheduledStatus(v.status));await loadCatalog();setNote(manualDirection==="pos_to_woo"?`ارسال دستی تمام شد؛ ${r.verified??r.updated} مورد پس از خواندن مجدد از سایت تأیید شد و ${r.failed??0} مورد خطا داشت.`:`دریافت دستی از سایت به صندوق انجام شد؛ ${r.pulled} محصول/تغییر در صندوق به‌روزرسانی شد.`);}
     catch(e){setNote(e instanceof Error?e.message:"همگام‌سازی انجام نشد.");}
     finally{setSyncBusy(false);}
   }
