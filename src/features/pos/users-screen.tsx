@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Btn, Card, Field, PageHeading, inputCls } from "./bits";
+import { Btn, Card, Field, PageHeading, inputCls, SectionHeading } from "./bits";
 import { phpApi, type ManagedUser } from "@/lib/api/php-client";
 import type { Role } from "@/lib/pos/model";
 
