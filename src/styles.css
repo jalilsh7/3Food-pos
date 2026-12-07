@@ -1974,3 +1974,53 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   .pos-auth-frame { animation: none !important; }
 }
+
+
+/* Stable login outline: the frame never rotates or moves independently. */
+@keyframes pos-login-frame-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-leaf) 24%, transparent),
+      0 8px 24px color-mix(in srgb, var(--color-leaf) 10%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, #34d399 62%, var(--color-leaf)),
+      0 10px 30px color-mix(in srgb, #34d399 20%, transparent);
+  }
+}
+.pos-auth-frame {
+  box-sizing: border-box !important;
+  width: min(100%, 28rem) !important;
+  padding: 2px !important;
+  border: 1px solid color-mix(in srgb, var(--color-leaf) 55%, var(--color-line)) !important;
+  border-radius: 1.35rem !important;
+  background: linear-gradient(135deg, #0f766e, #34d399 48%, #a3e635 72%, #0f766e) !important;
+  animation: pos-login-frame-glow 3.8s ease-in-out infinite !important;
+  transform: none !important;
+}
+.pos-auth-frame::before,
+.pos-auth-frame::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+  transform: none !important;
+}
+.pos-auth-frame > .pos-auth-card {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: calc(1.35rem - 2px) !important;
+  background: var(--color-surface) !important;
+  overflow: hidden !important;
+  animation: none !important;
+}
+.pos-auth-frame > .pos-auth-card::before,
+.pos-auth-frame > .pos-auth-card::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pos-auth-frame { animation: none !important; }
+}
