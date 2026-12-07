@@ -179,8 +179,9 @@ CREATE TABLE IF NOT EXISTS pos_payment_terminals (
   model_name VARCHAR(120) NULL,
   driver_code VARCHAR(80) NOT NULL DEFAULT 'unconfigured',
   connection_type ENUM('lan','wifi') NOT NULL DEFAULT 'lan',
-  host VARCHAR(45) NOT NULL,
-  port SMALLINT UNSIGNED NOT NULL,
+  connection_mode ENUM('lan_ssp1126','central_pcpos') NOT NULL DEFAULT 'lan_ssp1126',
+  host VARCHAR(45) NULL,
+  port SMALLINT UNSIGNED NULL,
   enabled TINYINT(1) NOT NULL DEFAULT 1,
   is_default TINYINT(1) NOT NULL DEFAULT 0,
   last_seen_at DATETIME NULL,
@@ -191,6 +192,7 @@ CREATE TABLE IF NOT EXISTS pos_payment_terminals (
   UNIQUE KEY uq_terminal_agent_local_key (agent_id, local_terminal_key),
   KEY idx_payment_terminals_enabled (enabled, is_default),
   KEY idx_payment_terminals_agent (agent_id),
+  KEY idx_payment_terminals_connection_mode (connection_mode, enabled),
   CONSTRAINT fk_payment_terminal_agent FOREIGN KEY (agent_id) REFERENCES app_terminal_agents(id) ON DELETE RESTRICT,
   CONSTRAINT fk_payment_terminal_creator FOREIGN KEY (created_by) REFERENCES app_users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
