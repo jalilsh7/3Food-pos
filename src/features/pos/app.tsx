@@ -115,6 +115,7 @@ export function GrillApp() {
   const shop = usePos((s) => s.settings.shopName);
   const { settings: appearance } = useAppearance();
   const [user, setUser] = useState<ApiUser | null>(null);
+  const [activeView, setActiveView] = useState<View>("dashboard");
   const [loading, setLoading] = useState(true);
   const [setupRequired, setSetupRequired] = useState(false);
   const [sessionError, setSessionError] = useState("");
@@ -127,6 +128,7 @@ export function GrillApp() {
         if (result.authenticated && result.user) {
           resetPosForRole(result.user.role);
           setUser(result.user);
+          setActiveView(result.user.role === "manager" ? "dashboard" : "orders");
           return;
         }
         const setup = await phpApi.setupStatus();
@@ -190,6 +192,7 @@ export function GrillApp() {
       await phpApi.logout();
       resetPosForRole("manager");
       setUser(null);
+      setActiveView("dashboard");
       setSessionError("");
     } catch (error) {
       setSessionError(error instanceof Error ? error.message : "خروج انجام نشد");
@@ -198,7 +201,7 @@ export function GrillApp() {
 
   if (loading) return <AuthFrame><p className="text-sm text-muted">در حال بررسی نشست امن...</p></AuthFrame>;
   if (sessionError && !user) return <AuthFrame><p className="text-sm text-warn">{sessionError}</p><button className="rounded-xl bg-ink px-4 py-2 text-bg" onClick={() => window.location.reload()}>تلاش دوباره</button></AuthFrame>;
-  if (!user) return <PhpLoginScreen setupRequired={setupRequired} onAuthenticated={(nextUser) => { resetPosForRole(nextUser.role); setUser(nextUser); }} />;
+  if (!user) return <PhpLoginScreen setupRequired={setupRequired} onAuthenticated={(nextUser) => { resetPosForRole(nextUser.role); setUser(nextUser); setActiveView(nextUser.role === "manager" ? "dashboard" : "orders"); }} />;
   if (user.must_change_password) return <ChangePasswordScreen user={user} onChanged={() => { resetPosForRole(user.role); setUser({ ...user, must_change_password: false }); }} />;
   const allowed = NAV.filter((n) => n.roles.includes(user.role));
   const [viewFallback] = allowed;
@@ -217,6 +220,12 @@ export function GrillApp() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          {user.role === "manager" ? (
+            <div className="flex items-center gap-1" aria-label="دسترسی‌های مدیریتی">
+              <button type="button" title="تنظیمات" aria-label="تنظیمات" aria-current={activeView === "settings" ? "page" : undefined} onClick={() => setActiveView("settings")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "settings" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><SettingsIcon size={18} /></button>
+              <button type="button" title="مدیریت کاربران" aria-label="مدیریت کاربران" aria-current={activeView === "users" ? "page" : undefined} onClick={() => setActiveView("users")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "users" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><Users size={18} /></button>
+            </div>
+          ) : null}
           <div className="hidden text-left sm:block">
             <p className="text-sm font-bold">{user.display_name}</p>
             <p className="text-[11px] text-muted">{ROLE_LABEL[user.role]}</p>
@@ -227,13 +236,12 @@ export function GrillApp() {
           </button>
         </div>
       </header>
-      <PosWorkspace allowed={allowed} initialView={user.role === "manager" ? "dashboard" : viewFallback?.id ?? "orders"} role={user.role} sessionError={sessionError} />
+      <PosWorkspace allowed={allowed} view={activeView} setView={setActiveView} role={user.role} sessionError={sessionError} />
     </div>
   );
 }
 
-function PosWorkspace({ allowed, initialView, role, sessionError }: { allowed: typeof NAV; initialView: View; role: Role; sessionError: string }) {
-  const [view, setView] = useState<View>(initialView);
+function PosWorkspace({ allowed, view, setView, role, sessionError }: { allowed: typeof NAV; view: View; setView: (view: View) => void; role: Role; sessionError: string }) {
   const [woocommerceConnected, setWoocommerceConnected] = useState(false);
   useEffect(() => {
     let active = true;
@@ -242,8 +250,9 @@ function PosWorkspace({ allowed, initialView, role, sessionError }: { allowed: t
     const timer = window.setInterval(check, 60000);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
-  const visibleAllowed = allowed.filter(n => n.id !== "site-reports" || woocommerceConnected);
-  const current = visibleAllowed.some((n) => n.id === view) ? view : visibleAllowed[0]?.id ?? "orders";
+  const availableAllowed = allowed.filter(n => n.id !== "site-reports" || woocommerceConnected);
+  const visibleAllowed = availableAllowed.filter(n => n.id !== "settings" && n.id !== "users");
+  const current = availableAllowed.some((n) => n.id === view) ? view : visibleAllowed[0]?.id ?? "orders";
   return (
     <div className="pos-layout mx-auto grid w-full max-w-[1600px] min-w-0 gap-4 px-3 py-4 sm:px-6 lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-5 lg:px-8 lg:py-6">
       <nav className="pos-nav min-w-0 lg:sticky lg:top-[88px] lg:flex lg:h-[calc(100vh-108px)] lg:flex-col">
