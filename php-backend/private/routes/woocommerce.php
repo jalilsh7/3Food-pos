@@ -315,9 +315,12 @@ if ($path === '/woocommerce/reports' && $method === 'GET') {
 }
 
 if ($path === '/woocommerce/sync' && $method === 'POST') {
-    $actor=require_role($pdo,['manager']); require_csrf();
+    $actor=require_role($pdo,['manager']); require_csrf(); $body=request_json();
+    $manualDirection=(string)($body['direction']??'');
+    if(!in_array($manualDirection,['pos_to_woo','woo_to_pos'],true))
+        json_response(['ok'=>false,'error'=>'invalid_manual_sync_direction','message'=>'جهت همگام‌سازی دستی را انتخاب کنید'],422);
     try {
-        $result=threefood_wc_sync_run($pdo,$config,(int)$actor['id']);
+        $result=threefood_wc_sync_run($pdo,$config,(int)$actor['id'],$manualDirection);
         json_response($result);
     } catch(Throwable $e) {
         error_log('[3Food POS] WooCommerce sync failed: '.$e->getMessage());
