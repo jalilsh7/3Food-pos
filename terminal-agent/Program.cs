@@ -6,15 +6,21 @@ using System.Runtime.Loader;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-const string Version = "0.3.0";
+const string Version = "0.4.0";
 var configPath = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(AppContext.BaseDirectory, "terminal-agent.json");
 if (!File.Exists(configPath)) {
     Console.Error.WriteLine("terminal-agent.json was not found. Copy terminal-agent.example.json and set the token.");
     return 2;
 }
 AgentConfig? config;
-try { config = JsonSerializer.Deserialize<AgentConfig>(await File.ReadAllTextAsync(configPath)); }
-catch (Exception ex) { Console.Error.WriteLine("Invalid configuration: " + Safe(ex.Message)); return 2; }
+var environmentApiBaseUrl = Environment.GetEnvironmentVariable("THREEFOOD_API_BASE_URL");
+var environmentToken = Environment.GetEnvironmentVariable("THREEFOOD_TOKEN");
+if (!string.IsNullOrWhiteSpace(environmentApiBaseUrl) && !string.IsNullOrWhiteSpace(environmentToken)) {
+    config = new AgentConfig { ApiBaseUrl = environmentApiBaseUrl, Token = environmentToken };
+} else {
+    try { config = JsonSerializer.Deserialize<AgentConfig>(await File.ReadAllTextAsync(configPath)); }
+    catch (Exception ex) { Console.Error.WriteLine("Invalid configuration: " + Safe(ex.Message)); return 2; }
+}
 if (config is null || !Uri.TryCreate(config.ApiBaseUrl, UriKind.Absolute, out var apiUri) ||
     apiUri.Scheme != Uri.UriSchemeHttps || !Regex.IsMatch(config.Token, "^[a-f0-9]{64}$")) {
     Console.Error.WriteLine("A valid HTTPS API URL and 64-character token are required.");
