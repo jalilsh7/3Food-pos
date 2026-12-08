@@ -53,7 +53,15 @@ export function DataManagementScreen() {
     }
   }, [resource]);
 
-  useEffect(() => { void loadArchive(); }, [loadArchive]);
+  useEffect(() => {
+    let active = true;
+    void phpApi.listDataArchive(resource).then((result) => {
+      if (active) { setArchived(result.items ?? []); setError(""); }
+    }).catch((e: unknown) => {
+      if (active) setError(e instanceof Error ? e.message : "دریافت آرشیو انجام نشد");
+    });
+    return () => { active = false; };
+  }, [resource]);
 
   async function refreshPos() {
     const snapshot = await phpApi.bootstrap<ServerBootstrap>();
