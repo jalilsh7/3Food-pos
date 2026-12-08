@@ -1934,7 +1934,7 @@ body::before {
 @media (prefers-reduced-motion: reduce) { .pos-app .pos-nav-item, .pos-app .pos-nav-icon, .pos-app .pos-nav-tooltip { transition: none !important; } }
 
 
-/* Desktop sidebar layout: one spacing system, aligned with the workspace below the header. */
+/* Desktop sidebar: content-height panel with a deliberate gap below the header. */
 @media (min-width: 1024px) {
   .pos-app .pos-topbar {
     position: sticky;
@@ -1944,11 +1944,11 @@ body::before {
 
   .pos-app .pos-nav {
     position: sticky;
-    top: 4.5rem;
+    top: calc(4.5rem + 2px);
     align-self: start;
-    height: calc(100dvh - 4.5rem);
-    max-height: calc(100dvh - 4.5rem);
-    margin-block-start: 0;
+    height: auto;
+    max-height: calc(100dvh - 4.5rem - 2px);
+    margin-block-start: 2px;
     box-sizing: border-box;
     padding: 0.55rem 0.45rem 0.8rem;
     overflow: visible;
@@ -1959,7 +1959,7 @@ body::before {
   }
 
   .pos-app .pos-nav-list {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-height: 0;
     display: flex;
     flex-direction: column;
