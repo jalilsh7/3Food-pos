@@ -213,14 +213,14 @@ function get_role_permissions(PDO $pdo, string $role): array {
     if ($role==='manager'&&!in_array('users',$allowed,true)) $allowed[]='users';
     return $allowed;
 }
-function api_permission_for_path(string $path): ?string {
+function api_permission_for_path(string $path, string $method = 'GET'): ?string {
     if (preg_match('#^/records/([a-z_]+)$#D',$path,$m)) return [
         'categories'=>'menu','products'=>'menu','ingredients'=>'stock','customers'=>'customers','discounts'=>'customers',
         'expenses'=>'expenses','expense_categories'=>'expenses','suppliers'=>'stock','supplier_purchases'=>'stock',
         'templates'=>'sms','sms_logs'=>'sms','settings'=>'settings',
     ][$m[1]]??null;
     if (preg_match('#^/products/[^/]+/stock$#D',$path)||preg_match('#^/ingredients/[^/]+/stock$#D',$path)) return 'stock';
-    if (str_starts_with($path,'/orders')) return 'orders';
+    if (str_starts_with($path,'/orders')) return $method==='POST'?'pos':'orders';
     if (str_starts_with($path,'/reports')) return 'reports';
     if (str_starts_with($path,'/users')) return 'users';
     if ($path==='/terminals/available') return 'pos';
@@ -233,7 +233,7 @@ function api_permission_for_path(string $path): ?string {
     if (str_starts_with($path,'/backup')||str_starts_with($path,'/migration')) return 'settings';
     return null;
 }
-function enforce_api_permission(PDO $pdo, ?array $user, string $path): void {
+function enforce_api_permission(PDO $pdo, ?array $user, string $path, string $method = 'GET'): void {
     if (!$user) return;
     $allowed=get_role_permissions($pdo,(string)$user['role']);
     if ($path==='/reports/summary') {
@@ -244,12 +244,12 @@ function enforce_api_permission(PDO $pdo, ?array $user, string $path): void {
         if (in_array('menu',$allowed,true)||in_array('pos',$allowed,true)) return;
         json_response(['ok'=>false,'error'=>'forbidden_permission','message'=>'این بخش برای حساب کاربری شما مجاز نیست'],403);
     }
-    if (preg_match('#^/records/(ingredients|customers|settings)$#D',$path)) {
-        $alternates=$path==='/records/ingredients'?['stock','pos']:($path==='/records/customers'?['customers','pos']:['settings','pos','orders']);
+    if (preg_match('#^/records/(ingredients|customers|discounts|settings)$#D',$path)) {
+        $alternates=$path==='/records/ingredients'?['stock','pos']:(($path==='/records/customers'||$path==='/records/discounts')?['customers','pos']:['settings','pos','orders']);
         foreach($alternates as $key) if(in_array($key,$allowed,true)) return;
         json_response(['ok'=>false,'error'=>'forbidden_permission','message'=>'این بخش برای حساب کاربری شما مجاز نیست'],403);
     }
-    $permission=api_permission_for_path($path);
+    $permission=api_permission_for_path($path,$method);
     if ($permission!==null&&!in_array($permission,$allowed,true))
         json_response(['ok'=>false,'error'=>'forbidden_permission','message'=>'این بخش برای حساب کاربری شما مجاز نیست'],403);
 }
