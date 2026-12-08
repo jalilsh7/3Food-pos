@@ -36,6 +36,9 @@ if (str_starts_with($path, '/data-management')) {
         $body = request_json();
         $resource = (string)($body['resource'] ?? '');
         $id = (string)($body['id'] ?? '');
+        if ($path === '/data-management/delete' && ($body['backup_confirmed'] ?? false) !== true) {
+            json_response(['ok'=>false,'error'=>'backup_confirmation_required','message'=>'پیش از حذف دائمی باید نسخه پشتیبان تهیه و تأیید شود'],422);
+        }
         if (!in_array($resource, array_merge($allowedResources, ['orders']), true) || $id === '' || strlen($id)>100) {
             json_response(['ok'=>false,'error'=>'invalid_archive_request'],422);
         }
