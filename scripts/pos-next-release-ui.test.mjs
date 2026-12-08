@@ -94,7 +94,8 @@ test("online payment remains unavailable until a real gateway confirms payment",
 });
 
 test("kitchen bootstrap exposes only sanitized settings and preparation orders", () => {
-  assert.match(bootstrap, /\$resources = \$user\['role'\] === 'kitchen' \? \['settings'\]/);
+  assert.match(bootstrap, /\$permissions=get_role_permissions\(\$pdo,\(string\)\$user\['role'\]\)/);
+  assert.match(bootstrap, /\$resources=\(in_array\('settings',\$permissions,true\)\|\|in_array\('pos',\$permissions,true\)\|\|in_array\('orders',\$permissions,true\)\)\?\['settings'\]:\[\]/);
   assert.match(bootstrap, /\$result = \['settings' => \$result\['settings'\], 'orders' => \$result\['orders'\]\]/);
   assert.match(bootstrap, /customerName.*customerPhone/s);
 });
