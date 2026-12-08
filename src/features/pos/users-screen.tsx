@@ -101,7 +101,7 @@ export function UsersScreen() {
         </form>
       </Card>
       <Card>
-        <SectionHeading title="سطح دسترسی نقش‌ها" description="هر نقش فقط بخش‌های انتخاب‌شده را می‌بیند و درخواست مستقیم به بخش‌های غیرمجاز نیز در سرور مسدود می‌شود." />
+        <SectionHeading title="سطح دسترسی نقش‌ها" description="این تنظیمات برای همه حساب‌های دارای همان نقش اعمال می‌شود؛ فقط بخش‌های مجاز در سقف نقش قابل انتخاب‌اند و درخواست مستقیم به بخش‌های غیرمجاز هم در سرور مسدود می‌شود." />
         <div className="mt-4 space-y-5">
           {(["manager","cashier","kitchen"] as Role[]).map((role) => (
             <section key={role} className="rounded-xl border border-line p-3">
