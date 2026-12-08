@@ -290,9 +290,9 @@ export const phpApi = {
   saveWooCommerceProductLink: (input:{woocommerceProductId:number;woocommerceVariationId?:number;posProductId:string}) => request<ApiEnvelope<{link:{woocommerceProductId:number;woocommerceVariationId:number;posProductId:string;updatedAt:string}}>>("/woocommerce/links",{method:"POST",csrf:true,body:input}),
   resolveWooCommerceConflict: (input:{linkKey:string;field:"name"|"price";choice:"pos"|"woocommerce"}) => request<ApiEnvelope<{link:unknown}>>("/woocommerce/conflicts",{method:"POST",csrf:true,body:input}),
 
-  getSmsGatewaySettings: () => request<ApiEnvelope<{enabled:boolean;username:string;hasApiKey:boolean;sender:string;inboxLocation:string;inboxFrom:string;inboxConfigured:boolean}>>("/sms/settings"),
+  getSmsGatewaySettings: () => request<ApiEnvelope<{enabled:boolean;username:string;hasApiKey:boolean;sender:string;fromSupportOne:string;fromSupportTwo:string;inboxLocation:string;inboxFrom:string;inboxConfigured:boolean}>>("/sms/settings"),
   getSmsDiagnostics: () => request<ApiEnvelope<{generatedAt:string;provider:string;storageSource:string;storedPayloadExists:boolean;storedPayloadJsonValid:boolean;storedPayloadVersionSupported:boolean;opensslDecryptAvailable:boolean;decryptionSucceeded:boolean;decryptError:string|null;enabled:boolean;usernamePresent:boolean;apiKeyPresent:boolean;senderPresent:boolean;serviceReady:boolean;standardReady:boolean;reason:string;note:string}>>("/sms/diagnostics"),
-  saveSmsGatewaySettings: (input:{enabled:boolean;username:string;apiKey?:string;sender:string;inboxLocation?:string;inboxFrom?:string}) => request<ApiEnvelope<{saved:boolean;hasApiKey:boolean}>>("/sms/settings",{method:"POST",csrf:true,body:input}),
+  saveSmsGatewaySettings: (input:{enabled:boolean;username:string;apiKey?:string;sender:string;fromSupportOne?:string;fromSupportTwo?:string;inboxLocation?:string;inboxFrom?:string}) => request<ApiEnvelope<{saved:boolean;hasApiKey:boolean}>>("/sms/settings",{method:"POST",csrf:true,body:input}),
   syncBirthdaySmsInbox: () =>
     request<ApiEnvelope<{ received: number; processed: number; duplicates: number; birthdays_saved: number; unmatched: number; ignored: number }>>("/sms/birthday-sync", {
       method: "POST",
