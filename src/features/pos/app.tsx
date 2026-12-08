@@ -262,9 +262,9 @@ function PosWorkspace({ allowed, view, setView, role, sessionError }: { allowed:
     const Icon = n.icon;
     const on = current === n.id;
     return (
-      <button key={n.id} type="button" title={n.label} aria-label={n.label} aria-current={on ? "page" : undefined} onClick={() => setView(n.id)} className={`pos-nav-item group relative inline-flex w-full min-w-0 items-center justify-center rounded-xl text-sm font-semibold ${on ? "is-active" : ""}`}>
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg"><Icon size={20} strokeWidth={2.1} /></span>
-        <span aria-hidden="true" className="pos-nav-tooltip pointer-events-none absolute left-[calc(100%+10px)] top-1/2 z-[80] hidden -translate-y-1/2 whitespace-nowrap rounded-lg border border-line bg-surface px-3 py-2 text-xs font-bold text-ink shadow-xl group-hover:block group-focus-visible:block">{n.label}</span>
+      <button key={n.id} type="button" aria-label={n.label} aria-current={on ? "page" : undefined} onClick={() => setView(n.id)} className={`pos-nav-item group relative inline-flex w-full min-w-0 items-center justify-center rounded-xl text-sm font-semibold ${on ? "is-active" : ""}`}>
+        <span className="pos-nav-icon grid h-10 w-10 shrink-0 place-items-center rounded-lg"><Icon size={21} strokeWidth={1.9} /></span>
+        <span aria-hidden="true" className="pos-nav-tooltip pointer-events-none absolute left-[calc(100%+12px)] top-1/2 z-[80] whitespace-nowrap rounded-lg border border-line bg-surface px-3 py-2 text-xs font-bold text-ink">{n.label}</span>
       </button>
     );
   };
