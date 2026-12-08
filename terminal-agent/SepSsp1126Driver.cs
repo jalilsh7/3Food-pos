@@ -133,5 +133,5 @@ public sealed class SepSsp1126Driver : ITerminalDriver {
         new() { Status = "unknown", ResponseCode = code, ResponseMessage = message };
 
     private static string SafeMessage(string value) =>
-        string.Join(" ", value.Split(new[] { '\\r', '\\n', '\\t' }, StringSplitOptions.RemoveEmptyEntries)).Trim();
+        string.Join(" ", value.Split(new[] { '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries)).Trim();
 }
