@@ -391,6 +391,8 @@ if ($method === 'POST' && $path === '/sms/send') {
     } else {
         $endpoint = 'https://rest.payamak-panel.com/api/SmartSMS/Send';
         $fields = ['username'=>$username,'password'=>$apiKey,'to'=>$to,'from'=>$sender,'text'=>$message];
+        if ($fromSupportOne !== '') $fields['fromSupportOne'] = $fromSupportOne;
+        if ($fromSupportTwo !== '') $fields['fromSupportTwo'] = $fromSupportTwo;
     }
     // SmartSMS REST endpoints require JSON. BaseServiceNumber follows the
     // form-urlencoded contract shown in the provider's PHP sample archive.
