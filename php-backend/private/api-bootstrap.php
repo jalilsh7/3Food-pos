@@ -236,6 +236,7 @@ function api_permission_for_path(string $path, string $method = 'GET'): ?string 
 function enforce_api_permission(PDO $pdo, ?array $user, string $path, string $method = 'GET'): void {
     if (!$user) return;
     $allowed=get_role_permissions($pdo,(string)$user['role']);
+    if ($path==='/woocommerce/settings' && $method==='GET' && in_array('site-reports',$allowed,true)) return;
     if ($path==='/reports/summary') {
         if (in_array('reports',$allowed,true)||in_array('dashboard',$allowed,true)) return;
         json_response(['ok'=>false,'error'=>'forbidden_permission','message'=>'این بخش برای حساب کاربری شما مجاز نیست'],403);
