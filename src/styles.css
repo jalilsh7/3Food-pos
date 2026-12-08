@@ -1850,3 +1850,73 @@ body::before {
     padding-top: 0.65rem;
   }
 }
+
+
+/* Compact icon rail with rectangular hover labels (desktop). */
+@media (min-width: 1024px) {
+  .pos-app .pos-layout {
+    grid-template-columns: 76px minmax(0, 1fr);
+    column-gap: 1.15rem;
+  }
+  .pos-app .pos-nav {
+    width: 76px;
+    padding: 0.55rem 0.45rem 0.7rem;
+    overflow: visible;
+    border-radius: 0 0 1rem 1rem;
+    background: color-mix(in srgb, var(--color-surface) 97%, var(--color-bg));
+  }
+  .pos-app .pos-nav-list {
+    align-items: center;
+    gap: 0.55rem;
+    overflow: visible !important;
+    padding: 0.7rem 0 0.5rem;
+  }
+  .pos-app .pos-nav-item {
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 0.8rem;
+    background: transparent;
+  }
+  .pos-app .pos-nav-item > span:first-child {
+    width: 40px;
+    height: 40px;
+    border-radius: 0.65rem;
+    background: color-mix(in srgb, var(--color-ink) 5%, var(--color-surface));
+  }
+  .pos-app .pos-nav-item:hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--color-leaf) 24%, var(--color-line));
+    background: color-mix(in srgb, var(--color-leaf) 7%, var(--color-surface));
+  }
+  .pos-app .pos-nav-item.is-active {
+    border-color: color-mix(in srgb, var(--color-chili) 24%, var(--color-line));
+    background: color-mix(in srgb, var(--color-chili) 10%, var(--color-surface));
+    color: var(--color-chili);
+    box-shadow: 0 5px 15px color-mix(in srgb, var(--color-chili) 10%, transparent);
+  }
+  .pos-app .pos-nav-item.is-active > span:first-child {
+    background: color-mix(in srgb, var(--color-chili) 14%, var(--color-surface));
+  }
+  .pos-app .pos-nav-item::after {
+    display: none;
+  }
+  .pos-app .pos-nav-tooltip {
+    display: block;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(5px, -50%);
+    transition: opacity 150ms ease, transform 150ms ease, visibility 150ms ease;
+    border-radius: 0.65rem;
+    box-shadow: 0 10px 28px rgb(15 35 28 / 0.16);
+  }
+  .pos-app .pos-nav-item:hover .pos-nav-tooltip,
+  .pos-app .pos-nav-item:focus-visible .pos-nav-tooltip {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(0, -50%);
+  }
+}
