@@ -2009,3 +2009,16 @@ body::before {
     overflow: visible !important;
   }
 }
+
+/* Add breathing room between the sticky header, sidebar frame, and its first item. */
+@media (min-width: 1024px) {
+  .pos-app .pos-nav {
+    top: calc(4.5rem + 0.75rem);
+    height: calc(100dvh - 5.25rem);
+    max-height: calc(100dvh - 5.25rem);
+  }
+
+  .pos-app .pos-nav-list {
+    padding-top: 1rem;
+  }
+}
