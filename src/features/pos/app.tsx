@@ -203,7 +203,7 @@ export function GrillApp() {
   if (sessionError && !user) return <AuthFrame><p className="text-sm text-warn">{sessionError}</p><button className="rounded-xl bg-ink px-4 py-2 text-bg" onClick={() => window.location.reload()}>تلاش دوباره</button></AuthFrame>;
   if (!user) return <PhpLoginScreen setupRequired={setupRequired} onAuthenticated={(nextUser) => { resetPosForRole(nextUser.role); setUser(nextUser); setActiveView(nextUser.role === "manager" ? "dashboard" : "orders"); }} />;
   if (user.must_change_password) return <ChangePasswordScreen user={user} onChanged={() => { resetPosForRole(user.role); setUser({ ...user, must_change_password: false }); }} />;
-  const allowed = NAV.filter((n) => n.roles.includes(user.role));
+  const allowed = NAV.filter((n) => n.roles.includes(user.role) && (user.permissions ?? NAV.filter((item) => item.roles.includes(user.role)).map((item) => item.id)).includes(n.id));
   return (
     <div className="pos-app min-h-screen bg-bg text-ink">
       <header className="pos-topbar sticky top-0 z-30 flex min-w-0 items-center justify-between gap-3 px-4 py-3 sm:px-7">
@@ -220,14 +220,14 @@ export function GrillApp() {
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <div className="flex items-center gap-1" aria-label="دسترسی‌های سریع">
-            {(user.role === "manager" || user.role === "cashier") ? (
+            {allowed.some((n) => n.id === "customers") ? (
               <button type="button" title="باشگاه مشتریان و تخفیف‌ها" aria-label="باشگاه مشتریان و تخفیف‌ها" aria-current={activeView === "customers" ? "page" : undefined} onClick={() => setActiveView("customers")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "customers" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><Users size={18} /></button>
             ) : null}
-            {user.role === "manager" ? (
+            {allowed.some((n) => ["sms", "settings", "users"].includes(n.id)) ? (
               <>
-                <button type="button" title="پیامک و کمپین‌ها" aria-label="پیامک و کمپین‌ها" aria-current={activeView === "sms" ? "page" : undefined} onClick={() => setActiveView("sms")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "sms" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><MessageSquare size={18} /></button>
-                <button type="button" title="تنظیمات" aria-label="تنظیمات" aria-current={activeView === "settings" ? "page" : undefined} onClick={() => setActiveView("settings")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "settings" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><SettingsIcon size={18} /></button>
-                <button type="button" title="مدیریت کاربران" aria-label="مدیریت کاربران" aria-current={activeView === "users" ? "page" : undefined} onClick={() => setActiveView("users")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "users" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><Users size={18} /></button>
+                {allowed.some((item) => item.id === "sms") ? <button type="button" title="پیامک و کمپین‌ها" aria-label="پیامک و کمپین‌ها" aria-current={activeView === "sms" ? "page" : undefined} onClick={() => setActiveView("sms")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "sms" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><MessageSquare size={18} /></button> : null}
+                {allowed.some((item) => item.id === "settings") ? <button type="button" title="تنظیمات" aria-label="تنظیمات" aria-current={activeView === "settings" ? "page" : undefined} onClick={() => setActiveView("settings")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "settings" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><SettingsIcon size={18} /></button> : null}
+                {allowed.some((item) => item.id === "users") ? <button type="button" title="مدیریت کاربران" aria-label="مدیریت کاربران" aria-current={activeView === "users" ? "page" : undefined} onClick={() => setActiveView("users")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "users" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><Users size={18} /></button> : null}
               </>
             ) : null}
           </div>
