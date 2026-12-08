@@ -103,6 +103,7 @@ sealed class AgentService : ServiceBase {
     }
 
     private sealed class AgentCredentials {
+        public AgentCredentials() { }
         public string ApiBaseUrl { get; set; } = "";
         public string Token { get; set; } = "";
     }
