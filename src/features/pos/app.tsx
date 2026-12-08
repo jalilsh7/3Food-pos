@@ -154,6 +154,9 @@ export function GrillApp() {
         const result = await phpApi.bootstrap<ServerBootstrap>();
         if (active) {
           hydratePosFromServer(result.data, result.next_order, user.role);
+          if (result.user?.permissions && JSON.stringify(result.user.permissions) !== JSON.stringify(user.permissions ?? [])) {
+            setUser((current) => current ? { ...current, permissions: result.user.permissions } : current);
+          }
           setSessionError("");
         }
       } catch (error) {
@@ -257,7 +260,7 @@ function PosWorkspace({ allowed, view, setView, role, sessionError }: { allowed:
   }, []);
   const availableAllowed = allowed.filter(n => n.id !== "site-reports" || woocommerceConnected);
   const visibleAllowed = availableAllowed.filter(n => !["settings", "users", "sms", "customers"].includes(n.id));
-  const current = availableAllowed.some((n) => n.id === view) ? view : visibleAllowed[0]?.id ?? "orders";
+  const current = availableAllowed.some((n) => n.id === view) ? view : availableAllowed[0]?.id ?? "orders";
   const renderNavItem = (n: typeof NAV[number]) => {
     const Icon = n.icon;
     const on = current === n.id;
@@ -279,6 +282,7 @@ function PosWorkspace({ allowed, view, setView, role, sessionError }: { allowed:
         </div>
       </nav>
       <main className="pos-main min-w-0">
+        {availableAllowed.length === 0 ? <div className="rounded-2xl border border-line bg-surface p-6 text-sm text-muted">برای این حساب هیچ بخشی فعال نشده است. برای دریافت دسترسی با مدیر سیستم تماس بگیرید.</div> : null}
         {sessionError ? <div role="status" className="mb-3 rounded-xl border border-warn/30 bg-warn/10 p-3 text-sm text-warn">{sessionError} — اطلاعات تازه از سرور دریافت نشده؛ عملیات ثبت تا برقراری ارتباط با MySQL انجام نمی‌شود.</div> : null}
         {current === "dashboard" ? <DashboardScreen /> : null}
         {current === "pos" ? <PosScreen role={role} /> : null}
