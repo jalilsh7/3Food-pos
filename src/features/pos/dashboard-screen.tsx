@@ -14,7 +14,8 @@ const num=(v:unknown)=>typeof v==="number"&&Number.isFinite(v)?v:0;
 const dayLabel=(v:string)=>new Date(v+"T12:00:00").toLocaleDateString("fa-IR",{weekday:"short",day:"numeric"});
 function Metric({label,value,detail,icon:Icon,tone=""}:{label:string;value:string;detail:string;icon:typeof Activity;tone?:string}){return <Card className={"dash-metric "+tone}><div className="flex items-center justify-between gap-3"><span className="text-sm text-muted">{label}</span><span className="dash-metric-icon"><Icon size={19}/></span></div><div className="mt-4 text-2xl font-extrabold tracking-tight tabular-nums">{value}</div><div className="mt-2 text-xs text-muted">{detail}</div></Card>}
 export function DashboardScreen(){
- const [summary,setSummary]=useState<Summary|null>(null),[error,setError]=useState(""),[period,setPeriod]=useState<"7"|"30">("7"),[numbersVisible,setNumbersVisible]=useState(false);\n const privateNumber=(value:string)=>numbersVisible?value:"######";
+ const [summary,setSummary]=useState<Summary|null>(null),[error,setError]=useState(""),[period,setPeriod]=useState<"7"|"30">("7"),[numbersVisible,setNumbersVisible]=useState(false);
+  const privateNumber=(value:string)=>numbersVisible?value:"######";
  const from=period==="7"?DASH_FROM_7:DASH_FROM_30,to=DASH_TO;
  useEffect(()=>{let active=true;phpApi.getReportSummary(from,to).then(v=>{if(active){setSummary(v as Summary);setError("");}}).catch(e=>{if(active){setSummary(null);setError(e instanceof Error?e.message:"خطا در دریافت داده‌ها");}});return()=>{active=false;};},[from,to]);
  const daily=summary?.daily??EMPTY_DAILY,products=(summary?.all_products??[]).slice().sort((a,b)=>b.revenue-a.revenue).slice(0,5),low=summary?.low_stock??[];
