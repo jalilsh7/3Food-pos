@@ -79,6 +79,7 @@ if ($method === 'POST' && $path === '/auth/login') {
             'display_name' => $row['display_name'],
             'role' => $row['role'],
             'must_change_password' => (bool)$row['must_change_password'],
+            'permissions' => get_role_permissions($pdo, (string)$row['role']),
         ],
         'csrf_token' => $_SESSION['csrf'],
     ]);
