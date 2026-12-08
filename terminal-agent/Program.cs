@@ -8,13 +8,14 @@ using System.Text.RegularExpressions;
 
 const string Version = "0.4.0";
 var configPath = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(AppContext.BaseDirectory, "terminal-agent.json");
-if (!File.Exists(configPath)) {
-    Console.Error.WriteLine("terminal-agent.json was not found. Copy terminal-agent.example.json and set the token.");
+var environmentApiBaseUrl = Environment.GetEnvironmentVariable("THREEFOOD_API_BASE_URL");
+var environmentToken = Environment.GetEnvironmentVariable("THREEFOOD_TOKEN");
+var hasEnvironmentCredentials = !string.IsNullOrWhiteSpace(environmentApiBaseUrl) && !string.IsNullOrWhiteSpace(environmentToken);
+if (!hasEnvironmentCredentials && !File.Exists(configPath)) {
+    Console.Error.WriteLine("terminal-agent.json was not found. Configure the Agent using Install-Agent.ps1 or copy terminal-agent.example.json and set the token.");
     return 2;
 }
 AgentConfig? config;
-var environmentApiBaseUrl = Environment.GetEnvironmentVariable("THREEFOOD_API_BASE_URL");
-var environmentToken = Environment.GetEnvironmentVariable("THREEFOOD_TOKEN");
 if (!string.IsNullOrWhiteSpace(environmentApiBaseUrl) && !string.IsNullOrWhiteSpace(environmentToken)) {
     config = new AgentConfig { ApiBaseUrl = environmentApiBaseUrl, Token = environmentToken };
 } else {
