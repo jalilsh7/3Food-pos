@@ -153,6 +153,7 @@ if ($path === '/role-permissions' && $method === 'POST') {
     $valid=role_permission_keys();
     foreach($permissions as $permission) if(!is_string($permission)||!in_array($permission,$valid,true)) json_response(['ok'=>false,'error'=>'invalid_permission_key'],422);
     $permissions=array_values(array_unique($permissions));
+    if($role!=='manager' && array_intersect(['users','settings','sms'],$permissions)) json_response(['ok'=>false,'error'=>'manager_only_permission','message'=>'دسترسی کاربران، تنظیمات و پیامک فقط برای نقش مدیر فعال می‌شود'],422);
     if($role==='manager'&&!in_array('users',$permissions,true))$permissions[]='users';
     try {
         $pdo->beginTransaction(); $pdo->prepare('DELETE FROM app_role_permissions WHERE role=?')->execute([$role]);
