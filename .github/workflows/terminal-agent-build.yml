@@ -4,6 +4,7 @@ on:
     branches:
       - main
       - feature/3food-pos-next-release-v2
+      - feature/agent-windows-service-setup
     paths:
       - 'terminal-agent/**'
       - '.github/workflows/terminal-agent-build.yml'
@@ -23,12 +24,20 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Publish self-contained Windows agent
         run: dotnet publish terminal-agent/3Food.TerminalAgent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/3Food-TerminalAgent-win-x64
+      - name: Publish Windows service host
+        run: dotnet publish terminal-agent/ServiceHost/3Food.TerminalAgent.ServiceHost.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/3Food-TerminalAgent-win-x64
       - name: Build .NET Framework 4 bridge for SEP SDK
         run: dotnet build terminal-agent/ssp1126-bridge/Ssp1126Bridge.csproj -c Release -o artifacts/3Food-TerminalAgent-win-x64/drivers
+      - name: Include setup tools
+        shell: pwsh
+        run: |
+          Copy-Item terminal-agent/Install-Agent.ps1 artifacts/3Food-TerminalAgent-win-x64/
+          Copy-Item terminal-agent/Configure-Agent.ps1 artifacts/3Food-TerminalAgent-win-x64/
+          Copy-Item terminal-agent/Uninstall-Agent.ps1 artifacts/3Food-TerminalAgent-win-x64/
       - name: Upload Windows agent
         uses: actions/upload-artifact@v6
         with:
-          name: 3food-terminal-agent-win-x64
+          name: 3food-terminal-agent-win-x64-service-preview
           path: artifacts/3Food-TerminalAgent-win-x64/
           if-no-files-found: error
           retention-days: 14
