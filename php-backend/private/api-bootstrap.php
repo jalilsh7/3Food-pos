@@ -223,7 +223,8 @@ function api_permission_for_path(string $path): ?string {
     if (str_starts_with($path,'/orders')) return 'orders';
     if (str_starts_with($path,'/reports')) return 'reports';
     if (str_starts_with($path,'/users')) return 'users';
-    if (str_starts_with($path,'/appearance')||str_starts_with($path,'/terminal')) return 'settings';
+    if (str_starts_with($path,'/terminal-payments')) return 'pos';
+    if (str_starts_with($path,'/appearance')||str_starts_with($path,'/terminal-agents')||str_starts_with($path,'/terminals')) return 'settings';
     if (str_starts_with($path,'/suppliers')||str_starts_with($path,'/ingredients')) return 'stock';
     if (str_starts_with($path,'/products')) return 'menu';
     if (str_starts_with($path,'/sms')||str_starts_with($path,'/birthday-sms')) return 'sms';
