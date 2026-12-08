@@ -24,6 +24,11 @@ export function UsersScreen() {
     ["site-reports","گزارش‌های سایت"],["expenses","هزینه‌ها"],["sms","پیامک و کمپین‌ها"],
     ["users","مدیریت کاربران"],["settings","تنظیمات"],
   ] as const;
+  const rolePermissionCeilings: Record<Role, string[]> = {
+    manager: permissionOptions.map(([key]) => key),
+    cashier: ["pos", "orders", "customers"],
+    kitchen: ["orders"],
+  };
 
   async function refresh() {
     setLoading(true);
@@ -107,8 +112,8 @@ export function UsersScreen() {
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {permissionOptions.map(([key,label]) => (
                   <label key={key} className="flex items-center gap-2 rounded-lg bg-bg px-3 py-2 text-sm">
-                    <input type="checkbox" checked={rolePermissions[role].includes(key)} disabled={loading || permissionsBusy || (role === "manager" && key === "users") || (role !== "manager" && ["users", "settings", "sms"].includes(key))} onChange={(event) => setRolePermissions((current) => ({...current,[role]:event.target.checked ? [...current[role],key] : current[role].filter((item) => item !== key)}))} />
-                    <span>{label}{role === "manager" && key === "users" ? " (ضروری)" : role !== "manager" && ["users", "settings", "sms"].includes(key) ? " (فقط مدیر)" : ""}</span>
+                    <input type="checkbox" checked={rolePermissions[role].includes(key)} disabled={loading || permissionsBusy || !rolePermissionCeilings[role].includes(key) || (role === "manager" && key === "users")} onChange={(event) => setRolePermissions((current) => ({...current,[role]:event.target.checked ? [...current[role],key] : current[role].filter((item) => item !== key)}))} />
+                    <span className={!rolePermissionCeilings[role].includes(key) ? "text-muted" : undefined}>{label}{role === "manager" && key === "users" ? " (ضروری)" : !rolePermissionCeilings[role].includes(key) ? " (غیرفعال برای این نقش)" : ""}</span>
                   </label>
                 ))}
               </div>
