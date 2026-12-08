@@ -16,12 +16,21 @@ export function UsersScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState({ username: "", display_name: "", password: "", role: "cashier" as Role });
+  const [rolePermissions, setRolePermissions] = useState<Record<Role, string[]>>({ manager: [], cashier: [], kitchen: [] });
+  const [permissionsBusy, setPermissionsBusy] = useState(false);
+  const permissionOptions = [
+    ["dashboard","داشبورد مدیریت"],["pos","فروش"],["orders","سفارش‌ها"],["menu","مدیریت منو"],
+    ["stock","انبار"],["customers","باشگاه و تخفیف"],["reports","گزارش‌ها"],
+    ["site-reports","گزارش‌های سایت"],["expenses","هزینه‌ها"],["sms","پیامک و کمپین‌ها"],
+    ["users","مدیریت کاربران"],["settings","تنظیمات"],
+  ] as const;
 
   async function refresh() {
     setLoading(true);
     try {
-      const result = await phpApi.listUsers();
+      const [result, access] = await Promise.all([phpApi.listUsers(), phpApi.getRolePermissions()]);
       setUsers(result.users);
+      setRolePermissions(access.permissions);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت کاربران انجام نشد");
@@ -60,6 +69,19 @@ export function UsersScreen() {
     }
   }
 
+  async function savePermissions(role: Role) {
+    setPermissionsBusy(true);
+    setError("");
+    try {
+      const result = await phpApi.saveRolePermissions(role, rolePermissions[role]);
+      setRolePermissions((current) => ({ ...current, [role]: result.permissions }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ذخیره دسترسی‌ها انجام نشد");
+    } finally {
+      setPermissionsBusy(false);
+    }
+  }
+
   return (
     <div className="pos-users-screen space-y-4">
       <PageHeading title="مدیریت کاربران" description="حساب‌ها، نقش‌ها و سطح دسترسی اعضای تیم را مدیریت کنید." />
@@ -72,6 +94,27 @@ export function UsersScreen() {
           <Field label="نقش"><select className={inputCls} value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value as Role })}><option value="cashier">صندوقدار</option><option value="kitchen">آشپز</option><option value="manager">مدیر</option></select></Field>
           <div className="sm:col-span-2"><Btn type="submit" disabled={busy}>{busy ? "در حال ذخیره..." : "ساخت حساب"}</Btn></div>
         </form>
+      </Card>
+      <Card>
+        <SectionHeading title="سطح دسترسی نقش‌ها" description="هر نقش فقط بخش‌های انتخاب‌شده را می‌بیند و درخواست مستقیم به بخش‌های غیرمجاز نیز در سرور مسدود می‌شود." />
+        <div className="mt-4 space-y-5">
+          {(["manager","cashier","kitchen"] as Role[]).map((role) => (
+            <section key={role} className="rounded-xl border border-line p-3">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-semibold">{ROLE_LABEL[role]}</h4>
+                <Btn disabled={permissionsBusy} onClick={() => void savePermissions(role)}>{permissionsBusy ? "در حال ذخیره..." : "ذخیره دسترسی‌ها"}</Btn>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {permissionOptions.map(([key,label]) => (
+                  <label key={key} className="flex items-center gap-2 rounded-lg bg-bg px-3 py-2 text-sm">
+                    <input type="checkbox" checked={rolePermissions[role].includes(key)} disabled={permissionsBusy || (role === "manager" && key === "users")} onChange={(event) => setRolePermissions((current) => ({...current,[role]:event.target.checked ? [...current[role],key] : current[role].filter((item) => item !== key)}))} />
+                    <span>{label}{role === "manager" && key === "users" ? " (ضروری)" : ""}</span>
+                  </label>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
       </Card>
       {error ? <p className="text-sm text-warn">{error}</p> : null}
       {loading ? <p className="text-sm text-muted">در حال دریافت کاربران...</p> : users.map((user) => (
