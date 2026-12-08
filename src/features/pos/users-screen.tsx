@@ -110,7 +110,7 @@ export function UsersScreen() {
                 <Btn disabled={loading || permissionsBusy} onClick={() => void savePermissions(role)}>{permissionsBusy ? "در حال ذخیره..." : "ذخیره دسترسی‌ها"}</Btn>
               </div>
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {permissionOptions.map(([key,label]) => (
+                {permissionOptions.filter(([key]) => role === "manager" || (role === "cashier" && ["pos", "orders", "customers"].includes(key)) || (role === "kitchen" && key === "orders")).map(([key,label]) => (
                   <label key={key} className="flex items-center gap-2 rounded-lg bg-bg px-3 py-2 text-sm">
                     <input type="checkbox" checked={rolePermissions[role].includes(key)} disabled={loading || permissionsBusy || !rolePermissionCeilings[role].includes(key) || (role === "manager" && key === "users")} onChange={(event) => setRolePermissions((current) => ({...current,[role]:event.target.checked ? [...current[role],key] : current[role].filter((item) => item !== key)}))} />
                     <span className={!rolePermissionCeilings[role].includes(key) ? "text-muted" : undefined}>{label}{role === "manager" && key === "users" ? " (ضروری)" : !rolePermissionCeilings[role].includes(key) ? " (غیرفعال برای این نقش)" : ""}</span>
