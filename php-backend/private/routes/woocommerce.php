@@ -306,7 +306,8 @@ if ($path === '/woocommerce/reports/sync' && $method === 'POST') {
     } catch(Throwable $e){threefood_wc_connection_status_auth_failure($pdo,$e,0);error_log('[3Food POS] WooCommerce report sync failed: '.$e->getMessage());json_response(['ok'=>false,'error'=>'woocommerce_report_sync_failed','message'=>'دریافت گزارش سایت انجام نشد؛ اتصال و دسترسی REST API را بررسی کنید'],502);}
 }
 if ($path === '/woocommerce/reports' && $method === 'GET') {
-    require_role($pdo,['manager']);
+    $reportViewer=require_user($pdo);
+    if (!in_array('site-reports',get_role_permissions($pdo,(string)$reportViewer['role']),true)) json_response(['ok'=>false,'error'=>'forbidden_permission','message'=>'دسترسی به گزارش‌های سایت فعال نیست'],403);
     $cfg=threefood_wc_read($pdo,(string)$config['app_key']);
     if(empty($cfg['url'])||empty($cfg['key'])||empty($cfg['secret']))json_response(['ok'=>false,'error'=>'woocommerce_not_configured','message'=>'اتصال ووکامرس برقرار نیست'],409);
     $raw=$pdo->query("SELECT payload FROM pos_records WHERE resource='system_meta' AND id='woocommerce_report_snapshot' LIMIT 1")->fetchColumn();
