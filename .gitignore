@@ -15,3 +15,6 @@ dist-cpanel/
 
 # Private POS V3 media uploads (never commit customer files)
 v3/backend/var/private-media/
+
+# Vendor payment-terminal SDK binaries and local driver secrets
+terminal-agent/drivers/
