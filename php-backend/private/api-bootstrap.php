@@ -197,19 +197,20 @@ function require_role(PDO $pdo, array $roles): array {
 
 
 function role_permission_keys(): array { return ['dashboard','pos','orders','menu','stock','customers','reports','site-reports','expenses','sms','users','settings']; }
-function default_role_permissions(string $role): array {
+function role_permission_ceiling(string $role): array {
     if ($role === 'manager') return role_permission_keys();
     if ($role === 'cashier') return ['pos','orders','customers'];
     if ($role === 'kitchen') return ['orders'];
     return [];
 }
+function default_role_permissions(string $role): array { return role_permission_ceiling($role); }
 function get_role_permissions(PDO $pdo, string $role): array {
     $stmt=$pdo->prepare('SELECT permission_key FROM app_role_permissions WHERE role=? AND is_enabled=1');
     $stmt->execute([$role]); $rows=$stmt->fetchAll(PDO::FETCH_COLUMN);
     $exists=$pdo->prepare('SELECT COUNT(*) FROM app_role_permissions WHERE role=?');
     $exists->execute([$role]);
     if ((int)$exists->fetchColumn()===0) return default_role_permissions($role);
-    $allowed=array_values(array_intersect(role_permission_keys(),array_map('strval',$rows)));
+    $allowed=array_values(array_intersect(role_permission_ceiling($role),array_map('strval',$rows)));
     if ($role==='manager'&&!in_array('users',$allowed,true)) $allowed[]='users';
     return $allowed;
 }
