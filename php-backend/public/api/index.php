@@ -63,7 +63,7 @@ if ($method === 'GET' && $path === '/preflight') {
     $requiredTables = [
         'app_users', 'app_login_attempts', 'app_audit_logs', 'app_install_state', 'app_appearance_settings', 'app_role_permissions',
         'pos_records', 'pos_counters', 'pos_orders', 'pos_order_effects',
-        'pos_discount_redemptions', 'app_terminal_agents', 'pos_payment_terminals', 'pos_terminal_payments',
+        'pos_discount_redemptions', 'pos_data_archive', 'app_terminal_agents', 'pos_payment_terminals', 'pos_terminal_payments',
     ];
     $tableStmt = $pdo->prepare(
         'SELECT COUNT(*) FROM information_schema.TABLES
@@ -110,4 +110,5 @@ require_once dirname(__DIR__, 2) . '/private/routes/woocommerce.php';
 require_once dirname(__DIR__, 2) . '/private/routes/orders.php';
 require_once dirname(__DIR__, 2) . '/private/routes/reports.php';
 require_once dirname(__DIR__, 2) . '/private/routes/reports-sms.php';
+require_once dirname(__DIR__, 2) . '/private/routes/data-management.php';
 json_response(['ok' => false, 'error' => 'not_found', 'message' => 'مسیر API پیدا نشد'], 404);
