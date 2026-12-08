@@ -1944,3 +1944,23 @@ body::before {
 [data-theme="dark"] .pos-app .pos-nav-item:hover, [data-theme="dark"] .pos-app .pos-nav-item.is-active { background: color-mix(in srgb, var(--color-chili) 14%, var(--color-surface)); border-color: color-mix(in srgb, var(--color-chili) 28%, var(--color-line)); }
 [data-theme="dark"] .pos-app .pos-nav-tooltip { background: var(--color-surface); color: var(--color-ink); border-color: var(--color-line); }
 @media (prefers-reduced-motion: reduce) { .pos-app .pos-nav-item, .pos-app .pos-nav-icon, .pos-app .pos-nav-tooltip { transition: none !important; } }
+
+
+/* Sidebar frame: close the top edge cleanly against the header. */
+@media (min-width: 1024px) {
+  .pos-app .pos-nav {
+    border-top: 1px solid var(--color-line);
+    border-top-left-radius: 0.9rem;
+    border-top-right-radius: 0.9rem;
+  }
+  /* RTL sidebar: labels open into the content area on the left. */
+  .pos-app .pos-nav-tooltip {
+    right: calc(100% + 12px);
+    left: auto;
+    transform: translate(-7px, -50%);
+  }
+  .pos-app .pos-nav-item:hover .pos-nav-tooltip,
+  .pos-app .pos-nav-item:focus-visible .pos-nav-tooltip {
+    transform: translate(0, -50%);
+  }
+}
