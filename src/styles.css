@@ -1985,3 +1985,27 @@ body::before {
     z-index: 70;
   }
 }
+
+/* Final desktop sticky behavior: the header stays at the viewport top and the sidebar sits directly beneath it. */
+@media (min-width: 1024px) {
+  .pos-app .pos-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 70;
+  }
+
+  .pos-app .pos-nav {
+    position: sticky;
+    top: 4.5rem;
+    align-self: start;
+    height: calc(100dvh - 4.5rem);
+    max-height: calc(100dvh - 4.5rem);
+    margin-block-start: 0;
+    z-index: 60;
+    overflow: visible;
+  }
+
+  .pos-app .pos-nav-list {
+    overflow: visible !important;
+  }
+}
