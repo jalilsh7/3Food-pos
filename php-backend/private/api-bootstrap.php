@@ -195,6 +195,46 @@ function require_role(PDO $pdo, array $roles): array {
 }
 
 
+
+function role_permission_keys(): array { return ['dashboard','pos','orders','menu','stock','customers','reports','site-reports','expenses','sms','users','settings']; }
+function default_role_permissions(string $role): array {
+    if ($role === 'manager') return role_permission_keys();
+    if ($role === 'cashier') return ['pos','orders','customers'];
+    if ($role === 'kitchen') return ['orders'];
+    return [];
+}
+function get_role_permissions(PDO $pdo, string $role): array {
+    $stmt=$pdo->prepare('SELECT permission_key FROM app_role_permissions WHERE role=? AND is_enabled=1');
+    $stmt->execute([$role]); $rows=$stmt->fetchAll(PDO::FETCH_COLUMN);
+    if (!$rows) return default_role_permissions($role);
+    $allowed=array_values(array_intersect(role_permission_keys(),array_map('strval',$rows)));
+    if ($role==='manager'&&!in_array('users',$allowed,true)) $allowed[]='users';
+    return $allowed;
+}
+function api_permission_for_path(string $path): ?string {
+    if (preg_match('#^/records/([a-z_]+)$#D',$path,$m)) return [
+        'categories'=>'menu','products'=>'menu','ingredients'=>'stock','customers'=>'customers','discounts'=>'customers',
+        'expenses'=>'expenses','expense_categories'=>'expenses','suppliers'=>'stock','supplier_purchases'=>'stock',
+        'templates'=>'sms','sms_logs'=>'sms','settings'=>'settings',
+    ][$m[1]]??null;
+    if (preg_match('#^/products/[^/]+/stock$#D',$path)||preg_match('#^/ingredients/[^/]+/stock$#D',$path)) return 'stock';
+    if (str_starts_with($path,'/orders')) return 'orders';
+    if (str_starts_with($path,'/reports')) return 'reports';
+    if (str_starts_with($path,'/users')) return 'users';
+    if (str_starts_with($path,'/appearance')||str_starts_with($path,'/terminal')) return 'settings';
+    if (str_starts_with($path,'/suppliers')||str_starts_with($path,'/ingredients')) return 'stock';
+    if (str_starts_with($path,'/products')) return 'menu';
+    if (str_starts_with($path,'/sms')||str_starts_with($path,'/birthday-sms')) return 'sms';
+    if (str_starts_with($path,'/woocommerce')) return str_contains($path,'report')?'site-reports':'settings';
+    if (str_starts_with($path,'/backup')||str_starts_with($path,'/migration')) return 'settings';
+    return null;
+}
+function enforce_api_permission(PDO $pdo, ?array $user, string $path): void {
+    if (!$user) return; $permission=api_permission_for_path($path);
+    if ($permission!==null&&!in_array($permission,get_role_permissions($pdo,(string)$user['role']),true))
+        json_response(['ok'=>false,'error'=>'forbidden_permission','message'=>'این بخش برای حساب کاربری شما مجاز نیست'],403);
+}
+
 function require_terminal_agent(PDO $pdo): array {
     $token = (string)($_SERVER['HTTP_X_TERMINAL_AGENT_TOKEN'] ?? '');
     if (!preg_match('/^[a-f0-9]{64}$/D', $token)) {
