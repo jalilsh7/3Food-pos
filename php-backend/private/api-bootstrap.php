@@ -226,6 +226,7 @@ function get_role_permissions(PDO $pdo, string $role): array {
     }
 }
 function api_permission_for_path(string $path, string $method = 'GET'): ?string {
+    if (str_starts_with($path, '/data-management')) return 'settings';
     if (preg_match('#^/records/([a-z_]+)$#D',$path,$m)) return [
         'categories'=>'menu','products'=>'menu','ingredients'=>'stock','customers'=>'customers','discounts'=>'customers',
         'expenses'=>'expenses','expense_categories'=>'expenses','suppliers'=>'stock','supplier_purchases'=>'stock',
