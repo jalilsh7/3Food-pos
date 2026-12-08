@@ -1934,59 +1934,7 @@ body::before {
 @media (prefers-reduced-motion: reduce) { .pos-app .pos-nav-item, .pos-app .pos-nav-icon, .pos-app .pos-nav-tooltip { transition: none !important; } }
 
 
-/* Sidebar frame: close the top edge cleanly against the header. */
-@media (min-width: 1024px) {
-  .pos-app .pos-nav {
-    border-top: 1px solid var(--color-line);
-    border-top-left-radius: 0.9rem;
-    border-top-right-radius: 0.9rem;
-  }
-  /* RTL sidebar: labels open into the content area on the left. */
-  .pos-app .pos-nav-tooltip {
-    right: calc(100% + 12px);
-    left: auto;
-    transform: translate(-7px, -50%);
-  }
-  .pos-app .pos-nav-item:hover .pos-nav-tooltip,
-  .pos-app .pos-nav-item:focus-visible .pos-nav-tooltip {
-    transform: translate(0, -50%);
-  }
-}
-
-/* Keep the desktop sidebar above workspace content while below the sticky header. */
-@media (min-width: 1024px) {
-  .pos-app .pos-topbar {
-    z-index: 30;
-  }
-  .pos-app .pos-nav {
-    position: sticky;
-    z-index: 20;
-    top: 4.5rem;
-    height: calc(100dvh - 4.5rem);
-    max-height: calc(100dvh - 4.5rem);
-    align-self: start;
-    margin-block-start: 0;
-  }
-  .pos-app .pos-layout {
-    align-items: start;
-  }
-}
-
-/* Let desktop navigation tooltips escape the scroll container and overlay the workspace. */
-@media (min-width: 1024px) {
-  .pos-app .pos-nav {
-    z-index: 60;
-    overflow: visible;
-  }
-  .pos-app .pos-nav-list {
-    overflow: visible !important;
-  }
-  .pos-app .pos-topbar {
-    z-index: 70;
-  }
-}
-
-/* Final desktop sticky behavior: the header stays at the viewport top and the sidebar sits directly beneath it. */
+/* Desktop sidebar layout: one spacing system, aligned with the workspace below the header. */
 @media (min-width: 1024px) {
   .pos-app .pos-topbar {
     position: sticky;
@@ -2001,24 +1949,50 @@ body::before {
     height: calc(100dvh - 4.5rem);
     max-height: calc(100dvh - 4.5rem);
     margin-block-start: 0;
-    z-index: 60;
+    box-sizing: border-box;
+    padding: 0.55rem 0.45rem 0.8rem;
     overflow: visible;
+    z-index: 60;
+    border-top: 1px solid var(--color-line);
+    border-top-left-radius: 0.9rem;
+    border-top-right-radius: 0.9rem;
   }
 
   .pos-app .pos-nav-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0 0.65rem;
     overflow: visible !important;
   }
-}
 
-/* Align the sidebar frame and its first navigation item exactly with the workspace content. */
-@media (min-width: 1024px) {
-  .pos-app .pos-nav {
-    top: 4rem;
-    height: calc(100dvh - 4rem);
-    max-height: calc(100dvh - 4rem);
+  .pos-app .pos-nav-item {
+    box-sizing: border-box;
+    flex: 0 0 50px;
+    width: 50px;
+    min-width: 50px;
+    height: 50px;
+    min-height: 50px;
+    padding: 0;
   }
 
-  .pos-app .pos-nav-list {
-    padding-top: 0;
+  .pos-app .pos-nav-icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  /* RTL tooltips open toward the workspace without affecting menu spacing. */
+  .pos-app .pos-nav-tooltip {
+    right: calc(100% + 12px);
+    left: auto;
+    transform: translate(-7px, -50%);
+  }
+
+  .pos-app .pos-nav-item:hover .pos-nav-tooltip,
+  .pos-app .pos-nav-item:focus-visible .pos-nav-tooltip {
+    transform: translate(0, -50%);
   }
 }
