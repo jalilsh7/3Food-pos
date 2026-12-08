@@ -6,7 +6,7 @@ using System.Runtime.Loader;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-const string Version = "0.1.0";
+const string Version = "0.2.0";
 var configPath = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(AppContext.BaseDirectory, "terminal-agent.json");
 if (!File.Exists(configPath)) {
     Console.Error.WriteLine("terminal-agent.json was not found. Copy terminal-agent.example.json and set the token.");
@@ -23,7 +23,10 @@ if (config is null || !Uri.TryCreate(config.ApiBaseUrl, UriKind.Absolute, out va
 using var client = new HttpClient { BaseAddress = new Uri(apiUri.ToString().TrimEnd('/') + "/"), Timeout = TimeSpan.FromSeconds(20) };
 client.DefaultRequestHeaders.Add("X-Terminal-Agent-Token", config.Token);
 client.DefaultRequestHeaders.Add("X-Terminal-Agent-Version", Version);
-var drivers = LoadDrivers(Path.Combine(AppContext.BaseDirectory, "drivers"));
+var driversDirectory = Path.Combine(AppContext.BaseDirectory, "drivers");
+var drivers = LoadDrivers(driversDirectory);
+if (File.Exists(Path.Combine(driversDirectory, "SSP1126.PcPos.dll")))
+    drivers["sep_ssp1126"] = new SepSsp1126Driver(driversDirectory);
 Console.WriteLine($"3Food POS terminal agent {Version}; loaded {drivers.Count} driver(s). Press Ctrl+C to stop.");
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
@@ -90,6 +93,8 @@ static Dictionary<string, ITerminalDriver> LoadDrivers(string directory) {
     var drivers = new Dictionary<string, ITerminalDriver>(StringComparer.OrdinalIgnoreCase);
     if (!Directory.Exists(directory)) return drivers;
     foreach (var file in Directory.EnumerateFiles(directory, "*.dll")) {
+        if (Path.GetFileName(file).Equals("SSP1126.PcPos.dll", StringComparison.OrdinalIgnoreCase) ||
+            Path.GetFileName(file).Equals("Sep.Logger.dll", StringComparison.OrdinalIgnoreCase)) continue;
         try {
             var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.GetFullPath(file));
             foreach (var type in assembly.GetTypes().Where(t => !t.IsAbstract && !t.IsInterface && typeof(ITerminalDriver).IsAssignableFrom(t))) {
