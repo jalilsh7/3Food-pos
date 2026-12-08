@@ -16,7 +16,7 @@ export function TerminalSettingsPanel() {
   const [model,setModel]=useState("");
   const [driverCode,setDriverCode]=useState("unconfigured");
   const [host,setHost]=useState("192.168.1.100");
-  const [port,setPort]=useState("5000");
+  const [port,setPort]=useState("1197");
   const [connection,setConnection]=useState<"lan"|"wifi">("lan");
   const [connectionMode,setConnectionMode]=useState<"lan_ssp1126"|"central_pcpos">("lan_ssp1126");
   const [isDefault,setIsDefault]=useState(false);
@@ -52,7 +52,7 @@ export function TerminalSettingsPanel() {
   function cancelEdit(){
     setEditingTerminalId(null);setTerminalName("کارتخوان اصلی");setLocalKey("terminal-1");
     setProvider("unknown");setModel("");setDriverCode("unconfigured");setHost("192.168.1.100");
-    setPort("5000");setConnection("lan");setConnectionMode("lan_ssp1126");setIsDefault(false);
+    setPort("1197");setConnection("lan");setConnectionMode("lan_ssp1126");setIsDefault(false);
     setNote("ویرایش لغو شد.");
   }
   async function saveTerminal(){
@@ -78,7 +78,7 @@ export function TerminalSettingsPanel() {
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="کامپیوتر صندوق"><select className={inputCls} value={agentId} onChange={e=>setAgentId(e.target.value)}><option value="">انتخاب کنید</option>{agents.filter(a=>Boolean(a.enabled)).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
         <Field label="نام کارتخوان"><input className={inputCls} value={terminalName} onChange={e=>setTerminalName(e.target.value)}/></Field>
-        <Field label="شرکت پرداخت"><select className={inputCls} value={provider} onChange={e=>setProvider(e.target.value)}><option value="unknown">نامشخص</option><option value="behpardakht">به‌پرداخت ملت</option><option value="sep">پرداخت الکترونیک سامان‌کیش (سپ)</option><option value="iran_kish">ایران‌کیش</option><option value="asan_pardakht">آسان پرداخت</option><option value="pasargad">پاسارگاد</option><option value="parsian">پارسیان</option><option value="other">سایر</option></select></Field>
+        <Field label="شرکت پرداخت"><select className={inputCls} value={provider} onChange={e=>{const value=e.target.value;setProvider(value);if(value==="sep"){setDriverCode("sep_ssp1126");setPort("1197");setConnectionMode("lan_ssp1126");}}}><option value="unknown">نامشخص</option><option value="behpardakht">به‌پرداخت ملت</option><option value="sep">پرداخت الکترونیک سامان‌کیش (سپ)</option><option value="iran_kish">ایران‌کیش</option><option value="asan_pardakht">آسان پرداخت</option><option value="pasargad">پاسارگاد</option><option value="parsian">پارسیان</option><option value="other">سایر</option></select></Field>
         <Field label="مدل دستگاه"><input className={inputCls} value={model} onChange={e=>setModel(e.target.value)} placeholder="مدل کارتخوان"/></Field>
         <Field label="کد درایور"><input className={inputCls} value={driverCode} onChange={e=>setDriverCode(e.target.value)} placeholder="unconfigured"/></Field>
         {provider==="sep"&&<p className="sm:col-span-2 rounded-lg border border-line bg-bg p-3 text-xs leading-6 text-muted">سامان‌کیش (سپ): مسیر اتصال Central PC-POS باید با مشخصات پذیرنده و مستندات رسمی سپ فعال شود. تا نصب درایور تأییدشده، پرداخت واقعی ارسال نمی‌شود. IP یا پورت را حدس نزنید.</p>}
@@ -87,7 +87,7 @@ export function TerminalSettingsPanel() {
         <Field label="کلید محلی دستگاه"><input className={inputCls} value={localKey} onChange={e=>setLocalKey(e.target.value)} placeholder="terminal-1"/></Field>
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={isDefault} onChange={e=>setIsDefault(e.target.checked)}/> انتخاب به‌عنوان کارتخوان پیش‌فرض</label>
-      <div className="rounded-lg bg-bg p-3 text-xs leading-6 text-muted">کد درایور باید دقیقاً با افزونه معتبر نصب‌شده روی عامل محلی مطابقت داشته باشد. تا زمانی که درایور رسمی و تأییدشده نصب نشده، مقدار را «unconfigured» نگه دارید؛ واردکردن IP یا کد دلخواه به‌تنهایی اتصال بانکی ایجاد نمی‌کند.</div>
+      <div className="rounded-lg bg-bg p-3 text-xs leading-6 text-muted">برای سامان‌کیش درایور «sep_ssp1126» است و پورت پیش‌فرض SSP1126 برابر 1197 است. فایل‌های SDK باید در پوشه drivers کنار عامل ویندوز قرار بگیرند. برای سایر شرکت‌ها فقط از درایور تأییدشده همان شرکت استفاده کنید.</div>
       <div className="flex flex-wrap gap-2"><Btn onClick={()=>void saveTerminal()} disabled={busy||!agentId||!terminalName.trim()||!localKey.trim()||(connectionMode==="lan_ssp1126"&&(!host.trim()||!Number.isInteger(Number(port))||Number(port)<1||Number(port)>65535))}>{editingTerminalId?"ذخیره تغییرات کارتخوان":"ذخیره کارتخوان"}</Btn>{editingTerminalId?<Btn tone="ghost" onClick={cancelEdit} disabled={busy}>لغو ویرایش</Btn>:null}</div>
       {terminals.length?<div className="space-y-2">{terminals.map(t=><div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface p-3"><div><p className="text-sm font-medium">{t.name}</p><p className="text-xs text-muted" dir="ltr">{t.connection_mode==="central_pcpos"?"Central PC-POS":`${t.host??"—"}:${t.port??"—"}`} · {t.provider_code??"unknown"} · {t.driver_code??"unconfigured"}</p><p className="text-xs text-muted">{t.enabled?"فعال":"غیرفعال"}{t.is_default?" · پیش‌فرض":""} · {t.agent_name??""}</p></div><div className="flex gap-2">{t.agent_enabled?<Btn tone="ghost" onClick={()=>startEdit(t)} disabled={busy}>ویرایش</Btn>:null}{t.enabled?<Btn tone="ghost" onClick={()=>void disableTerminal(t.id)} disabled={busy}>غیرفعال‌سازی</Btn>:null}</div></div>)}</div>:null}
     </div>
