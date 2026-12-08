@@ -7,6 +7,8 @@ internal static class Program {
     private static string driversDirectory = AppDomain.CurrentDomain.BaseDirectory;
 
     private static int Main(string[] args) {
+        Console.WriteLine("SSP1126_INSPECT_BUILD=2026-12-08-r2");
+        Console.WriteLine("BRIDGE_BASE_DIRECTORY: " + driversDirectory);
         if (args.Length != 1 || !String.Equals(args[0], "inspect", StringComparison.OrdinalIgnoreCase)) {
             Console.WriteLine("این ابزار فعلاً فقط برای بررسی غیرمالی SDK است.");
             Console.WriteLine("Usage: Ssp1126Bridge.exe inspect");
@@ -53,7 +55,7 @@ internal static class Program {
             Console.WriteLine("INSPECTION_ONLY: no terminal connection and no payment command was sent.");
             return 0;
         } catch (Exception ex) {
-            Console.Error.WriteLine("SDK_INSPECTION_FAILED: " + Safe(ex.Message));
+            Console.Error.WriteLine("SDK_INSPECTION_FAILED: " + Safe(ex.ToString()));
             return 4;
         }
     }
