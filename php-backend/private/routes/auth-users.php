@@ -150,8 +150,11 @@ if ($path === '/role-permissions' && $method === 'POST') {
     $actor=require_role($pdo,['manager']); require_csrf(); $body=request_json();
     $role=(string)($body['role']??''); $permissions=$body['permissions']??null;
     if (!in_array($role,['manager','cashier','kitchen'],true)||!is_array($permissions)) json_response(['ok'=>false,'error'=>'invalid_permissions','message'=>'نقش یا فهرست دسترسی‌ها معتبر نیست'],422);
-    $valid=role_permission_keys();
-    foreach($permissions as $permission) if(!is_string($permission)||!in_array($permission,$valid,true)) json_response(['ok'=>false,'error'=>'invalid_permission_key'],422);
+    $valid=role_permission_keys(); $roleCeiling=role_permission_ceiling($role);
+    foreach($permissions as $permission) {
+        if(!is_string($permission)||!in_array($permission,$valid,true)) json_response(['ok'=>false,'error'=>'invalid_permission_key'],422);
+        if(!in_array($permission,$roleCeiling,true)) json_response(['ok'=>false,'error'=>'permission_not_assignable','message'=>'این بخش برای نقش انتخاب‌شده قابل تخصیص نیست'],422);
+    }
     $permissions=array_values(array_unique($permissions));
     if($role!=='manager' && array_intersect(['users','settings','sms'],$permissions)) json_response(['ok'=>false,'error'=>'manager_only_permission','message'=>'دسترسی کاربران، تنظیمات و پیامک فقط برای نقش مدیر فعال می‌شود'],422);
     if($role==='manager'&&!in_array('users',$permissions,true))$permissions[]='users';
