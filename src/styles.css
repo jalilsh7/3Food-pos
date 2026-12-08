@@ -2010,15 +2010,15 @@ body::before {
   }
 }
 
-/* Add breathing room between the sticky header, sidebar frame, and its first item. */
+/* Align the sidebar frame and its first navigation item exactly with the workspace content. */
 @media (min-width: 1024px) {
   .pos-app .pos-nav {
-    top: calc(4.5rem + 0.75rem);
-    height: calc(100dvh - 5.25rem);
-    max-height: calc(100dvh - 5.25rem);
+    top: 4rem;
+    height: calc(100dvh - 4rem);
+    max-height: calc(100dvh - 4rem);
   }
 
   .pos-app .pos-nav-list {
-    padding-top: 1rem;
+    padding-top: 0;
   }
 }
