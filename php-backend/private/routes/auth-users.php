@@ -91,6 +91,7 @@ if ($method === 'GET' && $path === '/auth/me') {
         'id' => (int)$user['id'], 'username' => (string)$user['username'],
         'display_name' => (string)$user['display_name'], 'role' => (string)$user['role'],
         'must_change_password' => (bool)$user['must_change_password'],
+        'permissions' => get_role_permissions($pdo, (string)$user['role']),
     ], 'csrf_token' => csrf_token()]);
 }
 
@@ -137,6 +138,28 @@ if ($method === 'POST' && $path === '/auth/change-password') {
     $_SESSION['last_seen'] = time();
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
     json_response(['ok' => true, 'csrf_token' => $_SESSION['csrf']]);
+}
+
+if ($path === '/role-permissions' && $method === 'GET') {
+    require_role($pdo, ['manager']);
+    $result=[]; foreach (['manager','cashier','kitchen'] as $role) $result[$role]=get_role_permissions($pdo,$role);
+    json_response(['ok'=>true,'permissions'=>$result,'keys'=>role_permission_keys()]);
+}
+if ($path === '/role-permissions' && $method === 'POST') {
+    $actor=require_role($pdo,['manager']); require_csrf(); $body=request_json();
+    $role=(string)($body['role']??''); $permissions=$body['permissions']??null;
+    if (!in_array($role,['manager','cashier','kitchen'],true)||!is_array($permissions)) json_response(['ok'=>false,'error'=>'invalid_permissions','message'=>'نقش یا فهرست دسترسی‌ها معتبر نیست'],422);
+    $valid=role_permission_keys();
+    foreach($permissions as $permission) if(!is_string($permission)||!in_array($permission,$valid,true)) json_response(['ok'=>false,'error'=>'invalid_permission_key'],422);
+    $permissions=array_values(array_unique($permissions));
+    if($role==='manager'&&!in_array('users',$permissions,true))$permissions[]='users';
+    try {
+        $pdo->beginTransaction(); $pdo->prepare('DELETE FROM app_role_permissions WHERE role=?')->execute([$role]);
+        $insert=$pdo->prepare('INSERT INTO app_role_permissions (role,permission_key,is_enabled) VALUES (?, ?, 1)');
+        foreach($permissions as $permission)$insert->execute([$role,$permission]);
+        audit($pdo,(int)$actor['id'],'role_permissions_updated','role',$role,['permissions'=>$permissions]);
+        $pdo->commit(); json_response(['ok'=>true,'role'=>$role,'permissions'=>get_role_permissions($pdo,$role)]);
+    } catch(Throwable $e) { if($pdo->inTransaction())$pdo->rollBack(); error_log('[3Food POS] Role permissions update failed: '.$e->getMessage()); json_response(['ok'=>false,'error'=>'permissions_save_failed','message'=>'ذخیره دسترسی‌ها انجام نشد'],500); }
 }
 
 if ($method === 'GET' && $path === '/users') {
