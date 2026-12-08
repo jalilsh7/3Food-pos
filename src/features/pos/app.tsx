@@ -153,8 +153,10 @@ export function GrillApp() {
       try {
         const result = await phpApi.bootstrap<ServerBootstrap>();
         if (active) {
+          const permissionsChanged = !!result.user?.permissions && JSON.stringify(result.user.permissions) !== JSON.stringify(user.permissions ?? []);
+          if (permissionsChanged) resetPosForRole(user.role);
           hydratePosFromServer(result.data, result.next_order, user.role);
-          if (result.user?.permissions && JSON.stringify(result.user.permissions) !== JSON.stringify(user.permissions ?? [])) {
+          if (permissionsChanged && result.user?.permissions) {
             setUser((current) => current ? { ...current, permissions: result.user.permissions } : current);
           }
           setSessionError("");
