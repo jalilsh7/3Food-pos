@@ -25,8 +25,7 @@ client.DefaultRequestHeaders.Add("X-Terminal-Agent-Token", config.Token);
 client.DefaultRequestHeaders.Add("X-Terminal-Agent-Version", Version);
 var driversDirectory = Path.Combine(AppContext.BaseDirectory, "drivers");
 var drivers = LoadDrivers(driversDirectory);
-if (File.Exists(Path.Combine(driversDirectory, "SSP1126.PcPos.dll")))
-    drivers["sep_ssp1126"] = new SepSsp1126Driver(driversDirectory);
+drivers["sep_ssp1126"] = new SepSsp1126Driver(driversDirectory);
 Console.WriteLine($"3Food POS terminal agent {Version}; loaded {drivers.Count} driver(s). Press Ctrl+C to stop.");
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
