@@ -156,8 +156,8 @@ if ($path === '/role-permissions' && $method === 'POST') {
     if($role==='manager'&&!in_array('users',$permissions,true))$permissions[]='users';
     try {
         $pdo->beginTransaction(); $pdo->prepare('DELETE FROM app_role_permissions WHERE role=?')->execute([$role]);
-        $insert=$pdo->prepare('INSERT INTO app_role_permissions (role,permission_key,is_enabled) VALUES (?, ?, 1)');
-        foreach($permissions as $permission)$insert->execute([$role,$permission]);
+        $insert=$pdo->prepare('INSERT INTO app_role_permissions (role,permission_key,is_enabled) VALUES (?, ?, ?)');
+        foreach(role_permission_keys() as $permission)$insert->execute([$role,$permission,in_array($permission,$permissions,true)?1:0]);
         audit($pdo,(int)$actor['id'],'role_permissions_updated','role',$role,['permissions'=>$permissions]);
         $pdo->commit(); json_response(['ok'=>true,'role'=>$role,'permissions'=>get_role_permissions($pdo,$role)]);
     } catch(Throwable $e) { if($pdo->inTransaction())$pdo->rollBack(); error_log('[3Food POS] Role permissions update failed: '.$e->getMessage()); json_response(['ok'=>false,'error'=>'permissions_save_failed','message'=>'ذخیره دسترسی‌ها انجام نشد'],500); }
