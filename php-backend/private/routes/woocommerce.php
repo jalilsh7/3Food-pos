@@ -4,7 +4,9 @@ require_once dirname(__DIR__) . '/services/woocommerce-sync.php';
 
 // WooCommerce API route handlers.
 if ($path === '/woocommerce/settings' && $method === 'GET') {
-    require_role($pdo,['manager']);
+    $viewer=require_user($pdo);
+    $viewerPermissions=get_role_permissions($pdo,(string)$viewer['role']);
+    if (!in_array('settings',$viewerPermissions,true) && !in_array('site-reports',$viewerPermissions,true)) json_response(['ok'=>false,'error'=>'forbidden_permission','message'=>'دسترسی به تنظیمات اتصال فعال نیست'],403);
     $cfg=threefood_wc_read($pdo,(string)$config['app_key']);
     $configured=!empty($cfg['url'])&&!empty($cfg['key'])&&!empty($cfg['secret']);
     $status=threefood_wc_connection_status_read($pdo);
