@@ -12,7 +12,10 @@ if ($method === 'GET' && $path === '/backup/export') {
         }
     }
     unset($record);
-    $orders = $pdo->query('SELECT id, order_number, status, idempotency_key, request_hash, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, points_used, points_earned, discount_code, items, totals, note, created_by, created_at, updated_at FROM pos_orders ORDER BY id')->fetchAll();
+    $archivedRecords = $pdo->query('SELECT resource, record_id, payload, original_updated_by, original_created_at, original_updated_at, archived_at FROM pos_data_archive ORDER BY resource, record_id')->fetchAll();
+    foreach ($archivedRecords as &$archivedRecord) $archivedRecord['payload'] = json_decode((string)$archivedRecord['payload'], true) ?: [];
+    unset($archivedRecord);
+    $orders = $pdo->query('SELECT id, order_number, status, idempotency_key, request_hash, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, points_used, points_earned, discount_code, items, totals, note, created_by, created_at, updated_at, archived_at FROM pos_orders ORDER BY id')->fetchAll();
     foreach ($orders as &$order) {
         $order['items'] = json_decode((string)$order['items'], true) ?: [];
         $order['totals'] = json_decode((string)$order['totals'], true) ?: [];
@@ -35,6 +38,7 @@ if ($method === 'GET' && $path === '/backup/export') {
         'version' => 1,
         'exported_at' => gmdate('c'),
         'records' => $records,
+        'archived_records' => $archivedRecords,
         'orders' => $orders,
         'order_effects' => $effects,
         'discount_redemptions' => $redemptions,
@@ -61,6 +65,8 @@ if ($method === 'POST' && $path === '/backup/restore') {
             json_response(['ok' => false, 'error' => 'invalid_backup_structure'], 422);
         }
     }
+    if (!isset($backup['archived_records'])) $backup['archived_records'] = [];
+    if (!is_array($backup['archived_records'])) json_response(['ok' => false, 'error' => 'invalid_backup_structure'], 422);
     foreach(['terminal_agents','payment_terminals','terminal_payments'] as $optionalKey){
         if(!isset($backup[$optionalKey])) $backup[$optionalKey]=[];
         if(!is_array($backup[$optionalKey])) json_response(['ok'=>false,'error'=>'invalid_backup_structure'],422);
@@ -77,13 +83,14 @@ if ($method === 'POST' && $path === '/backup/restore') {
         // Lock the empty/current key ranges too, preventing concurrent POS writes
         // from slipping in after the empty-database check but before restoration.
         $pdo->query('SELECT id FROM pos_records FOR UPDATE')->fetchAll();
+        $pdo->query('SELECT archive_id FROM pos_data_archive FOR UPDATE')->fetchAll();
         $pdo->query('SELECT id FROM pos_orders FOR UPDATE')->fetchAll();
         $pdo->query('SELECT id FROM pos_order_effects FOR UPDATE')->fetchAll();
         $pdo->query('SELECT id FROM pos_discount_redemptions FOR UPDATE')->fetchAll();
         $pdo->query('SELECT id FROM app_terminal_agents FOR UPDATE')->fetchAll();
         $pdo->query('SELECT id FROM pos_payment_terminals FOR UPDATE')->fetchAll();
         $pdo->query('SELECT id FROM pos_terminal_payments FOR UPDATE')->fetchAll();
-        $occupied = (int)$pdo->query('SELECT (SELECT COUNT(*) FROM pos_records) + (SELECT COUNT(*) FROM pos_orders) + (SELECT COUNT(*) FROM pos_order_effects) + (SELECT COUNT(*) FROM pos_discount_redemptions) + (SELECT COUNT(*) FROM app_terminal_agents) + (SELECT COUNT(*) FROM pos_payment_terminals) + (SELECT COUNT(*) FROM pos_terminal_payments)')->fetchColumn();
+        $occupied = (int)$pdo->query('SELECT (SELECT COUNT(*) FROM pos_records) + (SELECT COUNT(*) FROM pos_data_archive) + (SELECT COUNT(*) FROM pos_orders) + (SELECT COUNT(*) FROM pos_order_effects) + (SELECT COUNT(*) FROM pos_discount_redemptions) + (SELECT COUNT(*) FROM app_terminal_agents) + (SELECT COUNT(*) FROM pos_payment_terminals) + (SELECT COUNT(*) FROM pos_terminal_payments)')->fetchColumn();
         if ($occupied !== 0) {
             $pdo->rollBack();
             json_response(['ok' => false, 'error' => 'restore_requires_empty_pos', 'message' => 'بازیابی فقط روی دیتابیس عملیاتی خالی انجام می‌شود؛ ابتدا از اطلاعات فعلی پشتیبان بگیرید و دیتابیس مقصد خالی باشد'], 409);
@@ -100,7 +107,16 @@ if ($method === 'POST' && $path === '/backup/restore') {
             if (strlen($payload) > 262144) throw new InvalidArgumentException('Backup record too large');
             $insertRecord->execute([$record['id'], $record['resource'], $payload, null]);
         }
-        $insertOrder = $pdo->prepare('INSERT INTO pos_orders (id, order_number, status, idempotency_key, request_hash, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, points_used, points_earned, discount_code, items, totals, note, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $insertArchivedRecord = $pdo->prepare('INSERT INTO pos_data_archive (resource,record_id,payload,original_updated_by,original_created_at,original_updated_at,archived_by,archived_at) VALUES (?,?,?,?,?,?,?,?)');
+        foreach ($backup['archived_records'] as $record) {
+            if (!is_array($record) || !in_array($record['resource'] ?? '', $allowedResources, true) ||
+                !is_string($record['record_id'] ?? null) || !preg_match('/^[A-Za-z0-9_-]{1,100}$/D', $record['record_id']) ||
+                !is_array($record['payload'] ?? null)) throw new InvalidArgumentException('Invalid archived backup record');
+            $payload = json_encode($record['payload'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            if (strlen($payload) > 262144) throw new InvalidArgumentException('Archived backup record too large');
+            $insertArchivedRecord->execute([$record['resource'],$record['record_id'],$payload,null,$record['original_created_at']??null,$record['original_updated_at']??null,(int)$actor['id'],$record['archived_at']??gmdate('Y-m-d H:i:s')]);
+        }
+        $insertOrder = $pdo->prepare('INSERT INTO pos_orders (id, order_number, status, idempotency_key, request_hash, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, points_used, points_earned, discount_code, items, totals, note, created_by, created_at, updated_at, archived_at, archived_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $orderIds = [];
         foreach ($backup['orders'] as $order) {
             if (!is_array($order) || !is_numeric($order['id'] ?? null) || (int)$order['id'] < 1 ||
@@ -116,7 +132,7 @@ if ($method === 'POST' && $path === '/backup/restore') {
                 $order['customer_id'] ?? null, $order['customer_name'] ?? null, $order['customer_phone'] ?? null,
                 $order['guest_name'] ?? null, $order['guest_phone'] ?? null, $order['payment_method'] ?? 'cash',
                 (int)($order['points_used'] ?? 0), (int)($order['points_earned'] ?? 0), $order['discount_code'] ?? null,
-                $items, $totals, $order['note'] ?? null, (int)$actor['id'], $order['created_at'] ?? gmdate('Y-m-d H:i:s'), $order['updated_at'] ?? gmdate('Y-m-d H:i:s')]);
+                $items, $totals, $order['note'] ?? null, (int)$actor['id'], $order['created_at'] ?? gmdate('Y-m-d H:i:s'), $order['updated_at'] ?? gmdate('Y-m-d H:i:s'), $order['archived_at'] ?? null, !empty($order['archived_at']) ? (int)$actor['id'] : null]);
         }
         $insertEffect = $pdo->prepare('INSERT INTO pos_order_effects (order_id, effect_type, resource_id, quantity, points_spent, points_earned, money_delta, visits_delta, reversed_at, reversed_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)');
         foreach ($backup['order_effects'] as $effect) {
