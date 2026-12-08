@@ -17,7 +17,7 @@ if ($method === 'GET' && $path === '/bootstrap') {
             $marker->execute(['{"seeded":true}', (int)$user['id']]);
         }
     }
-    $permissions=get_role_permissions($pdo,(string)$user['role']); $resources=['settings'];
+    $permissions=get_role_permissions($pdo,(string)$user['role']); $resources=(in_array('settings',$permissions,true)||in_array('pos',$permissions,true)||in_array('orders',$permissions,true))?['settings']:[];
     if(in_array('menu',$permissions,true)||in_array('pos',$permissions,true))$resources=array_merge($resources,['categories','products']);
     if(in_array('stock',$permissions,true)||in_array('pos',$permissions,true))$resources[]='ingredients';
     if(in_array('customers',$permissions,true)||in_array('pos',$permissions,true))$resources=array_merge($resources,['customers','discounts']);
@@ -96,7 +96,7 @@ if ($method === 'GET' && $path === '/bootstrap') {
         $result = ['settings' => $result['settings'], 'orders' => $result['orders']];
     }
     $counter = (int)$pdo->query("SELECT counter_value FROM pos_counters WHERE counter_key = 'order_number'")->fetchColumn();
-    json_response(['ok' => true, 'data' => $result, 'next_order' => $counter + 1, 'user' => ['id' => (int)$user['id'], 'username' => $user['username'], 'display_name' => $user['display_name'], 'role' => $user['role']]]);
+    json_response(['ok' => true, 'data' => $result, 'next_order' => $counter + 1, 'user' => ['id' => (int)$user['id'], 'username' => $user['username'], 'display_name' => $user['display_name'], 'role' => $user['role'], 'permissions' => $permissions]]);
 }
 
 
