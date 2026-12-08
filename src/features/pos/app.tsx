@@ -264,7 +264,7 @@ function PosWorkspace({ allowed, view, setView, role, sessionError }: { allowed:
     return (
       <button key={n.id} type="button" aria-label={n.label} aria-current={on ? "page" : undefined} onClick={() => setView(n.id)} className={`pos-nav-item group relative inline-flex w-full min-w-0 items-center justify-center rounded-xl text-sm font-semibold ${on ? "is-active" : ""}`}>
         <span className="pos-nav-icon grid h-10 w-10 shrink-0 place-items-center rounded-lg"><Icon size={21} strokeWidth={1.9} /></span>
-        <span aria-hidden="true" className="pos-nav-tooltip pointer-events-none absolute left-[calc(100%+12px)] top-1/2 z-[80] whitespace-nowrap rounded-lg border border-line bg-surface px-3 py-2 text-xs font-bold text-ink">{n.label}</span>
+        <span aria-hidden="true" className="pos-nav-tooltip pointer-events-none absolute right-[calc(100%+12px)] top-1/2 z-[80] whitespace-nowrap rounded-lg border border-line bg-surface px-3 py-2 text-xs font-bold text-ink">{n.label}</span>
       </button>
     );
   };
