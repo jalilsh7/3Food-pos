@@ -69,9 +69,11 @@ if (str_starts_with($path, '/data-management')) {
                     }
                     $archived=$pdo->prepare('SELECT archived_at FROM pos_orders WHERE id=?');
                     $archived->execute([$id]);
-                    if ($archived->fetchColumn()===false) { $pdo->rollBack(); json_response(['ok'=>false,'error'=>'order_not_archived','message'=>'ابتدا فاکتور را آرشیو کنید'],409); }
+                     $archivedAt=$archived->fetchColumn();
+                    if ($archivedAt===false || $archivedAt===null) { $pdo->rollBack(); json_response(['ok'=>false,'error'=>'order_not_archived','message'=>'ابتدا فاکتور را آرشیو کنید'],409); }
                     $delete=$pdo->prepare('DELETE FROM pos_orders WHERE id=? AND archived_at IS NOT NULL');
                     $delete->execute([$id]);
+                    if ($delete->rowCount()!==1) { $pdo->rollBack(); json_response(['ok'=>false,'error'=>'order_delete_failed','message'=>'حذف فاکتور انجام نشد'],409); }
                     audit($pdo,(int)$actor['id'],'order_permanently_deleted','order',$id,['backup_required'=>true]);
                 }
             } else {
