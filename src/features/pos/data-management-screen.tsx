@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Archive, Download, RotateCcw, Trash2 } from "lucide-react";
 import { Btn, Card, Empty, PageHeading } from "./bits";
 import { phpApi } from "@/lib/api/php-client";
@@ -25,7 +25,7 @@ function downloadJsonBackup(backup: unknown) {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 export function DataManagementScreen() {
@@ -43,7 +43,7 @@ export function DataManagementScreen() {
     return expenses as unknown as Record<string, unknown>[];
   }, [resource, orders, customers, expenses]);
 
-  async function loadArchive() {
+  const loadArchive = useCallback(async () => {
     try {
       const result = await phpApi.listDataArchive(resource);
       setArchived(result.items ?? []);
@@ -51,9 +51,9 @@ export function DataManagementScreen() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "دریافت آرشیو انجام نشد");
     }
-  }
+  }, [resource]);
 
-  useEffect(() => { void loadArchive(); }, [resource]);
+  useEffect(() => { void loadArchive(); }, [loadArchive]);
 
   async function refreshPos() {
     const snapshot = await phpApi.bootstrap<ServerBootstrap>();
