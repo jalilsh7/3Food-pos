@@ -49,7 +49,7 @@ if ($method === 'GET' && $path === '/bootstrap') {
             return $value;
         }, $q->fetchAll());
     }
-    $orders=(in_array('orders',$permissions,true)||in_array('dashboard',$permissions,true)||in_array('reports',$permissions,true))
+    $orders=in_array('orders',$permissions,true)
         ? $pdo->query('SELECT id, order_number, status, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, points_used, points_earned, discount_code, items, totals, note, created_at, updated_at FROM pos_orders ORDER BY id DESC')->fetchAll()
         : [];
     foreach ($orders as &$order) {
