@@ -525,6 +525,31 @@ try {
     $managerUsers = api('GET', '/api/v1/users');
     check($managerUsers['status'] === 200 && count($managerUsers['json']['users'] ?? []) === 3, 'manager can list users');
 
+    $rolePermissionState = api('GET', '/api/v1/role-permissions');
+    check($rolePermissionState['status'] === 200, 'manager can read role permissions');
+    check(in_array('users', $rolePermissionState['json']['permissions']['manager'] ?? [], true), 'manager always retains user-management access');
+    $invalidCashierGrant = api('POST', '/api/v1/role-permissions', [
+        'role' => 'cashier', 'permissions' => ['dashboard'],
+    ], csrf_headers());
+    check($invalidCashierGrant['status'] === 422, 'server rejects permissions outside the cashier role ceiling');
+    $cashierLimitedAccess = api('POST', '/api/v1/role-permissions', [
+        'role' => 'cashier', 'permissions' => ['orders'],
+    ], csrf_headers());
+    check($cashierLimitedAccess['status'] === 200 && ($cashierLimitedAccess['json']['permissions'] ?? []) === ['orders'], 'manager can restrict cashier to selected authorized sections');
+    $cashierDefaultAccess = api('POST', '/api/v1/role-permissions', [
+        'role' => 'cashier', 'permissions' => ['pos', 'orders', 'customers'],
+    ], csrf_headers());
+    check($cashierDefaultAccess['status'] === 200 && count($cashierDefaultAccess['json']['permissions'] ?? []) === 3, 'manager can restore cashier permissions');
+    $managerPermissionKeys = $rolePermissionState['json']['keys'] ?? [];
+    $managerWithoutUsers = api('POST', '/api/v1/role-permissions', [
+        'role' => 'manager', 'permissions' => array_values(array_diff($managerPermissionKeys, ['users'])),
+    ], csrf_headers());
+    check($managerWithoutUsers['status'] === 200 && in_array('users', $managerWithoutUsers['json']['permissions'] ?? [], true), 'manager cannot lock itself out of user management');
+    $managerFullAccess = api('POST', '/api/v1/role-permissions', [
+        'role' => 'manager', 'permissions' => $managerPermissionKeys,
+    ], csrf_headers());
+    check($managerFullAccess['status'] === 200, 'manager permissions can be restored after lockout protection test');
+
     $settingsWrite = api('POST', '/api/v1/records/settings', [
         'item' => [
             'id' => 'main',
