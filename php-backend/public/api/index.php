@@ -61,7 +61,7 @@ if ($sessionUser && $sessionUser['must_change_password'] &&
 require_once dirname(__DIR__, 2) . '/private/routes/terminals.php';
 if ($method === 'GET' && $path === '/preflight') {
     $requiredTables = [
-        'app_users', 'app_login_attempts', 'app_audit_logs', 'app_install_state', 'app_appearance_settings',
+        'app_users', 'app_login_attempts', 'app_audit_logs', 'app_install_state', 'app_appearance_settings', 'app_role_permissions',
         'pos_records', 'pos_counters', 'pos_orders', 'pos_order_effects',
         'pos_discount_redemptions', 'app_terminal_agents', 'pos_payment_terminals', 'pos_terminal_payments',
     ];
