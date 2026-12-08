@@ -234,12 +234,14 @@ type SmsGatewayForm = {
   username: string;
   apiKey: string;
   sender: string;
+  fromSupportOne: string;
+  fromSupportTwo: string;
   inboxLocation: string;
   inboxFrom: string;
 };
 
 function SmsGatewaySettingsPanel() {
-  const [form,setForm]=useState<SmsGatewayForm>({enabled:false,username:"",apiKey:"",sender:"",inboxLocation:"",inboxFrom:""});
+  const [form,setForm]=useState<SmsGatewayForm>({enabled:false,username:"",apiKey:"",sender:"",fromSupportOne:"",fromSupportTwo:"",inboxLocation:"",inboxFrom:""});
   const [hasApiKey,setHasApiKey]=useState(false);
   const [testPhone,setTestPhone]=useState("");
   const [testText,setTestText]=useState("پیام آزمایشی اتصال سامانه فروشگاهی 3Food");
@@ -251,7 +253,7 @@ function SmsGatewaySettingsPanel() {
     let active=true;
     void phpApi.getSmsGatewaySettings().then(result=>{
       if(!active)return;
-      setForm(current=>({...current,enabled:result.enabled,username:result.username,sender:result.sender,inboxLocation:result.inboxLocation,inboxFrom:result.inboxFrom}));
+      setForm(current=>({...current,enabled:result.enabled,username:result.username,sender:result.sender,fromSupportOne:result.fromSupportOne ?? "",fromSupportTwo:result.fromSupportTwo ?? "",inboxLocation:result.inboxLocation,inboxFrom:result.inboxFrom}));
       setHasApiKey(result.hasApiKey);
       setConnectionState(result.enabled ? "saved" : "unknown");
     }).catch(error=>{if(active)setNote(error instanceof Error?error.message:"بارگذاری تنظیمات پیامک انجام نشد.");});
@@ -334,6 +336,8 @@ function SmsGatewaySettingsPanel() {
       </Field>
       <p className="text-xs text-muted sm:col-span-2">تمام درخواست‌های وب‌سرویس ملی‌پیامک، از جمله ارسال معمولی و الگوهای خدماتی، با API Key احراز هویت می‌شوند.</p>
       <Field label="سرشماره اصلی"><input className={inputCls} value={form.sender} onChange={e=>patch({sender:e.target.value})}/></Field>
+      <Field label="سرشماره پشتیبان اول (اختیاری)"><input className={inputCls} value={form.fromSupportOne} onChange={e=>patch({fromSupportOne:e.target.value})}/></Field>
+      <Field label="سرشماره پشتیبان دوم (اختیاری)"><input className={inputCls} value={form.fromSupportTwo} onChange={e=>patch({fromSupportTwo:e.target.value})}/></Field>
       <Field label="شناسه صندوق ورودی (دریافت پاسخ تولد)"><input className={inputCls} inputMode="numeric" value={form.inboxLocation} onChange={e=>patch({inboxLocation:e.target.value})}/></Field>
       <Field label="سرشماره دریافت‌کننده پیامک ورودی"><input className={inputCls} value={form.inboxFrom} onChange={e=>patch({inboxFrom:e.target.value})}/></Field>
       <p className="text-xs text-amber-700 sm:col-span-2">ارسال آزمایشی یک پیامک واقعی است و ممکن است از اعتبار پنل هزینه کسر کند.</p>
