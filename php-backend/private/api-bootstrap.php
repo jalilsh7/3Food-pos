@@ -205,14 +205,25 @@ function role_permission_ceiling(string $role): array {
 }
 function default_role_permissions(string $role): array { return role_permission_ceiling($role); }
 function get_role_permissions(PDO $pdo, string $role): array {
-    $stmt=$pdo->prepare('SELECT permission_key FROM app_role_permissions WHERE role=? AND is_enabled=1');
-    $stmt->execute([$role]); $rows=$stmt->fetchAll(PDO::FETCH_COLUMN);
-    $exists=$pdo->prepare('SELECT COUNT(*) FROM app_role_permissions WHERE role=?');
-    $exists->execute([$role]);
-    if ((int)$exists->fetchColumn()===0) return default_role_permissions($role);
-    $allowed=array_values(array_intersect(role_permission_ceiling($role),array_map('strval',$rows)));
-    if ($role==='manager'&&!in_array('users',$allowed,true)) $allowed[]='users';
-    return $allowed;
+    try {
+        $stmt=$pdo->prepare('SELECT permission_key FROM app_role_permissions WHERE role=? AND is_enabled=1');
+        $stmt->execute([$role]); $rows=$stmt->fetchAll(PDO::FETCH_COLUMN);
+        $exists=$pdo->prepare('SELECT COUNT(*) FROM app_role_permissions WHERE role=?');
+        $exists->execute([$role]);
+        if ((int)$exists->fetchColumn()===0) return default_role_permissions($role);
+        $allowed=array_values(array_intersect(role_permission_ceiling($role),array_map('strval',$rows)));
+        if ($role==='manager'&&!in_array('users',$allowed,true)) $allowed[]='users';
+        return $allowed;
+    } catch (PDOException $e) {
+        // Keep existing installations usable until migration 013 is applied.
+        // Do not hide unrelated database failures.
+        $driverCode=(int)($e->errorInfo[1]??0);
+        if ($e->getCode()==='42S02'||$driverCode===1146) {
+            error_log('[3Food POS] app_role_permissions is missing; using safe role defaults until migration 013 is applied.');
+            return default_role_permissions($role);
+        }
+        throw $e;
+    }
 }
 function api_permission_for_path(string $path, string $method = 'GET'): ?string {
     if (preg_match('#^/records/([a-z_]+)$#D',$path,$m)) return [
