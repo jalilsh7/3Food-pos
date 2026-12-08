@@ -297,8 +297,7 @@ section.rounded-\[var\(--radius-card\)\] {
 }
 .pos-main input[type="checkbox"], .pos-main input[type="radio"] { width: 1rem; height: 1rem; flex: 0 0 auto; }
 .pos-main .fixed.inset-0.bg-ink\/40,
-.pos-main .fixed.inset-0.bg-ink\/50 {  background-color: var(--color-overlay);
-  backdrop-filter: blur(5px);
+.pos-main .fixed.inset-0.bg-ink\/50 {  background-color: var(--color-overlay);  backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
 }
 .pos-logout { box-shadow: 0 2px 8px color-mix(in srgb, var(--color-ink) 4%, transparent); }
@@ -597,8 +596,7 @@ section.rounded-\[var\(--radius-card\)\] {
   min-height: 1.8rem;
   padding: 0.25rem 0.75rem;
   border: 1px solid transparent;  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.72rem;  font-weight: 800;
   white-space: nowrap;
 }
 .order-status-new {
@@ -897,8 +895,7 @@ button.bg-ink:hover {
 .pos-settings-screen > *,
 .pos-sms-screen > *,.pos-users-screen > * { min-width: 0; }
 .pos-customers-screen > .pos-card,
-.pos-reports-screen > .pos-card,
-.pos-expenses-screen > .pos-card,
+.pos-reports-screen > .pos-card,.pos-expenses-screen > .pos-card,
 .pos-settings-screen > .pos-card,
 .pos-sms-screen > .pos-card,
 .pos-users-screen > .pos-card { overflow-wrap: anywhere; }
@@ -1197,8 +1194,7 @@ button.bg-ink:hover {
 [data-theme="dark"] .pos-nav-item { color: #c4d0c8; }[data-theme="dark"] .pos-nav-item > span:first-child { background: #25352c; color: #c4d0c8; }
 [data-theme="dark"] .pos-nav-item.is-active {
   color: #f4f8f4;
-  background: #293a30;
-  border-color: #354a3c;
+  background: #293a30;  border-color: #354a3c;
 }
 [data-theme="dark"] .pos-nav-item.is-active > span:first-child { background: #344b38; color: #b7ed91; }
 [data-theme="dark"] .pos-nav > div:last-child { background: #22352a; }
@@ -1497,8 +1493,7 @@ body::before {
 }
 .dash-metric:hover::after {
   opacity: 1;
-  transform: skewX(-22deg) translateX(520%);
-  transition: transform 1.05s cubic-bezier(.16,.7,.25,1), opacity .2s ease;
+  transform: skewX(-22deg) translateX(520%);  transition: transform 1.05s cubic-bezier(.16,.7,.25,1), opacity .2s ease;
 }
 .dash-metric-icon {
   border: 1px solid color-mix(in srgb, var(--color-chili) 12%, var(--color-line));
@@ -1797,8 +1792,7 @@ body::before {
   .pos-main, .pos-auth-card, .dash-metric, .dash-chart-card, .pos-auth-shell::before, .pos-auth-shell::after { animation: none !important; }
   .pos-main *, .pos-auth-card *, .dash-metric::after { transition-duration: .01ms !important; }
 
-  body::before, .pos-auth-shell::before, .pos-auth-shell::after,
-  .pos-nav-item.is-active::after, .pos-auth-card::before,
+  body::before, .pos-auth-shell::before, .pos-auth-shell::after,  .pos-nav-item.is-active::after, .pos-auth-card::before,
   .pos-auth-card button::after { animation: none !important; }
   .pos-main .pos-card, .pos-main section[class*="rounded-"],
   .dash-metric::after, .dash-metric-icon { transition: none !important; }
@@ -1975,5 +1969,19 @@ body::before {
   }
   .pos-app .pos-layout {
     align-items: start;
+  }
+}
+
+/* Let desktop navigation tooltips escape the scroll container and overlay the workspace. */
+@media (min-width: 1024px) {
+  .pos-app .pos-nav {
+    z-index: 60;
+    overflow: visible;
+  }
+  .pos-app .pos-nav-list {
+    overflow: visible !important;
+  }
+  .pos-app .pos-topbar {
+    z-index: 70;
   }
 }
