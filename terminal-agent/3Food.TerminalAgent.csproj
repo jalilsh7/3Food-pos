@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>3Food.TerminalAgent</AssemblyName>
     <RootNamespace>ThreeFood.TerminalAgent</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.4.0</Version>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
   </PropertyGroup>
