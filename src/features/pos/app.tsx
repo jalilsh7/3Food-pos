@@ -262,22 +262,20 @@ function PosWorkspace({ allowed, view, setView, role, sessionError }: { allowed:
     const Icon = n.icon;
     const on = current === n.id;
     return (
-      <button key={n.id} type="button" aria-current={on ? "page" : undefined} onClick={() => setView(n.id)} className={`pos-nav-item inline-flex w-full min-w-0 items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold ${on ? "is-active" : ""}`}>
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl"><Icon size={18} strokeWidth={2} /></span>
-        <span className="truncate">{n.label}</span>
+      <button key={n.id} type="button" title={n.label} aria-label={n.label} aria-current={on ? "page" : undefined} onClick={() => setView(n.id)} className={`pos-nav-item group relative inline-flex w-full min-w-0 items-center justify-center rounded-xl text-sm font-semibold ${on ? "is-active" : ""}`}>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg"><Icon size={20} strokeWidth={2.1} /></span>
+        <span aria-hidden="true" className="pos-nav-tooltip pointer-events-none absolute left-[calc(100%+10px)] top-1/2 z-[80] hidden -translate-y-1/2 whitespace-nowrap rounded-lg border border-line bg-surface px-3 py-2 text-xs font-bold text-ink shadow-xl group-hover:block group-focus-visible:block">{n.label}</span>
       </button>
     );
   };
   return (
-    <div className="pos-layout mx-auto grid w-full max-w-[1600px] min-w-0 gap-3 px-3 pt-0 pb-3 sm:px-6 lg:grid-cols-[208px_minmax(0,1fr)] lg:gap-5 lg:px-8 lg:pt-0 lg:pb-5">
+    <div className="pos-layout mx-auto grid w-full max-w-[1600px] min-w-0 gap-3 px-3 pt-0 pb-3 sm:px-6 lg:grid-cols-[76px_minmax(0,1fr)] lg:gap-5 lg:px-8 lg:pt-0 lg:pb-5">
       <nav className="pos-nav min-w-0 lg:sticky lg:top-[72px] lg:flex lg:h-[calc(100vh-72px)] lg:flex-col">
         <div className="pos-nav-list flex min-w-0 flex-col gap-1.5 overflow-x-auto pb-2 lg:min-h-0 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0">
           {visibleAllowed.map(renderNavItem)}
         </div>
-        <div className="mt-auto hidden rounded-2xl border border-line bg-surface/80 p-4 lg:block">
-          <p className="text-xs font-bold text-ink">3Food POS</p>
-          <p className="mt-1 text-[11px] leading-6 text-muted">مدیریت یکپارچه فروش، سفارش و موجودی</p>
-          <span className="mt-2 inline-flex items-center gap-2 text-[10px] font-semibold text-leaf"><span className="h-1.5 w-1.5 rounded-full bg-leaf" /> سامانه فعال</span>
+        <div className="mt-auto hidden justify-center border-t border-line/70 pt-3 lg:flex">
+          <span title="3Food POS" className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-surface text-leaf shadow-sm"><UtensilsCrossed size={19} /></span>
         </div>
       </nav>
       <main className="pos-main min-w-0">
