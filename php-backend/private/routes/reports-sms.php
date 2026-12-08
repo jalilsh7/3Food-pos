@@ -381,10 +381,10 @@ if ($method === 'POST' && $path === '/sms/send') {
     } elseif ($standardTest) {
         // Settings test is deliberately pinned to the customer's ordinary dedicated sender line.
         $endpoint = 'https://rest.payamak-panel.com/api/SmartSMS/Send';
-        $fields = ['username'=>$username,'password'=>$apiKey,'to'=>$to,'from'=>$sender,'text'=>$message,'isFlash'=>'false'];
+        $fields = ['username'=>$username,'password'=>$apiKey,'to'=>$to,'from'=>$sender,'text'=>$message];
     } else {
         $endpoint = 'https://rest.payamak-panel.com/api/SmartSMS/Send';
-        $fields = ['username'=>$username,'password'=>$apiKey,'to'=>$to,'from'=>$sender,'text'=>$message,'isFlash'=>'false'];
+        $fields = ['username'=>$username,'password'=>$apiKey,'to'=>$to,'from'=>$sender,'text'=>$message];
     }
     // SmartSMS REST endpoints require JSON. BaseServiceNumber follows the
     // form-urlencoded contract shown in the provider's PHP sample archive.
