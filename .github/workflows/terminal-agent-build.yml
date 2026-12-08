@@ -26,7 +26,7 @@ jobs:
       - name: Build .NET Framework 4 bridge for SEP SDK
         run: dotnet build terminal-agent/ssp1126-bridge/Ssp1126Bridge.csproj -c Release -o artifacts/3Food-TerminalAgent-win-x64/drivers
       - name: Upload Windows agent
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: 3food-terminal-agent-win-x64
           path: artifacts/3Food-TerminalAgent-win-x64/
