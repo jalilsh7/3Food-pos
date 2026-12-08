@@ -23,12 +23,30 @@ export function TerminalSettingsPanel() {
   const [editingTerminalId,setEditingTerminalId]=useState<string|null>(null);
   const [busy,setBusy]=useState(false);
   const [note,setNote]=useState("");
+  const [healthChecks,setHealthChecks]=useState<Record<string,{state:"checking"|"connected"|"offline";latencyMs?:number;version?:string;message?:string}>>({});
   async function refresh(){
     const [a,t]=await Promise.all([phpApi.listTerminalAgents(),phpApi.listTerminals()]);
     setAgents(a.items);setTerminals(t.items);
     if(!agentId&&a.items[0])setAgentId(a.items[0].id);
   }
   useEffect(()=>{let active=true;void Promise.all([phpApi.listTerminalAgents(),phpApi.listTerminals()]).then(([a,t])=>{if(!active)return;setAgents(a.items);setTerminals(t.items);if(a.items[0])setAgentId(a.items[0].id);}).catch(e=>{if(active)setNote(e instanceof Error?e.message:"دریافت تنظیمات کارتخوان انجام نشد");});return()=>{active=false;};},[]);
+
+  async function testAgentConnection(id:string){
+    setHealthChecks(current=>({...current,[id]:{state:"checking"}}));
+    const started=performance.now();
+    const controller=new AbortController();
+    const timeout=window.setTimeout(()=>controller.abort(),3500);
+    try{
+      const response=await fetch("http://127.0.0.1:17845/health",{method:"GET",mode:"cors",cache:"no-store",credentials:"omit",signal:controller.signal});
+      if(!response.ok)throw new Error(`پاسخ HTTP ${response.status}`);
+      const result=await response.json() as {ok?:boolean;version?:string;service?:string};
+      if(result.ok!==true||result.service!=="3food-terminal-agent"||typeof result.version!=="string")throw new Error("پاسخ سلامت Agent معتبر نیست");
+      setHealthChecks(current=>({...current,[id]:{state:"connected",latencyMs:Math.round(performance.now()-started),version:result.version}}));
+    }catch(error){
+      setHealthChecks(current=>({...current,[id]:{state:"offline",message:error instanceof Error?(error.name==="AbortError"?"مهلت پاسخ Agent تمام شد":error.message):"Agent در این کامپیوتر پاسخ نداد"}}));
+    }finally{window.clearTimeout(timeout);}
+  }
+
   async function createAgent(){
     setBusy(true);setNote("");setNewToken("");
     try{const result=await phpApi.createTerminalAgent(agentName.trim());setNewToken(result.token);await refresh();setAgentId(result.agent.id);setNote("عامل محلی ساخته شد. توکن فقط همین یک‌بار نمایش داده می‌شود.");}
@@ -71,7 +89,14 @@ export function TerminalSettingsPanel() {
       <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">۱. ثبت کامپیوتر صندوق</p><Btn tone="ghost" onClick={()=>void refresh()} disabled={busy}>به‌روزرسانی وضعیت</Btn></div>
       <div className="flex flex-col gap-2 sm:flex-row"><input className={inputCls+" flex-1"} aria-label="نام کامپیوتر صندوق" value={agentName} onChange={e=>setAgentName(e.target.value)} placeholder="نام کامپیوتر صندوق"/><Btn onClick={()=>void createAgent()} disabled={busy||!agentName.trim()}>ساخت عامل محلی</Btn></div>
       {newToken?<div className="space-y-2 rounded-lg border border-warn bg-warn-bg p-3"><p className="text-xs text-warn">توکن اتصال را در محل امن نگه دارید؛ پس از بستن صفحه دیگر نمایش داده نمی‌شود.</p><code className="block break-all text-xs">{newToken}</code><Btn tone="ghost" onClick={()=>void navigator.clipboard.writeText(newToken)}>کپی توکن</Btn></div>:null}
-      {agents.length?<div className="space-y-2">{agents.map(a=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface p-3"><div><p className="text-sm font-medium">{a.name}</p><p className="text-xs text-muted">{a.enabled?"فعال":"غیرفعال"} · آخرین ارتباط: {a.last_seen_at??"هنوز متصل نشده"}</p></div>{a.enabled?<Btn tone="ghost" onClick={()=>void disableAgent(a.id)} disabled={busy}>غیرفعال‌سازی</Btn>:null}</div>)}</div>:<p className="text-xs text-muted">هنوز کامپیوتر صندوقی ثبت نشده است.</p>}
+      {agents.length?<div className="space-y-2">{agents.map(a=>{
+        const health=healthChecks[a.id];
+        return <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface p-3">
+          <div className="min-w-0"><p className="text-sm font-medium">{a.name}</p><p className="text-xs text-muted">{a.enabled?"فعال":"غیرفعال"} · آخرین ارتباط سرور: {a.last_seen_at??"هنوز متصل نشده"}</p>
+            {health?<p className={`mt-1 text-xs ${health.state==="connected"?"text-emerald-600":health.state==="offline"?"text-danger":"text-muted"}`}>{health.state==="checking"?"در حال تست اتصال…":health.state==="connected"?`Agent متصل · نسخه ${health.version} · ${health.latencyMs} ms`:`Agent در دسترس نیست · ${health.message}`}</p>:null}
+          </div><div className="flex flex-wrap gap-2"><Btn tone="ghost" onClick={()=>void testAgentConnection(a.id)} disabled={!a.enabled||health?.state==="checking"||busy}>{health?.state==="checking"?"در حال تست…":"تست اتصال Agent"}</Btn>{a.enabled?<Btn tone="ghost" onClick={()=>void disableAgent(a.id)} disabled={busy}>غیرفعال‌سازی</Btn>:null}</div>
+        </div>;
+      })}</div>:<p className="text-xs text-muted">هنوز کامپیوتر صندوقی ثبت نشده است.</p>}
     </div>
     <div className="space-y-3">
       <p className="text-sm font-semibold">۲. {editingTerminalId?"ویرایش کارتخوان":"افزودن کارتخوان شبکه‌ای"}</p>

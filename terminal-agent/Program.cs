@@ -6,7 +6,7 @@ using System.Runtime.Loader;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-const string Version = "0.2.0";
+const string Version = "0.3.0";
 var configPath = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(AppContext.BaseDirectory, "terminal-agent.json");
 if (!File.Exists(configPath)) {
     Console.Error.WriteLine("terminal-agent.json was not found. Copy terminal-agent.example.json and set the token.");
@@ -28,6 +28,7 @@ var drivers = LoadDrivers(driversDirectory);
 drivers["sep_ssp1126"] = new SepSsp1126Driver(driversDirectory);
 Console.WriteLine($"3Food POS terminal agent {Version}; loaded {drivers.Count} driver(s). Press Ctrl+C to stop.");
 using var stop = new CancellationTokenSource();
+var localHealthTask = RunLocalHealthServerAsync(apiUri.GetLeftPart(UriPartial.Authority), stop.Token);
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 while (!stop.IsCancellationRequested) {
     try {
@@ -85,6 +86,8 @@ while (!stop.IsCancellationRequested) {
         try { await Task.Delay(4000, stop.Token); } catch (OperationCanceledException) { break; }
     }
 }
+stop.Cancel();
+try { await localHealthTask; } catch (Exception ex) { Console.Error.WriteLine("Local health service stopped: " + Safe(ex.Message)); }
 Console.WriteLine("Agent stopped.");
 return 0;
 
@@ -121,6 +124,66 @@ static string? Limit(string? value, int max) {
     return clean.Length <= max ? clean : clean[..max];
 }
 static string Safe(string value) => Regex.Replace(value, @"[\r\n\t]+", " ");
+
+
+static async Task RunLocalHealthServerAsync(string allowedOrigin, CancellationToken cancellationToken) {
+    using var listener = new HttpListener();
+    listener.Prefixes.Add("http://127.0.0.1:17845/");
+    try {
+        listener.Start();
+        Console.WriteLine("Local health endpoint: http://127.0.0.1:17845/health");
+    } catch (Exception ex) {
+        Console.Error.WriteLine("Could not start local health endpoint: " + Safe(ex.Message));
+        return;
+    }
+    using var registration = cancellationToken.Register(() => {
+        try { listener.Stop(); } catch { }
+    });
+    while (listener.IsListening && !cancellationToken.IsCancellationRequested) {
+        HttpListenerContext context;
+        try { context = await listener.GetContextAsync(); }
+        catch (HttpListenerException) when (cancellationToken.IsCancellationRequested) { break; }
+        catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested) { break; }
+        try {
+            var request = context.Request;
+            var response = context.Response;
+            var origin = request.Headers["Origin"];
+            var allowed = string.Equals(origin, allowedOrigin, StringComparison.OrdinalIgnoreCase);
+            response.Headers["Vary"] = "Origin";
+            response.Headers["Cache-Control"] = "no-store";
+            response.Headers["X-Content-Type-Options"] = "nosniff";
+            if (allowed) {
+                response.Headers["Access-Control-Allow-Origin"] = allowedOrigin;
+                response.Headers["Access-Control-Allow-Methods"] = "GET, OPTIONS";
+                response.Headers["Access-Control-Allow-Headers"] = "Content-Type";
+                response.Headers["Access-Control-Allow-Private-Network"] = "true";
+            }
+            if (request.HttpMethod == "OPTIONS") {
+                response.StatusCode = allowed ? 204 : 403;
+                response.Close();
+                continue;
+            }
+            if (request.HttpMethod != "GET" || request.Url?.AbsolutePath != "/health") {
+                response.StatusCode = 404;
+                response.Close();
+                continue;
+            }
+            var body = JsonSerializer.SerializeToUtf8Bytes(new {
+                ok = true,
+                service = "3food-terminal-agent",
+                version = Version
+            });
+            response.StatusCode = 200;
+            response.ContentType = "application/json; charset=utf-8";
+            response.ContentLength64 = body.Length;
+            await response.OutputStream.WriteAsync(body);
+            response.Close();
+        } catch (Exception ex) {
+            Console.Error.WriteLine("Local health request failed: " + Safe(ex.Message));
+            try { context.Response.Abort(); } catch { }
+        }
+    }
+}
 
 static bool IsPrivateTerminalAddress(string host) {
     if (!IPAddress.TryParse(host, out var address)) return false;
