@@ -112,7 +112,7 @@ export function DataManagementScreen() {
         <div className="flex items-center justify-between gap-2"><h3 className="font-bold">آرشیو — {archived.length.toLocaleString("fa-IR")}</h3><Btn tone="ghost" disabled={!!busy} onClick={() => void loadArchive()}>به‌روزرسانی</Btn></div>
         {archived.length ? <div className="mt-3 space-y-2">{archived.map((entry) => <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2">
           <div className="min-w-0 flex-1"><p className="text-sm">{archivedLabel(entry)}</p><p className="text-[11px] text-muted">{entry.archivedAt ? new Date(entry.archivedAt.replace(" ", "T") + (entry.archivedAt.endsWith("Z") ? "" : "Z")).toLocaleString("fa-IR") : "آرشیو شده"}</p></div>
-          <div className="flex gap-1"><Btn tone="ghost" disabled={!!busy} onClick={() => void runAction("restore", entry.id)}><RotateCcw size={14}/> بازیابی</Btn><Btn tone="danger" disabled={!!busy} onClick={() => void runAction("delete", entry.id)}><Trash2 size={14}/> حذف دائمی</Btn></div>
+          <div className="flex gap-1"><Btn tone="ghost" disabled={!!busy} onClick={() => void runAction("restore", entry.id)}><RotateCcw size={14}/> بازیابی</Btn><Btn tone="ghost" disabled={!!busy} onClick={() => void runAction("delete", entry.id)}><Trash2 size={14}/> حذف دائمی</Btn></div>
         </div>)}</div> : <Empty text="در این بخش مورد آرشیوشده‌ای وجود ندارد." />}
       </Card>
       <p className="text-xs text-muted"><Download size={13} className="ml-1 inline"/> فایل پشتیبان قبل از حذف در دستگاه شما دانلود می‌شود؛ آن را در محل امن نگهداری کنید.</p>
