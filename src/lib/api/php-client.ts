@@ -249,6 +249,10 @@ export const phpApi = {
       { method: "POST", csrf: true, body: { delta } },
     ),
 
+  listDataArchive: (resource: string) => request<ApiEnvelope<{ items: Array<Record<string, unknown> & { id: string }> }>>(`/data-management/archive?resource=${encodeURIComponent(resource)}`),
+  runDataArchiveAction: (action: "archive" | "restore" | "delete", resource: string, id: string) =>
+    request<ApiEnvelope<Record<string, never>>>(`/data-management/${action}`, { method: "POST", csrf: true, body: { resource, id, backup_confirmed: action === "delete" } }),
+
   deleteRecord: (resource: string, id: string) =>
     request<ApiEnvelope<Record<string, never>>>(
       `/records/${encodeURIComponent(resource)}?id=${encodeURIComponent(id)}`,

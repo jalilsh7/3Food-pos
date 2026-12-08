@@ -82,6 +82,22 @@ CREATE TABLE IF NOT EXISTS pos_records (
   CONSTRAINT fk_pos_records_actor FOREIGN KEY (updated_by) REFERENCES app_users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS pos_data_archive (
+  archive_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  resource VARCHAR(40) NOT NULL,
+  record_id VARCHAR(100) NOT NULL,
+  payload JSON NOT NULL,
+  original_updated_by BIGINT UNSIGNED NULL,
+  original_created_at DATETIME NULL,
+  original_updated_at DATETIME NULL,
+  archived_by BIGINT UNSIGNED NULL,
+  archived_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (archive_id),
+  UNIQUE KEY uq_pos_data_archive_record (resource, record_id),
+  KEY idx_pos_data_archive_resource_time (resource, archived_at),
+  CONSTRAINT fk_pos_data_archive_actor FOREIGN KEY (archived_by) REFERENCES app_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS pos_counters (
   counter_key VARCHAR(40) NOT NULL,
   counter_value BIGINT UNSIGNED NOT NULL DEFAULT 0,
@@ -111,13 +127,17 @@ CREATE TABLE IF NOT EXISTS pos_orders (
   created_by BIGINT UNSIGNED NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  archived_at DATETIME NULL,
+  archived_by BIGINT UNSIGNED NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_pos_order_number (order_number),
+  KEY idx_pos_orders_archived_created (archived_at, created_at),
   UNIQUE KEY uq_pos_order_idempotency (idempotency_key),
   KEY idx_pos_orders_status_created (status, created_at),
   KEY idx_pos_orders_customer (customer_id),
   KEY idx_pos_orders_discount_customer (discount_code, customer_id, status),
-  CONSTRAINT fk_pos_orders_creator FOREIGN KEY (created_by) REFERENCES app_users(id)
+  CONSTRAINT fk_pos_orders_creator FOREIGN KEY (created_by) REFERENCES app_users(id),
+  CONSTRAINT fk_pos_orders_archived_by FOREIGN KEY (archived_by) REFERENCES app_users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Exact, one-time reversible effects produced by each checkout.

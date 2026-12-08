@@ -47,7 +47,7 @@ if ($method === 'GET' && $path === '/reports/summary') {
             $cost += max(0,(int)($line['unitCost']??($products[$productId]['cost']??0)))*$qty;
         }
     }
-    $expenseStmt=$pdo->prepare("SELECT payload FROM pos_records WHERE resource='expenses'");
+    $expenseStmt=$pdo->query("SELECT payload FROM pos_records WHERE resource='expenses' UNION ALL SELECT payload FROM pos_data_archive WHERE resource='expenses'");
     $expenseStmt->execute(); $expenses=[]; $expenseTotal=0; $expenseGroups=[];
     foreach($expenseStmt->fetchAll(PDO::FETCH_COLUMN) as $raw){
         $e=json_decode((string)$raw,true); if(!is_array($e)) continue;
