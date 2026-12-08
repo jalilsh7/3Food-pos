@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ChefHat, ClipboardList, LayoutDashboard, MessageSquare,
+  Archive, ChefHat, ClipboardList, LayoutDashboard, MessageSquare,
   Settings as SettingsIcon, ShoppingBag, Users, UtensilsCrossed, Warehouse, LogOut,
 } from "lucide-react";
 import { Btn, Card, Empty, Field, PageHeading, inputCls } from "./bits";
@@ -24,6 +24,7 @@ import { CustomersScreen } from "./customers-screen";
 import { ReportsScreen } from "./reports-screen";
 import { DashboardScreen } from "./dashboard-screen";
 import { SettingsScreen } from "./settings-screen";
+import { DataManagementScreen } from "./data-management-screen";
 import { WooCommerceReportsScreen } from "./woocommerce-reports-screen";
 import { hydratePosFromServer, resetPosForRole, type ExpenseCategory, type ServerBootstrap } from "./pos-data";
 
@@ -88,7 +89,7 @@ async function deleteCentralRecord(resource: string, id: string, commit: () => v
 
 const INITIAL_RENDER_TIME = Date.now();
 
-type View = "dashboard" | "pos" | "orders" | "menu" | "stock" | "customers" | "reports" | "site-reports" | "expenses" | "sms" | "users" | "settings";
+type View = "dashboard" | "pos" | "orders" | "menu" | "stock" | "customers" | "reports" | "site-reports" | "expenses" | "sms" | "users" | "settings" | "data-management";
 
 const NAV: { id: View; label: string; icon: typeof ShoppingBag; roles: Role[] }[] = [
   { id: "dashboard", label: "داشبورد مدیریت", icon: LayoutDashboard, roles: ["manager"] },
@@ -104,6 +105,7 @@ const NAV: { id: View; label: string; icon: typeof ShoppingBag; roles: Role[] }[
   { id: "sms", label: "پیامک", icon: MessageSquare, roles: ["manager"] },
   { id: "users", label: "کاربران", icon: Users, roles: ["manager"] },
   { id: "settings", label: "تنظیمات", icon: SettingsIcon, roles: ["manager"] },
+  { id: "data-management", label: "آرشیو و حذف اطلاعات", icon: Archive, roles: ["manager"] },
 ];
 
 const EVENT_LABEL: Record<SmsEvent, string> = {
@@ -208,7 +210,7 @@ export function GrillApp() {
   if (sessionError && !user) return <AuthFrame><p className="text-sm text-warn">{sessionError}</p><button className="rounded-xl bg-ink px-4 py-2 text-bg" onClick={() => window.location.reload()}>تلاش دوباره</button></AuthFrame>;
   if (!user) return <PhpLoginScreen setupRequired={setupRequired} onAuthenticated={(nextUser) => { resetPosForRole(nextUser.role); setUser(nextUser); setActiveView(nextUser.role === "manager" ? "dashboard" : "orders"); }} />;
   if (user.must_change_password) return <ChangePasswordScreen user={user} onChanged={() => { resetPosForRole(user.role); setUser({ ...user, must_change_password: false }); }} />;
-  const allowed = NAV.filter((n) => n.roles.includes(user.role) && (user.permissions ?? NAV.filter((item) => item.roles.includes(user.role)).map((item) => item.id)).includes(n.id));
+  const allowed = NAV.filter((n) => n.roles.includes(user.role) && (user.permissions ?? NAV.filter((item) => item.roles.includes(user.role)).map((item) => item.id)).includes(n.id === "data-management" ? "settings" : n.id));
   return (
     <div className="pos-app min-h-screen bg-bg text-ink">
       <header className="pos-topbar sticky top-0 z-30 flex min-w-0 items-center justify-between gap-3 px-4 py-3 sm:px-7">
@@ -298,6 +300,7 @@ function PosWorkspace({ allowed, view, setView, role, sessionError }: { allowed:
         {current === "sms" ? <SmsScreen sendRaw={sendRaw} saveCentralRecord={saveCentralRecord} /> : null}
         {current === "users" ? <UsersScreen /> : null}
         {current === "settings" ? <SettingsScreen saveRecord={saveCentralRecord} /> : null}
+        {current === "data-management" ? <DataManagementScreen /> : null}
       </main>
     </div>
   );
