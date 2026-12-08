@@ -1,7 +1,11 @@
 <?php
 // Report API module loaded in the shared dispatcher scope.
 if ($method === 'GET' && $path === '/reports/summary') {
-    $actor = require_role($pdo, ['manager']);
+    $actor = require_user($pdo);
+    $reportPermissions = get_role_permissions($pdo, (string)$actor['role']);
+    if (!in_array('reports', $reportPermissions, true) && !in_array('dashboard', $reportPermissions, true)) {
+        json_response(['ok'=>false,'error'=>'forbidden_permission','message'=>'دسترسی به گزارش‌ها برای این نقش فعال نیست'],403);
+    }
     $tehranNow = new DateTimeImmutable('now', new DateTimeZone('Asia/Tehran'));
     $from = (string)($_GET['from'] ?? $tehranNow->modify('first day of this month')->format('Y-m-d'));
     $to = (string)($_GET['to'] ?? $tehranNow->format('Y-m-d'));
