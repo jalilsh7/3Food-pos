@@ -17,7 +17,14 @@ if ($method === 'GET' && $path === '/bootstrap') {
             $marker->execute(['{"seeded":true}', (int)$user['id']]);
         }
     }
-    $resources = $user['role'] === 'kitchen' ? ['settings'] : ($user['role'] === 'cashier' ? ['categories','products','ingredients','customers','discounts','templates','settings','sms_logs'] : ['categories','products','ingredients','customers','discounts','expenses','expense_categories','suppliers','supplier_purchases','templates','settings','sms_logs']);
+    $permissions=get_role_permissions($pdo,(string)$user['role']); $resources=['settings'];
+    if(in_array('menu',$permissions,true)||in_array('pos',$permissions,true))$resources=array_merge($resources,['categories','products']);
+    if(in_array('stock',$permissions,true)||in_array('pos',$permissions,true))$resources[]='ingredients';
+    if(in_array('customers',$permissions,true)||in_array('pos',$permissions,true))$resources=array_merge($resources,['customers','discounts']);
+    if(in_array('expenses',$permissions,true))$resources=array_merge($resources,['expenses','expense_categories']);
+    if(in_array('stock',$permissions,true))$resources=array_merge($resources,['suppliers','supplier_purchases']);
+    if(in_array('sms',$permissions,true))$resources=array_merge($resources,['templates','sms_logs']);
+    $resources=array_values(array_unique($resources));
     $result = [];
     foreach ($resources as $resource) {
         $q = $pdo->prepare('SELECT id, payload FROM pos_records WHERE resource = ? ORDER BY created_at ASC');
@@ -39,7 +46,9 @@ if ($method === 'GET' && $path === '/bootstrap') {
             return $value;
         }, $q->fetchAll());
     }
-    $orders = $pdo->query('SELECT id, order_number, status, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, points_used, points_earned, discount_code, items, totals, note, created_at, updated_at FROM pos_orders ORDER BY id DESC')->fetchAll();
+    $orders=(in_array('orders',$permissions,true)||in_array('dashboard',$permissions,true)||in_array('reports',$permissions,true))
+        ? $pdo->query('SELECT id, order_number, status, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, points_used, points_earned, discount_code, items, totals, note, created_at, updated_at FROM pos_orders ORDER BY id DESC')->fetchAll()
+        : [];
     foreach ($orders as &$order) {
         $order['id'] = (string)$order['id'];
         $order['orderNumber'] = (int)$order['order_number'];
