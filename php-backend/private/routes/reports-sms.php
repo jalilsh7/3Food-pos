@@ -386,7 +386,13 @@ if ($method === 'POST' && $path === '/sms/send') {
         $endpoint = 'https://rest.payamak-panel.com/api/SmartSMS/Send';
         $fields = ['username'=>$username,'password'=>$apiKey,'to'=>$to,'from'=>$sender,'text'=>$message,'isFlash'=>'false'];
     }
-    $requestBody = http_build_query($fields, '', '&', PHP_QUERY_RFC3986);
+    // SmartSMS REST endpoints require JSON. BaseServiceNumber follows the
+    // form-urlencoded contract shown in the provider's PHP sample archive.
+    $isSmartSms = $bodyId === '';
+    $requestBody = $isSmartSms
+        ? json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)
+        : http_build_query($fields, '', '&', PHP_QUERY_RFC3986);
+    $contentType = $isSmartSms ? 'application/json' : 'application/x-www-form-urlencoded';
     try {
         $httpStatus = 0;
         if (function_exists('curl_init')) {
@@ -399,7 +405,7 @@ if ($method === 'POST' && $path === '/sms/send') {
                 CURLOPT_TIMEOUT => 20,
                 CURLOPT_SSL_VERIFYPEER => true,
                 CURLOPT_SSL_VERIFYHOST => 2,
-                CURLOPT_HTTPHEADER => ['Content-Type: application/x-www-form-urlencoded', 'Accept: application/json'],
+                CURLOPT_HTTPHEADER => ['Content-Type: ' . $contentType, 'Accept: application/json'],
             ]);
             $raw = curl_exec($ch);
             $httpStatus = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -409,7 +415,7 @@ if ($method === 'POST' && $path === '/sms/send') {
         } else {
             $context = stream_context_create(['http'=>[
                 'method'=>'POST',
-                'header'=>"Content-Type: application/x-www-form-urlencoded\r\nAccept: application/json\r\n",
+                'header'=>"Content-Type: " . $contentType . "\r\nAccept: application/json\r\n",
                 'content'=>$requestBody,
                 'timeout'=>20,
                 'ignore_errors'=>true,
