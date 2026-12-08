@@ -289,7 +289,7 @@ function PosWorkspace({ allowed, view, setView, role, sessionError }: { allowed:
   return (
     <div className="pos-layout mx-auto grid w-full max-w-[1600px] min-w-0 gap-3 px-3 pt-0 pb-3 sm:px-6 lg:grid-cols-[208px_minmax(0,1fr)] lg:gap-5 lg:px-8 lg:pt-0 lg:pb-5">
       <nav className="pos-nav min-w-0 lg:sticky lg:top-[72px] lg:flex lg:h-[calc(100vh-72px)] lg:flex-col">
-        <div className="hidden px-3 pb-3 pt-2 lg:block">
+        <div className="hidden px-3 pb-3 pt-0 lg:block">
           <p className="text-[10px] font-bold tracking-[0.18em] text-muted">WORKSPACE</p>
           <p className="mt-1 text-sm font-extrabold">دسترسی سریع</p>
         </div>
