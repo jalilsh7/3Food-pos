@@ -1,6 +1,5 @@
-using System.Globalization;
-using System.Reflection;
-using System.Runtime.Loader;
+using System.Diagnostics;
+using System.Text.Json;
 
 public sealed class SepSsp1126Driver : ITerminalDriver {
     private readonly string _driversDirectory;
@@ -8,126 +7,61 @@ public sealed class SepSsp1126Driver : ITerminalDriver {
 
     public SepSsp1126Driver(string driversDirectory) => _driversDirectory = driversDirectory;
 
-    public Task<TerminalResult> PayAsync(TerminalJob job, CancellationToken cancellationToken) =>
-        Task.Run(() => Pay(job, cancellationToken), cancellationToken);
-
-    private TerminalResult Pay(TerminalJob job, CancellationToken cancellationToken) {
-        cancellationToken.ThrowIfCancellationRequested();
+    public async Task<TerminalResult> PayAsync(TerminalJob job, CancellationToken cancellationToken) {
         var sdkPath = Path.Combine(_driversDirectory, "SSP1126.PcPos.dll");
+        var bridgePath = Path.Combine(_driversDirectory, "Ssp1126Bridge.exe");
         if (!File.Exists(sdkPath))
             return Unknown("SSP1126_SDK_MISSING", "فایل SSP1126.PcPos.dll در پوشه drivers پیدا نشد.");
+        if (!File.Exists(bridgePath))
+            return Unknown("SSP1126_BRIDGE_MISSING", "پل اجرای SDK سامان‌کیش نصب نیست؛ بسته کامل عامل ویندوز را نصب کنید.");
 
-        AssemblyLoadContext.Default.Resolving -= ResolveVendorDependency;
-        AssemblyLoadContext.Default.Resolving += ResolveVendorDependency;
-        object? factory = null;
+        using var process = new Process {
+            StartInfo = new ProcessStartInfo {
+                FileName = bridgePath,
+                WorkingDirectory = _driversDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            }
+        };
+
         try {
-            var sdk = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.GetFullPath(sdkPath));
-            var factoryType = sdk.GetType("SSP1126.PcPos.BaseClasses.PcPosFactory", throwOnError: true)!;
-            factory = Activator.CreateInstance(factoryType)
-                ?? throw new InvalidOperationException("ساخت نمونه PcPosFactory ناموفق بود.");
+            if (!process.Start())
+                return Unknown("SSP1126_BRIDGE_START_FAILED", "اجرای پل SDK سامان‌کیش شروع نشد.");
 
-            Invoke(factory, "SetLan", job.Host!);
-            var channel = GetProperty(factory, "Channel");
-            if (channel is not null) {
-                var setHost = channel.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public)
-                    .FirstOrDefault(m => m.Name == "setHost" && m.GetParameters().Length == 2);
-                if (setHost is not null) setHost.Invoke(channel, new object?[] { job.Host, job.Port!.Value });
-                else if (job.Port.Value != 1197)
-                    return Unknown("SSP1126_PORT_UNSUPPORTED", "نسخه SDK امکان تنظیم پورت سفارشی را ارائه نکرد؛ پورت 1197 را تنظیم کنید.");
-            } else if (job.Port != 1197) {
-                return Unknown("SSP1126_PORT_UNSUPPORTED", "نسخه SDK امکان تنظیم پورت سفارشی را ارائه نکرد؛ پورت 1197 را تنظیم کنید.");
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            var errorTask = process.StandardError.ReadToEndAsync();
+            var request = JsonSerializer.Serialize(new {
+                host = job.Host,
+                port = job.Port,
+                amount = job.Amount,
+                reference = job.Id
+            });
+            await process.StandardInput.WriteLineAsync(request);
+            process.StandardInput.Close();
+
+            try {
+                await process.WaitForExitAsync(cancellationToken);
+            } catch (OperationCanceledException) {
+                try { process.Kill(entireProcessTree: true); } catch { }
+                return Unknown("SSP1126_AGENT_CANCELLED", "عامل هنگام انتظار برای پاسخ کارت‌خوان متوقف شد؛ وضعیت پرداخت نامشخص است و باید استعلام شود.");
             }
 
-            var init = factoryType.GetMethods(BindingFlags.Instance | BindingFlags.Public)
-                .FirstOrDefault(m => m.Name == "Initialization" && m.GetParameters().Length == 3)
-                ?? throw new MissingMethodException("متد Initialization در SDK پیدا نشد.");
-            var initParameters = init.GetParameters();
-            var initArgs = new object?[] {
-                Enum.ToObject(initParameters[0].ParameterType.GetElementType() ?? initParameters[0].ParameterType, 0),
-                90000,
-                Enum.ToObject(initParameters[2].ParameterType.GetElementType() ?? initParameters[2].ParameterType, 0)
-            };
-            init.Invoke(factory, initArgs);
-
-            cancellationToken.ThrowIfCancellationRequested();
-            var purchase = factoryType.GetMethods(BindingFlags.Instance | BindingFlags.Public)
-                .FirstOrDefault(m => m.Name == "PcStarterPurchase" && m.GetParameters().Length == 10)
-                ?? throw new MissingMethodException("متد PcStarterPurchase با امضای مورد انتظار در SDK پیدا نشد.");
-            var amount = job.Amount.ToString(CultureInfo.InvariantCulture);
-            var purchaseArgs = new object?[] {
-                amount, "", "", job.Id, "", null, null, 0, "", job.Amount
-            };
-            purchase.Invoke(factory, purchaseArgs);
-
-            cancellationToken.ThrowIfCancellationRequested();
-            var wait = factoryType.GetMethods(BindingFlags.Instance | BindingFlags.Public)
-                .FirstOrDefault(m => m.Name == "PosWaitForResult" && m.GetParameters().Length == 0)
-                ?? throw new MissingMethodException("متد PosWaitForResult در SDK پیدا نشد.");
-            var result = wait.Invoke(factory, null);
-            if (result is null)
-                return Unknown("SSP1126_EMPTY_RESULT", "کارت‌خوان نتیجه‌ای برنگرداند؛ وضعیت پرداخت باید دستی بررسی شود.");
-
-            var responseCode = ReadString(result, "ResponseCode");
-            var description = ReadString(result, "ResponseDescription")
-                ?? ReadString(result, "ResponseDescriptionFromPos");
-            var paidAmountText = ReadString(result, "PaidAmount");
-            var trace = ReadString(result, "TraceNumber");
-            var rrn = ReadString(result, "RRN");
-            var paidAmount = ParseAmount(paidAmountText);
-            if (responseCode == "00") {
-                if (paidAmount != job.Amount ||
-                    (string.IsNullOrWhiteSpace(trace) && string.IsNullOrWhiteSpace(rrn)))
-                    return Unknown("SSP1126_RESULT_INCOMPLETE", "پاسخ موفق دریافت شد اما مبلغ یا شناسه پیگیری با درخواست تطبیق ندارد.");
-                return new TerminalResult {
-                    Status = "approved", ConfirmedAmount = paidAmount,
-                    TraceNumber = trace, RetrievalReferenceNumber = rrn,
-                    ExternalTransactionId = ReadString(result, "SerialId"),
-                    ResponseCode = responseCode, ResponseMessage = description ?? "پرداخت با موفقیت تأیید شد."
-                };
-            }
-            if (responseCode == "98")
-                return new TerminalResult { Status = "cancelled", ResponseCode = responseCode,
-                    ResponseMessage = description ?? "عملیات توسط کاربر روی کارت‌خوان لغو شد." };
-            if (!string.IsNullOrWhiteSpace(responseCode) && responseCode is not "15" and not "17")
-                return new TerminalResult { Status = "declined", ResponseCode = responseCode,
-                    ResponseMessage = description ?? "کارت‌خوان پرداخت را تأیید نکرد." };
-            return Unknown("SSP1126_RESULT_UNKNOWN", description ?? "پاسخ نهایی و قابل اتکای پرداخت دریافت نشد.");
-        } catch (TargetInvocationException ex) {
-            var cause = ex.InnerException ?? ex;
-            return Unknown("SSP1126_SDK_ERROR", SafeMessage(cause.Message));
+            var output = await outputTask;
+            _ = await errorTask;
+            if (process.ExitCode != 0)
+                return Unknown("SSP1126_BRIDGE_FAILED", "پل SDK سامان‌کیش با خطا متوقف شد؛ وضعیت پرداخت باید استعلام شود.");
+            var result = JsonSerializer.Deserialize<TerminalResult>(output,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            return result ?? Unknown("SSP1126_EMPTY_RESULT", "پل SDK نتیجه قابل خواندن برنگرداند.");
+        } catch (OperationCanceledException) {
+            return Unknown("SSP1126_AGENT_CANCELLED", "عامل هنگام اجرای SDK متوقف شد؛ وضعیت پرداخت نامشخص است و باید استعلام شود.");
         } catch (Exception ex) {
-            return Unknown("SSP1126_SDK_ERROR", SafeMessage(ex.Message));
-        } finally {
-            if (factory is not null) {
-                try { Invoke(factory, "Dispose"); } catch { }
-            }
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+            return Unknown("SSP1126_BRIDGE_ERROR", SafeMessage(ex.Message));
         }
-    }
-
-    private Assembly? ResolveVendorDependency(AssemblyLoadContext context, AssemblyName name) {
-        var path = Path.Combine(_driversDirectory, name.Name + ".dll");
-        return File.Exists(path) ? context.LoadFromAssemblyPath(Path.GetFullPath(path)) : null;
-    }
-
-    private static void Invoke(object target, string name, params object?[] args) {
-        var method = target.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public)
-            .FirstOrDefault(m => m.Name == name && m.GetParameters().Length == args.Length)
-            ?? throw new MissingMethodException(target.GetType().FullName, name);
-        method.Invoke(target, args);
-    }
-
-    private static object? GetProperty(object target, string name) =>
-        target.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public)?.GetValue(target);
-
-    private static string? ReadString(object target, string name) {
-        var value = GetProperty(target, name);
-        return value is null ? null : Convert.ToString(value, CultureInfo.InvariantCulture)?.Trim();
-    }
-
-    private static long? ParseAmount(string? value) {
-        if (string.IsNullOrWhiteSpace(value)) return null;
-        var digits = new string(value.Where(char.IsDigit).ToArray());
-        return long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var amount) ? amount : null;
     }
 
     private static TerminalResult Unknown(string code, string message) =>
