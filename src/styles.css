@@ -1821,3 +1821,18 @@ body::before {
 
   .pos-auth-frame { animation: none !important; }
 }
+
+
+/* Workspace alignment: remove the internal top inset so the navigation starts flush under the fixed-height header. */
+@media (min-width: 1024px) {
+  .pos-app .pos-nav {
+    padding-top: 0;
+    margin-block-start: 0;
+    top: 4.5rem;
+    height: calc(100vh - 4.5rem);
+    max-height: calc(100vh - 4.5rem);
+  }
+  .pos-app .pos-nav > div:first-child {
+    padding-top: 0;
+  }
+}
