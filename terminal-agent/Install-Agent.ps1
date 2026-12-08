@@ -19,9 +19,21 @@ if ($existing) {
     & sc.exe delete $serviceName | Out-Null
     Start-Sleep -Seconds 2
 }
+$manualAgent = Get-Process -Name '3Food.TerminalAgent' -ErrorAction SilentlyContinue
+if ($manualAgent) {
+    throw 'The manually started Agent is still running. Return to its CMD window, press Ctrl+C, confirm it stops, then run this installer again.'
+}
 New-Item -ItemType Directory -Force -Path $installDir,$dataDir | Out-Null
 Get-ChildItem -LiteralPath $sourceDir -Force | Where-Object { $_.Name -notin @('Install-Agent.ps1','Configure-Agent.ps1','Uninstall-Agent.ps1') } |
-    ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $installDir -Recurse -Force }
+    ForEach-Object {
+        if ($_.PSIsContainer) {
+            $targetDirectory = Join-Path $installDir $_.Name
+            New-Item -ItemType Directory -Force -Path $targetDirectory | Out-Null
+            Copy-Item -LiteralPath (Join-Path $_.FullName '*') -Destination $targetDirectory -Recurse -Force
+        } else {
+            Copy-Item -LiteralPath $_.FullName -Destination $installDir -Force
+        }
+    }
 
 # Restrict the credential store to LocalSystem and local Administrators.
 $acl = New-Object System.Security.AccessControl.DirectorySecurity
