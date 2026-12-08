@@ -1836,3 +1836,17 @@ body::before {
     padding-top: 0;
   }
 }
+
+
+/* Sidebar: attach the menu panel to the header and keep a comfortable inset for the first item. */
+@media (min-width: 1024px) {
+  .pos-app .pos-nav {
+    padding-top: 0;
+    border-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+  .pos-app .pos-nav-list {
+    padding-top: 0.65rem;
+  }
+}
