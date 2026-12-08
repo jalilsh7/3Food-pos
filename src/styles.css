@@ -297,8 +297,7 @@ section.rounded-\[var\(--radius-card\)\] {
 }
 .pos-main input[type="checkbox"], .pos-main input[type="radio"] { width: 1rem; height: 1rem; flex: 0 0 auto; }
 .pos-main .fixed.inset-0.bg-ink\/40,
-.pos-main .fixed.inset-0.bg-ink\/50 {
-  background-color: var(--color-overlay);
+.pos-main .fixed.inset-0.bg-ink\/50 {  background-color: var(--color-overlay);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
 }
@@ -597,8 +596,7 @@ section.rounded-\[var\(--radius-card\)\] {
   align-items: center;
   min-height: 1.8rem;
   padding: 0.25rem 0.75rem;
-  border: 1px solid transparent;
-  border-radius: 999px;
+  border: 1px solid transparent;  border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 800;
   white-space: nowrap;
@@ -897,8 +895,7 @@ button.bg-ink:hover {
 .pos-reports-screen > *,
 .pos-expenses-screen > *,
 .pos-settings-screen > *,
-.pos-sms-screen > *,
-.pos-users-screen > * { min-width: 0; }
+.pos-sms-screen > *,.pos-users-screen > * { min-width: 0; }
 .pos-customers-screen > .pos-card,
 .pos-reports-screen > .pos-card,
 .pos-expenses-screen > .pos-card,
@@ -1197,8 +1194,7 @@ button.bg-ink:hover {
   border-color: #2b3b32;
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.18);
 }
-[data-theme="dark"] .pos-nav-item { color: #c4d0c8; }
-[data-theme="dark"] .pos-nav-item > span:first-child { background: #25352c; color: #c4d0c8; }
+[data-theme="dark"] .pos-nav-item { color: #c4d0c8; }[data-theme="dark"] .pos-nav-item > span:first-child { background: #25352c; color: #c4d0c8; }
 [data-theme="dark"] .pos-nav-item.is-active {
   color: #f4f8f4;
   background: #293a30;
@@ -1497,8 +1493,7 @@ body::before {
   transform: skewX(-22deg) translateX(-180%);
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-leaf) 15%, transparent), color-mix(in srgb, var(--color-chili) 9%, transparent), transparent);
   opacity: 0;
-  transition: opacity .25s ease;
-  pointer-events: none;
+  transition: opacity .25s ease;  pointer-events: none;
 }
 .dash-metric:hover::after {
   opacity: 1;
@@ -1797,8 +1792,7 @@ body::before {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-  }
-  .pos-main { animation: none !important; }
+  }  .pos-main { animation: none !important; }
 
   .pos-main, .pos-auth-card, .dash-metric, .dash-chart-card, .pos-auth-shell::before, .pos-auth-shell::after { animation: none !important; }
   .pos-main *, .pos-auth-card *, .dash-metric::after { transition-duration: .01ms !important; }
@@ -1962,5 +1956,24 @@ body::before {
   .pos-app .pos-nav-item:hover .pos-nav-tooltip,
   .pos-app .pos-nav-item:focus-visible .pos-nav-tooltip {
     transform: translate(0, -50%);
+  }
+}
+
+/* Keep the desktop sidebar above workspace content while below the sticky header. */
+@media (min-width: 1024px) {
+  .pos-app .pos-topbar {
+    z-index: 30;
+  }
+  .pos-app .pos-nav {
+    position: sticky;
+    z-index: 20;
+    top: 4.5rem;
+    height: calc(100dvh - 4.5rem);
+    max-height: calc(100dvh - 4.5rem);
+    align-self: start;
+    margin-block-start: 0;
+  }
+  .pos-app .pos-layout {
+    align-items: start;
   }
 }
