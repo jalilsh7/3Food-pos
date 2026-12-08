@@ -24,6 +24,8 @@ function threefood_sms_gateway_read(PDO $pdo, array $fallback, string $appKey): 
         'username' => (string)($fallback['username'] ?? ''),
         'apiKey' => (string)($fallback['api_key'] ?? ''),
         'sender' => (string)($fallback['sender'] ?? ''),
+        'fromSupportOne' => (string)($fallback['from_support_one'] ?? ''),
+        'fromSupportTwo' => (string)($fallback['from_support_two'] ?? ''),
         'inboxLocation' => (string)($fallback['inbox_location'] ?? ''),
         'inboxFrom' => (string)($fallback['inbox_from'] ?? ''),
     ];
@@ -116,7 +118,7 @@ if ($path === '/sms/diagnostics' && $method === 'GET') {
 if ($path === '/sms/settings' && $method === 'GET') {
     require_role($pdo, ['manager']);
     $gateway = threefood_sms_gateway_read($pdo, $config['sms'] ?? [], (string)($config['app_key'] ?? ''));
-    json_response(['ok'=>true,'enabled'=>(bool)($gateway['enabled']??false),'username'=>(string)($gateway['username']??''),'hasApiKey'=>trim((string)($gateway['apiKey']??''))!=='','sender'=>(string)($gateway['sender']??''),'inboxLocation'=>(string)($gateway['inboxLocation']??''),'inboxFrom'=>(string)($gateway['inboxFrom']??''),'inboxConfigured'=>is_numeric($gateway['inboxLocation']??null)]);
+    json_response(['ok'=>true,'enabled'=>(bool)($gateway['enabled']??false),'username'=>(string)($gateway['username']??''),'hasApiKey'=>trim((string)($gateway['apiKey']??''))!=='','sender'=>(string)($gateway['sender']??''),'fromSupportOne'=>(string)($gateway['fromSupportOne']??''),'fromSupportTwo'=>(string)($gateway['fromSupportTwo']??''),'inboxLocation'=>(string)($gateway['inboxLocation']??''),'inboxFrom'=>(string)($gateway['inboxFrom']??''),'inboxConfigured'=>is_numeric($gateway['inboxLocation']??null)]);
 }
 if ($path === '/sms/settings' && $method === 'POST') {
     $actor = require_role($pdo, ['manager']);
@@ -128,13 +130,15 @@ if ($path === '/sms/settings' && $method === 'POST') {
     $apiKey = trim((string)($body['apiKey'] ?? ''));
     if ($apiKey === '') $apiKey = (string)($old['apiKey'] ?? '');
     $sender = trim((string)($body['sender'] ?? ''));
+    $fromSupportOne = trim((string)($body['fromSupportOne'] ?? ($old['fromSupportOne'] ?? '')));
+    $fromSupportTwo = trim((string)($body['fromSupportTwo'] ?? ($old['fromSupportTwo'] ?? '')));
     $inboxLocation = trim((string)($body['inboxLocation'] ?? ($old['inboxLocation'] ?? '')));
     $inboxFrom = trim((string)($body['inboxFrom'] ?? ($old['inboxFrom'] ?? '')));
     if (($enabled && ($username === '' || $apiKey === '')) ||
-        strlen($username)>120 || strlen($apiKey)>500 || strlen($sender)>40 || ($inboxLocation!=='' && (!ctype_digit($inboxLocation) || (int)$inboxLocation>99)) || strlen($inboxFrom)>40) {
+        strlen($username)>120 || strlen($apiKey)>500 || strlen($sender)>40 || strlen($fromSupportOne)>40 || strlen($fromSupportTwo)>40 || ($inboxLocation!=='' && (!ctype_digit($inboxLocation) || (int)$inboxLocation>99)) || strlen($inboxFrom)>40) {
         json_response(['ok'=>false,'error'=>'invalid_sms_settings','message'=>'برای ارسال الگوی خدماتی، نام کاربری و API Key معتبر لازم است'],422);
     }
-    $newGateway = ['enabled'=>$enabled,'username'=>$username,'apiKey'=>$apiKey,'sender'=>$sender,'inboxLocation'=>$inboxLocation,'inboxFrom'=>$inboxFrom];
+    $newGateway = ['enabled'=>$enabled,'username'=>$username,'apiKey'=>$apiKey,'sender'=>$sender,'fromSupportOne'=>$fromSupportOne,'fromSupportTwo'=>$fromSupportTwo,'inboxLocation'=>$inboxLocation,'inboxFrom'=>$inboxFrom];
     try {
         threefood_sms_gateway_save($pdo, $newGateway, $config, (int)$actor['id']);
         audit($pdo, (int)$actor['id'], 'sms_gateway_settings_updated', 'sms', null, ['enabled'=>$enabled,'username_set'=>$username!=='','api_key_set'=>$apiKey!=='','api_key_used_for_auth'=>$apiKey!=='']);
@@ -382,6 +386,8 @@ if ($method === 'POST' && $path === '/sms/send') {
         // Settings test is deliberately pinned to the customer's ordinary dedicated sender line.
         $endpoint = 'https://rest.payamak-panel.com/api/SmartSMS/Send';
         $fields = ['username'=>$username,'password'=>$apiKey,'to'=>$to,'from'=>$sender,'text'=>$message];
+        if ($fromSupportOne !== '') $fields['fromSupportOne'] = $fromSupportOne;
+        if ($fromSupportTwo !== '') $fields['fromSupportTwo'] = $fromSupportTwo;
     } else {
         $endpoint = 'https://rest.payamak-panel.com/api/SmartSMS/Send';
         $fields = ['username'=>$username,'password'=>$apiKey,'to'=>$to,'from'=>$sender,'text'=>$message];
