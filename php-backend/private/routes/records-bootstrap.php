@@ -271,7 +271,7 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
     $resource = $m[1];
     if (!isset($resourceRoles[$resource])) json_response(['ok' => false, 'error' => 'resource_not_found'], 404);
     $actor = require_user($pdo);
-    if (!in_array($actor['role'], $resourceRoles[$resource], true)) json_response(['ok' => false, 'error' => 'forbidden'], 403);
+    if ($method !== 'GET' && !in_array($actor['role'], $resourceRoles[$resource], true)) json_response(['ok' => false, 'error' => 'forbidden'], 403);
     if ($resource === 'supplier_purchases' && in_array($method, ['POST','DELETE'], true)) {
         json_response(['ok' => false, 'error' => 'supplier_ledger_read_only', 'message' => 'سوابق خرید و تسویه فقط از مسیر تراکنش امن تأمین‌کننده قابل ثبت هستند'], 405);
     }
