@@ -549,6 +549,18 @@ try {
         'role' => 'manager', 'permissions' => $managerPermissionKeys,
     ], csrf_headers());
     check($managerFullAccess['status'] === 200, 'manager permissions can be restored after lockout protection test');
+    $managerDashboardOnly = api('POST', '/api/v1/role-permissions', [
+        'role' => 'manager', 'permissions' => ['dashboard'],
+    ], csrf_headers());
+    check($managerDashboardOnly['status'] === 200, 'manager can limit its own business access to the dashboard');
+    $dashboardOnlyBootstrap = api('GET', '/api/v1/bootstrap');
+    check($dashboardOnlyBootstrap['status'] === 200 && ($dashboardOnlyBootstrap['json']['data']['orders'] ?? null) === [], 'dashboard-only access does not receive raw order records');
+    $dashboardOnlyOrders = api('GET', '/api/v1/orders');
+    check($dashboardOnlyOrders['status'] === 403, 'dashboard-only role cannot open the orders API directly');
+    $managerFullAccessAgain = api('POST', '/api/v1/role-permissions', [
+        'role' => 'manager', 'permissions' => $managerPermissionKeys,
+    ], csrf_headers());
+    check($managerFullAccessAgain['status'] === 200, 'manager full access restored after dashboard isolation test');
 
     $settingsWrite = api('POST', '/api/v1/records/settings', [
         'item' => [
