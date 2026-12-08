@@ -156,7 +156,8 @@ if ($path === '/role-permissions' && $method === 'POST') {
         if(!in_array($permission,$roleCeiling,true)) json_response(['ok'=>false,'error'=>'permission_not_assignable','message'=>'این بخش برای نقش انتخاب‌شده قابل تخصیص نیست'],422);
     }
     $permissions=array_values(array_unique($permissions));
-    if($role!=='manager' && array_intersect(['users','settings','sms'],$permissions)) json_response(['ok'=>false,'error'=>'manager_only_permission','message'=>'دسترسی کاربران، تنظیمات و پیامک فقط برای نقش مدیر فعال می‌شود'],422);
+    $roleCeiling=default_role_permissions($role);
+    if(array_diff($permissions,$roleCeiling)) json_response(['ok'=>false,'error'=>'permission_outside_role_ceiling','message'=>'این بخش خارج از سطح دسترسی پایه این نقش است'],422);
     if($role==='manager'&&!in_array('users',$permissions,true))$permissions[]='users';
     try {
         $pdo->beginTransaction(); $pdo->prepare('DELETE FROM app_role_permissions WHERE role=?')->execute([$role]);
