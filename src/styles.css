@@ -1920,3 +1920,27 @@ body::before {
     transform: translate(0, -50%);
   }
 }
+
+/* Refined compact navigation — aligned with the quiet, minimal 3Food surface system. */
+@media (min-width: 1024px) {
+  .pos-app .pos-nav { width: 76px; padding: 0 0.45rem 0.8rem; background: var(--color-surface); border-inline: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); box-shadow: 0 8px 24px rgb(22 44 36 / 0.035); }
+  .pos-app .pos-nav-list { gap: 0.45rem; padding: 0.8rem 0 0.65rem; }
+  .pos-app .pos-nav-item { width: 50px; min-width: 50px; height: 50px; min-height: 50px; border: 1px solid transparent; border-radius: 0.9rem; color: var(--color-muted); background: transparent; box-shadow: none; transition: color 180ms var(--pos-ease), background 180ms var(--pos-ease), border-color 180ms var(--pos-ease), transform 180ms var(--pos-ease); }
+  .pos-app .pos-nav-icon { width: 42px; height: 42px; border-radius: 0.72rem; background: #f4f7f6; color: inherit; transition: background 180ms var(--pos-ease), color 180ms var(--pos-ease); }
+  .pos-app .pos-nav-item:hover { color: var(--color-chili); border-color: #e2eee9; background: #f8fbfa; transform: translateY(-1px); }
+  .pos-app .pos-nav-item:hover .pos-nav-icon { background: #edf6f2; }
+  .pos-app .pos-nav-item.is-active { color: #087f68; border-color: #d8ebe4; background: #eaf5f1; box-shadow: 0 3px 10px rgb(8 127 104 / 0.055); }
+  .pos-app .pos-nav-item.is-active .pos-nav-icon { color: #087f68; background: #dcefe8; }
+  .pos-app .pos-nav-item.is-active::before { content: ""; position: absolute; inset-inline-start: -0.46rem; top: 27%; bottom: 27%; width: 3px; border-radius: 999px; background: var(--color-chili); }
+  .pos-app .pos-nav-item::after { display: none; }
+  .pos-app .pos-nav-tooltip { display: block; opacity: 0; visibility: hidden; transform: translate(7px, -50%); padding: 0.55rem 0.85rem; border: 1px solid #e4ece8; border-radius: 0.7rem; background: #fff; color: #263a33; box-shadow: 0 10px 26px rgb(22 44 36 / 0.12); font-size: 0.76rem; font-weight: 700; line-height: 1.5; transition: opacity 150ms ease, transform 150ms var(--pos-ease), visibility 150ms ease; }
+  .pos-app .pos-nav-tooltip::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-end: 0.5rem; border-radius: 50%; background: var(--color-leaf); vertical-align: 1px; }
+  .pos-app .pos-nav-item:hover .pos-nav-tooltip, .pos-app .pos-nav-item:focus-visible .pos-nav-tooltip { opacity: 1; visibility: visible; transform: translate(0, -50%); }
+  .pos-app .pos-nav-item:focus-visible { outline: 2px solid color-mix(in srgb, var(--color-chili) 55%, transparent); outline-offset: 3px; }
+  .pos-app .pos-nav > div:last-child { margin-top: 0.5rem; padding-top: 0.8rem; border-color: #edf1ef; }
+  .pos-app .pos-nav > div:last-child > span { width: 42px; height: 42px; border: 1px solid #dcebe5; border-radius: 0.85rem; background: #f3f8f5; color: var(--color-chili); box-shadow: none; }
+}
+[data-theme="dark"] .pos-app .pos-nav-icon { background: color-mix(in srgb, var(--color-surface) 88%, white 4%); }
+[data-theme="dark"] .pos-app .pos-nav-item:hover, [data-theme="dark"] .pos-app .pos-nav-item.is-active { background: color-mix(in srgb, var(--color-chili) 14%, var(--color-surface)); border-color: color-mix(in srgb, var(--color-chili) 28%, var(--color-line)); }
+[data-theme="dark"] .pos-app .pos-nav-tooltip { background: var(--color-surface); color: var(--color-ink); border-color: var(--color-line); }
+@media (prefers-reduced-motion: reduce) { .pos-app .pos-nav-item, .pos-app .pos-nav-icon, .pos-app .pos-nav-tooltip { transition: none !important; } }
