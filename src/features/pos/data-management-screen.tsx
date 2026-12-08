@@ -72,6 +72,7 @@ export function DataManagementScreen() {
         if (phrase !== "حذف دائمی") return;
         const backup = await phpApi.exportBackup();
         downloadJsonBackup(backup.backup);
+        if (!window.confirm("فایل پشتیبان دانلود شد؟ پس از تأیید، حذف دائمی انجام می‌شود.")) return;
       }
       await phpApi.runDataArchiveAction(action, resource, id);
       await refreshPos();
