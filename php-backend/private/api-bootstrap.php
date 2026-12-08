@@ -234,8 +234,23 @@ function api_permission_for_path(string $path): ?string {
     return null;
 }
 function enforce_api_permission(PDO $pdo, ?array $user, string $path): void {
-    if (!$user) return; $permission=api_permission_for_path($path);
-    if ($permission!==null&&!in_array($permission,get_role_permissions($pdo,(string)$user['role']),true))
+    if (!$user) return;
+    $allowed=get_role_permissions($pdo,(string)$user['role']);
+    if ($path==='/reports/summary') {
+        if (in_array('reports',$allowed,true)||in_array('dashboard',$allowed,true)) return;
+        json_response(['ok'=>false,'error'=>'forbidden_permission','message'=>'این بخش برای حساب کاربری شما مجاز نیست'],403);
+    }
+    if (preg_match('#^/records/(categories|products)$#D',$path)) {
+        if (in_array('menu',$allowed,true)||in_array('pos',$allowed,true)) return;
+        json_response(['ok'=>false,'error'=>'forbidden_permission','message'=>'این بخش برای حساب کاربری شما مجاز نیست'],403);
+    }
+    if (preg_match('#^/records/(ingredients|customers|settings)$#D',$path)) {
+        $alternates=$path==='/records/ingredients'?['stock','pos']:($path==='/records/customers'?['customers','pos']:['settings','pos','orders']);
+        foreach($alternates as $key) if(in_array($key,$allowed,true)) return;
+        json_response(['ok'=>false,'error'=>'forbidden_permission','message'=>'این بخش برای حساب کاربری شما مجاز نیست'],403);
+    }
+    $permission=api_permission_for_path($path);
+    if ($permission!==null&&!in_array($permission,$allowed,true))
         json_response(['ok'=>false,'error'=>'forbidden_permission','message'=>'این بخش برای حساب کاربری شما مجاز نیست'],403);
 }
 
