@@ -17,6 +17,7 @@ export type ApiUser = {
   display_name: string;
   role: PosRole;
   must_change_password?: boolean;
+  permissions?: string[];
 };
 
 export type AppearanceSettings={brandName:string;primary:string;secondary:string;mode:"light"|"dark";fontFamily:"custom";fontUrl:string|null;fontName:string|null;fontSize:number;cardRadius:number;buttonRadius:number;logoUrl:string|null};
@@ -187,6 +188,9 @@ export const phpApi = {
     }),
 
   listUsers: () => request<ApiEnvelope<{ users: ManagedUser[] }>>("/users"),
+  getRolePermissions: () => request<ApiEnvelope<{ permissions: Record<PosRole, string[]>; keys: string[] }>>("/role-permissions"),
+  saveRolePermissions: (role: PosRole, permissions: string[]) =>
+    request<ApiEnvelope<{ role: PosRole; permissions: string[] }>>("/role-permissions", { method: "POST", csrf: true, body: { role, permissions } }),
 
   getReportSummary: (from: string, to: string) => request<ApiEnvelope<Record<string, unknown>>>(`/reports/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
 
