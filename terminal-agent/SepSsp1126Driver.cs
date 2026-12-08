@@ -17,6 +17,7 @@ public sealed class SepSsp1126Driver : ITerminalDriver {
         if (!File.Exists(sdkPath))
             return Unknown("SSP1126_SDK_MISSING", "فایل SSP1126.PcPos.dll در پوشه drivers پیدا نشد.");
 
+        AssemblyLoadContext.Default.Resolving -= ResolveVendorDependency;
         AssemblyLoadContext.Default.Resolving += ResolveVendorDependency;
         object? factory = null;
         try {
