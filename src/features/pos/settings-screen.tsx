@@ -266,7 +266,7 @@ function SmsGatewaySettingsPanel() {
     try{
       const result=await phpApi.saveSmsGatewaySettings({
         enabled:form.enabled,username:form.username,apiKey:form.apiKey,
-        sender:form.sender,
+        sender:form.sender,fromSupportOne:form.fromSupportOne,fromSupportTwo:form.fromSupportTwo,
         inboxLocation:form.inboxLocation,inboxFrom:form.inboxFrom,
       });
       setHasApiKey(result.hasApiKey);setForm(current=>({...current,apiKey:""}));
