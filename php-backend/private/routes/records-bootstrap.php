@@ -29,12 +29,15 @@ if ($method === 'GET' && $path === '/bootstrap') {
     foreach ($resources as $resource) {
         $q = $pdo->prepare('SELECT id, payload FROM pos_records WHERE resource = ? ORDER BY created_at ASC');
         $q->execute([$resource]);
-        $result[$resource] = array_map(static function(array $row) use ($resource, $user): array {
+        $result[$resource] = array_map(static function(array $row) use ($resource, $user, $permissions): array {
             $value = json_decode((string)$row['payload'], true);
             if (!is_array($value)) return [];
             // Provider credentials must never be returned by the POS data API.
             if ($resource === 'settings') {
                 unset($value['smsUser'], $value['smsKey'], $value['smsFrom']);
+                if (!in_array('settings', $permissions, true) && !in_array('pos', $permissions, true)) {
+                    $value = array_intersect_key($value, array_flip(['id','shopName','paperWidth','orderDelayMinutes']));
+                }
                 // Preserve inventory mode and shortage policy; old installations default to automatic deduction.
                 if (!in_array(($value['inventoryMode'] ?? 'deduct'), ['deduct', 'manual', 'sales_only'], true)) $value['inventoryMode'] = 'deduct';
                 if (!in_array(($value['stockPolicy'] ?? 'warn_and_allow'), ['block', 'warn_and_allow', 'allow_negative'], true)) $value['stockPolicy'] = 'warn_and_allow';
