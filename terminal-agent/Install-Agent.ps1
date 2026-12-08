@@ -29,7 +29,7 @@ Get-ChildItem -LiteralPath $sourceDir -Force | Where-Object { $_.Name -notin @('
         if ($_.PSIsContainer) {
             $targetDirectory = Join-Path $installDir $_.Name
             New-Item -ItemType Directory -Force -Path $targetDirectory | Out-Null
-            Copy-Item -LiteralPath (Join-Path $_.FullName '*') -Destination $targetDirectory -Recurse -Force
+            Copy-Item -Path (Join-Path $_.FullName '*') -Destination $targetDirectory -Recurse -Force
         } else {
             Copy-Item -LiteralPath $_.FullName -Destination $installDir -Force
         }
