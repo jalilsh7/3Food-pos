@@ -7,7 +7,7 @@ import { phpApi } from "@/lib/api/php-client";
 import { usePos } from "@/lib/pos/store";
 import type { PosState, Settings } from "@/lib/pos/model";
 import { readLegacyBrowserPosState } from "./pos-data";
-import { readPosAlertPreferences, savePosAlertPreferences, playPosAlert, emitPosAlert, showPosNotification, POS_ALERT_DEFAULTS, type PosAlertEvent } from "@/lib/pos/alerts";
+import { readPosAlertPreferences, savePosAlertPreferences, playPosAlert, POS_ALERT_DEFAULTS, type PosAlertEvent } from "@/lib/pos/alerts";
 
 
 function SoundNotificationSettingsPanel({ userId }: { userId: number | string }) {
