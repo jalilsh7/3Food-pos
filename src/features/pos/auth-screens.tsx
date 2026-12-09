@@ -5,7 +5,7 @@ import { useAppearance } from "@/lib/appearance";
 
 export function AuthFrame({ children }: { children: ReactNode }) {
  const {settings:appearance}=useAppearance();
- return <div className="pos-auth-shell grid min-h-screen place-items-center bg-bg p-4"><div className="pos-auth-frame w-full max-w-md"><Card className="pos-auth-card w-full">{appearance.logoUrl?<img src={appearance.logoUrl} alt="لوگوی فروشگاه" className="mx-auto mb-4 h-16 max-w-40 object-contain"/>:null}{children}</Card></div></div>;
+ return <div className="pos-auth-shell grid min-h-[100dvh] place-items-center overflow-y-auto bg-bg p-3 sm:p-4"><div className="pos-auth-frame w-full max-w-md"><Card className="pos-auth-card w-full">{appearance.logoUrl?<img src={appearance.logoUrl} alt="لوگوی فروشگاه" className="mx-auto mb-4 h-16 max-w-40 object-contain"/>:null}{children}</Card></div></div>;
 }
 
 export function PhpLoginScreen({ setupRequired, onAuthenticated }: { setupRequired: boolean; onAuthenticated: (user: ApiUser) => void }) {
@@ -34,7 +34,7 @@ export function PhpLoginScreen({ setupRequired, onAuthenticated }: { setupRequir
 
   return (
     <AuthFrame>
-      <form onSubmit={(event) => void submit(event)} className="w-full min-w-[min(84vw,360px)] space-y-3">
+      <form onSubmit={(event) => void submit(event)} className="w-full min-w-0 space-y-3">
         {setupRequired ? <h1 className="text-xl font-bold">راه‌اندازی مدیر اصلی</h1> : null}
         {setupRequired ? <>
           <Field label="نام نمایشی"><input className={inputCls} value={displayName} onChange={(e) => setDisplayName(e.target.value)} required /></Field>
