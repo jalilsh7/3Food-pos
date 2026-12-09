@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Archive, ChefHat, ClipboardList, LayoutDashboard, MessageSquare,
-  Settings as SettingsIcon, ShoppingBag, Users, UtensilsCrossed, Warehouse, LogOut,
+  Settings as SettingsIcon, ShoppingBag, Users, UtensilsCrossed, Warehouse, LogOut, MoreHorizontal,
 } from "lucide-react";
 import { Btn, Card, Empty, Field, PageHeading, inputCls } from "./bits";
 import { ReceiptView } from "./receipt";
@@ -222,11 +222,11 @@ export function GrillApp() {
           )}
           <div className="min-w-0">
             <p className="truncate text-base font-extrabold tracking-tight sm:text-lg">{appearance.brandName.trim() || shop || "صندوق فروشگاهی"}</p>
-            <p className="text-[11px] font-medium text-muted sm:text-xs">سامانه مدیریت و فروش 3Food</p>
+            <p className="hidden text-[11px] font-medium text-muted sm:block sm:text-xs">سامانه مدیریت و فروش 3Food</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <div className="flex items-center gap-1" aria-label="دسترسی‌های سریع">
+          <div className="hidden items-center gap-1 sm:flex" aria-label="دسترسی‌های سریع">
             {allowed.some((n) => n.id === "customers") ? (
               <button type="button" title="باشگاه مشتریان و تخفیف‌ها" aria-label="باشگاه مشتریان و تخفیف‌ها" aria-current={activeView === "customers" ? "page" : undefined} onClick={() => setActiveView("customers")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "customers" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><Users size={18} /></button>
             ) : null}
@@ -255,6 +255,7 @@ export function GrillApp() {
 
 function PosWorkspace({ allowed, view, setView, role, sessionError }: { allowed: typeof NAV; view: View; setView: (view: View) => void; role: Role; sessionError: string }) {
   const [woocommerceConnected, setWoocommerceConnected] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   useEffect(() => {
     let active = true;
     const check = () => void phpApi.getWooCommerceSettings().then(r => { if(active) setWoocommerceConnected(!!r.connected); }).catch(() => { if(active) setWoocommerceConnected(false); });
@@ -264,6 +265,9 @@ function PosWorkspace({ allowed, view, setView, role, sessionError }: { allowed:
   }, []);
   const availableAllowed = allowed.filter(n => n.id !== "site-reports" || woocommerceConnected);
   const visibleAllowed = availableAllowed.filter(n => !["settings", "users", "sms", "customers"].includes(n.id));
+  const mobilePrimaryIds: View[] = role === "manager" ? ["pos", "orders", "menu", "dashboard"] : role === "cashier" ? ["pos", "orders"] : ["orders"];
+  const mobilePrimary = mobilePrimaryIds.map(id => availableAllowed.find(item => item.id === id)).filter((item): item is typeof NAV[number] => !!item);
+  const mobileMore = availableAllowed.filter(item => !mobilePrimary.some(primary => primary.id === item.id));
   const current = availableAllowed.some((n) => n.id === view) ? view : availableAllowed[0]?.id ?? "orders";
   const renderNavItem = (n: typeof NAV[number]) => {
     const Icon = n.icon;
@@ -277,7 +281,7 @@ function PosWorkspace({ allowed, view, setView, role, sessionError }: { allowed:
   };
   return (
     <div className="pos-layout mx-auto grid w-full max-w-[1600px] min-w-0 gap-3 px-3 pt-0 pb-3 sm:px-6 lg:grid-cols-[76px_minmax(0,1fr)] lg:gap-5 lg:px-8 lg:pt-0 lg:pb-5">
-      <nav className="pos-nav min-w-0 lg:sticky lg:top-[72px] lg:flex lg:h-[calc(100vh-72px)] lg:flex-col">
+      <nav aria-label="منوی اصلی" className="pos-nav hidden min-w-0 lg:sticky lg:top-[72px] lg:flex lg:h-[calc(100vh-72px)] lg:flex-col">
         <div className="pos-nav-list flex min-w-0 flex-col gap-1.5 overflow-x-auto pb-2 lg:min-h-0 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0">
           {visibleAllowed.map(renderNavItem)}
         </div>
@@ -302,6 +306,26 @@ function PosWorkspace({ allowed, view, setView, role, sessionError }: { allowed:
         {current === "settings" ? <SettingsScreen saveRecord={saveCentralRecord} /> : null}
         {current === "data-management" ? <DataManagementScreen /> : null}
       </main>
+      <nav className="pos-mobile-nav" aria-label="منوی موبایل">
+        {mobilePrimary.map((item) => {
+          const Icon = item.icon;
+          const active = current === item.id;
+          return <button key={item.id} type="button" aria-current={active ? "page" : undefined} onClick={() => { setView(item.id); setMobileMoreOpen(false); }} className={`pos-mobile-nav-item ${active ? "is-active" : ""}`}>
+            <Icon size={19} strokeWidth={2} /><span>{item.id === "dashboard" ? "داشبورد" : item.label}</span>
+          </button>;
+        })}
+        {mobileMore.length > 0 ? <button type="button" aria-expanded={mobileMoreOpen} onClick={() => setMobileMoreOpen(open => !open)} className={`pos-mobile-nav-item ${mobileMore.some(item => item.id === current) || mobileMoreOpen ? "is-active" : ""}`}>
+          <MoreHorizontal size={20} /><span>بیشتر</span>
+        </button> : null}
+      </nav>
+      {mobileMoreOpen && mobileMore.length > 0 ? <div className="pos-mobile-more" role="dialog" aria-label="سایر بخش‌ها">
+        {mobileMore.map(item => {
+          const Icon = item.icon;
+          return <button key={item.id} type="button" onClick={() => { setView(item.id); setMobileMoreOpen(false); }} className={current === item.id ? "is-active" : ""}>
+            <Icon size={18} /><span>{item.label}</span>
+          </button>;
+        })}
+      </div> : null}
     </div>
   );
 }
