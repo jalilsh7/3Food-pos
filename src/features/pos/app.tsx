@@ -270,7 +270,7 @@ export function GrillApp() {
   if (sessionError && !user) return <AuthFrame><p className="text-sm text-warn">{sessionError}</p><button className="rounded-xl bg-ink px-4 py-2 text-bg" onClick={() => window.location.reload()}>تلاش دوباره</button></AuthFrame>;
   if (!user) return <PhpLoginScreen setupRequired={setupRequired} onAuthenticated={(nextUser) => { resetPosForRole(nextUser.role); setDashboardNumbersVisibleState(loadDashboardNumbersVisible(nextUser.id)); setUser(nextUser); setActiveView(nextUser.role === "manager" ? "dashboard" : "orders"); }} />;
   if (user.must_change_password) return <ChangePasswordScreen user={user} onChanged={() => { resetPosForRole(user.role); setUser({ ...user, must_change_password: false }); }} />;
-  const allowed = NAV.filter((n) => n.roles.includes(user.role) && (user.permissions ?? NAV.filter((item) => item.roles.includes(user.role)).map((item) => item.id)).includes(n.id === "data-management" ? "settings" : n.id));
+  const allowed = NAV.filter((n) => n.roles.includes(user.role) && (user.permissions ?? NAV.filter((item) => item.roles.includes(user.role)).map((item) => item.id)).includes(n.id));
   return (
     <div className="pos-app min-h-screen bg-bg text-ink">
       <header className="pos-topbar sticky top-0 z-30 flex min-w-0 items-center justify-between gap-3 px-4 py-3 sm:px-7">
