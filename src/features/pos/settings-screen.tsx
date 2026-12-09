@@ -7,6 +7,39 @@ import { phpApi } from "@/lib/api/php-client";
 import { usePos } from "@/lib/pos/store";
 import type { PosState, Settings } from "@/lib/pos/model";
 import { readLegacyBrowserPosState } from "./pos-data";
+import { readPosAlertPreferences, savePosAlertPreferences, playPosAlert, emitPosAlert, showPosNotification, POS_ALERT_DEFAULTS, type PosAlertEvent } from "@/lib/pos/alerts";
+
+
+function SoundNotificationSettingsPanel({ userId }: { userId: number | string }) {
+  const [prefs, setPrefs] = useState<import("@/lib/pos/alerts").PosAlertPreferences>(() => readPosAlertPreferences(userId));
+  const [permission, setPermission] = useState(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
+  useEffect(() => { savePosAlertPreferences(userId, prefs); }, [userId, prefs]);
+  const events: Array<[import("@/lib/pos/alerts").PosAlertEvent,string]> = [
+    ["order_created","ثبت سفارش"],["online_order","دریافت سفارش آنلاین"],["payment_success","پرداخت موفق"],
+    ["operation_error","خطای عملیات"],["order_cancelled","لغو سفارش"],["low_stock","هشدار موجودی کم"],
+    ["out_of_stock","اتمام موجودی"],["server_error","خطای ارتباط با سرور"],
+  ];
+  const patch = (value: Partial<typeof prefs>) => setPrefs(current => ({ ...current, ...value, events: { ...current.events, ...(value.events ?? {}) } }));
+  return <div className="space-y-3">
+    <Card>
+      <SectionHeading title="صدا و اعلان‌ها" description="هشدارهای صندوق را برای همین حساب کاربری مدیریت کنید؛ صداها بدون فایل خارجی و به‌صورت آفلاین تولید می‌شوند." />
+      <label className="flex items-center justify-between gap-3 py-2 text-sm font-medium"><span>فعال‌بودن صدای سیستم</span><input type="checkbox" checked={prefs.enabled} onChange={e=>patch({enabled:e.target.checked})}/></label>
+      <Field label={`بلندی صدا: ${prefs.volume}٪`}><input className="w-full accent-[var(--color-leaf)]" type="range" min="0" max="100" value={prefs.volume} onChange={e=>patch({volume:Number(e.target.value)})}/></Field>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="flex items-center justify-between rounded-xl border border-line p-3 text-sm"><span>اعلان داخل برنامه</span><input type="checkbox" checked={prefs.inAppNotifications} onChange={e=>patch({inAppNotifications:e.target.checked})}/></label>
+        <label className="flex items-center justify-between rounded-xl border border-line p-3 text-sm"><span>اعلان مرورگر</span><input type="checkbox" checked={prefs.browserNotifications} onChange={e=>patch({browserNotifications:e.target.checked})}/></label>
+      </div>
+      <div className="flex flex-wrap items-center gap-2"><Btn tone="ghost" onClick={async()=>{if("Notification" in window){const result=await Notification.requestPermission();setPermission(result);patch({browserNotifications:result==="granted"});}}}>فعال‌سازی اجازه اعلان مرورگر</Btn><span className="text-xs text-muted">وضعیت اجازه: {permission==="granted"?"مجاز":permission==="denied"?"مسدود":permission==="default"?"درخواست نشده":"پشتیبانی نمی‌شود"}</span></div>
+    </Card>
+    <Card>
+      <SectionHeading title="رویدادهای صوتی" description="هر رویداد را جداگانه روشن یا خاموش کنید."/>
+      <div className="grid gap-2 sm:grid-cols-2">{events.map(([key,label])=><label key={key} className="flex items-center justify-between gap-3 rounded-xl border border-line p-3 text-sm"><span>{label}</span><input type="checkbox" checked={prefs.events[key]} onChange={e=>patch({events:{...prefs.events,[key]:e.target.checked}})}/></label>)}</div>
+      <label className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-line p-3 text-sm"><span>تکرار هشدار سفارش جدید تا زمان مشاهده</span><input type="checkbox" checked={prefs.repeatNewOrders} onChange={e=>patch({repeatNewOrders:e.target.checked})}/></label>
+      <Field label="فاصله تکرار هشدار (ثانیه)"><input className={inputCls} type="number" min="15" max="600" value={prefs.repeatIntervalSeconds} onChange={e=>patch({repeatIntervalSeconds:Math.max(15,Math.min(600,Number(e.target.value)||60))})}/></Field>
+      <div className="flex flex-wrap gap-2"><Btn onClick={()=>void playPosAlert("order_created",prefs)}>تست صدای سفارش</Btn><Btn tone="ghost" onClick={()=>void playPosAlert("out_of_stock",prefs)}>تست هشدار موجودی</Btn><Btn tone="ghost" onClick={()=>setPrefs(POS_ALERT_DEFAULTS)}>بازنشانی تنظیمات</Btn></div>
+    </Card>
+  </div>;
+}
 
 const STATUS_OPTIONS: Array<[Settings["orderStatusEnabled"] extends Partial<Record<infer K, boolean>> | undefined ? K : never, string]> = [
   ["new", "جدید"],
@@ -17,7 +50,7 @@ const STATUS_OPTIONS: Array<[Settings["orderStatusEnabled"] extends Partial<Reco
   ["cancelled", "لغو شد"],
 ];
 
-export function SettingsScreen({ saveRecord }: { saveRecord: <T extends { id: string | number }>(resource: string, item: T, commit: () => void) => Promise<boolean> }) {
+export function SettingsScreen({ userId, saveRecord }: { userId: number | string; saveRecord: <T extends { id: string | number }>(resource: string, item: T, commit: () => void) => Promise<boolean> }) {
   const settings = usePos((s) => s.settings);
   const patchSettings = usePos((s) => s.patchSettings);
   const [note, setNote] = useState("");
@@ -120,6 +153,7 @@ export function SettingsScreen({ saveRecord }: { saveRecord: <T extends { id: st
         ))}
       </div>
       {activeSection === "appearance" ? <AppearanceSettingsPanel /> : null}
+      {activeSection === "sound" ? <SoundNotificationSettingsPanel userId={userId} /> : null}
       {activeSection === "terminal" ? <TerminalSettingsPanel /> : null}
       {activeSection === "sms" ? <SmsGatewaySettingsPanel /> : null}
       {activeSection === "woocommerce" ? <WooCommerceSettingsPanel /> : null}
