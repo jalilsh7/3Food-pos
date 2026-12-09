@@ -51,10 +51,18 @@ if ($method === 'GET' && $path === '/pwa/manifest') {
     $appearance = is_string($storedAppearance) ? json_decode($storedAppearance, true) : null;
     $logoUrl = is_array($appearance) ? ($appearance['logoUrl'] ?? null) : null;
     $hasUploadedLogo = is_string($logoUrl) && preg_match('#^/uploads/appearance/[a-f0-9]{32}\\.(png|jpg|webp)$#D', $logoUrl);
+    $logoMime = 'image/png';
+    if ($hasUploadedLogo && !extension_loaded('gd')) {
+        $logoPathForMime = dirname(__DIR__, 2) . '/public' . $logoUrl;
+        $logoInfo = is_file($logoPathForMime) ? @getimagesize($logoPathForMime) : false;
+        if (is_array($logoInfo) && in_array($logoInfo['mime'] ?? '', ['image/png', 'image/jpeg', 'image/webp'], true)) {
+            $logoMime = $logoInfo['mime'];
+        }
+    }
     $icons = $hasUploadedLogo
         ? [
-            ['src' => '/api/v1/pwa/icon?size=192', 'sizes' => 'any', 'type' => 'image/png', 'purpose' => 'any'],
-            ['src' => '/api/v1/pwa/icon?size=512', 'sizes' => 'any', 'type' => 'image/png', 'purpose' => 'any'],
+            ['src' => '/api/v1/pwa/icon?size=192', 'sizes' => 'any', 'type' => $logoMime, 'purpose' => 'any'],
+            ['src' => '/api/v1/pwa/icon?size=512', 'sizes' => 'any', 'type' => $logoMime, 'purpose' => 'any'],
           ]
         : [
             ['src' => '/icons/3food-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
@@ -80,6 +88,14 @@ if ($method === 'GET' && $path === '/pwa/icon') {
     $appearance = is_string($storedAppearance) ? json_decode($storedAppearance, true) : null;
     $logoUrl = is_array($appearance) ? ($appearance['logoUrl'] ?? null) : null;
     if (!is_string($logoUrl) || !preg_match('#^/uploads/appearance/[a-f0-9]{32}\\.(png|jpg|webp)$#D', $logoUrl)) {
+        $fallback = dirname(__DIR__) . '/icons/3food-192.png';
+        $fallbackBytes = is_file($fallback) ? file_get_contents($fallback) : false;
+        if (is_string($fallbackBytes)) {
+            header('Content-Type: image/png');
+            header('Cache-Control: no-store');
+            echo $fallbackBytes;
+            exit;
+        }
         http_response_code(404);
         header('Cache-Control: no-store');
         exit;
