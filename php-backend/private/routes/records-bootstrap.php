@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/services/woocommerce-sync.php';
 // Route module loaded in the API dispatcher scope to preserve shared request context.
 if ($method === 'GET' && $path === '/bootstrap') {
     $user = require_user($pdo);
@@ -615,7 +616,15 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
         $q->execute([$id, $resource, $payload, (int)$actor['id']]);
         audit($pdo, (int)$actor['id'], 'record_saved', $resource, $id);
         if ($cashierCustomerWrite || $supplierWrite || $discountWrite || $expenseCategoryWrite || $ingredientWrite || $productWrite) $pdo->commit();
-        json_response(['ok' => true, 'item' => $item], 201);
+        $priceSync=null;
+        if($productWrite){
+            try { $priceSync=threefood_wc_push_authoritative_prices($pdo,$config,(int)$actor['id'],$id); }
+            catch(Throwable $syncError) {
+                error_log('[3Food POS] Product saved but immediate WooCommerce price sync failed: '.$syncError->getMessage());
+                $priceSync=['source'=>'pos','updated'=>0,'failed'=>1,'items'=>[['posProductId'=>$id,'result'=>'failed','detail'=>$syncError->getMessage()]]];
+            }
+        }
+        json_response(['ok' => true, 'item' => $item, 'woocommercePriceSync'=>$priceSync], 201);
     }
     if ($method === 'DELETE') {
         // Cashiers may maintain customer details during checkout, but destructive
