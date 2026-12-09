@@ -6,7 +6,7 @@ using System.Runtime.Loader;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-const string Version = "0.3.0";
+const string Version = "0.4.0";
 var configPath = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(AppContext.BaseDirectory, "terminal-agent.json");
 if (!File.Exists(configPath)) {
     Console.Error.WriteLine("terminal-agent.json was not found. Copy terminal-agent.example.json and set the token.");
