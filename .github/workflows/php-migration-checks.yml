@@ -8,6 +8,7 @@ on:
       - feature/3food-pos-next-release-v2
   pull_request:
     branches:
+      - main
       - migration/php-mysql
       - cleanup/remove-grok-dependencies
 
