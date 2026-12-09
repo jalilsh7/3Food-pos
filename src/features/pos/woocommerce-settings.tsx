@@ -35,6 +35,7 @@ export function WooCommerceSettingsPanel() {
   const [note,setNote]=useState("");
   const [showKeyGuide,setShowKeyGuide]=useState(false);
   const [syncDirection,setSyncDirection]=useState<"woo_to_pos"|"pos_to_woo"|"both">("both");
+  const [priceSource,setPriceSource]=useState<"pos"|"woocommerce">("pos");
   const [autoSync,setAutoSync]=useState(false);
   const [syncInterval,setSyncInterval]=useState(60);
   const [syncFields,setSyncFields]=useState<string[]>(["name","price"]);
@@ -53,7 +54,7 @@ export function WooCommerceSettingsPanel() {
       setConnectionMessage(e instanceof Error?e.message:"بررسی اتصال ناموفق بود.");
     }finally{setConnectionChecking(false);}
   }
-  useEffect(()=>{let alive=true;void phpApi.getWooCommerceSettings().then(r=>{if(alive){setConnected(!!r.connected);if(r.url)setUrl(r.url);setConnectionCheckedAt(r.lastCheckedAt||null);setConnectionMessage(r.connectionMessage||(r.connectionState==="unchecked"?"اطلاعات اتصال ذخیره شده؛ برای تأیید اولیه، بررسی اتصال را اجرا کنید.":r.connected?"اتصال قبلاً تأیید شده است.":"هنوز اتصال تأیید نشده است."));}}).catch(e=>{if(alive){setConnected(false);setConnectionMessage(e instanceof Error?e.message:"دریافت وضعیت اتصال ناموفق بود.");}});void phpApi.getWooCommerceSyncSettings().then(r=>{if(alive){setSyncDirection(r.settings.direction);setAutoSync(r.settings.autoEnabled);setSyncInterval(r.settings.intervalMinutes);setSyncFields(r.settings.syncFields);}}).catch(()=>{});void phpApi.getWooCommerceSyncStatus().then(r=>{if(alive)setScheduledStatus(r.status);}).catch(()=>{});return()=>{alive=false;};},[]);
+  useEffect(()=>{let alive=true;void phpApi.getWooCommerceSettings().then(r=>{if(alive){setConnected(!!r.connected);if(r.url)setUrl(r.url);setConnectionCheckedAt(r.lastCheckedAt||null);setConnectionMessage(r.connectionMessage||(r.connectionState==="unchecked"?"اطلاعات اتصال ذخیره شده؛ برای تأیید اولیه، بررسی اتصال را اجرا کنید.":r.connected?"اتصال قبلاً تأیید شده است.":"هنوز اتصال تأیید نشده است."));}}).catch(e=>{if(alive){setConnected(false);setConnectionMessage(e instanceof Error?e.message:"دریافت وضعیت اتصال ناموفق بود.");}});void phpApi.getWooCommerceSyncSettings().then(r=>{if(alive){setSyncDirection(r.settings.direction);setPriceSource(r.settings.priceSource||"pos");setAutoSync(r.settings.autoEnabled);setSyncInterval(r.settings.intervalMinutes);setSyncFields(r.settings.syncFields);}}).catch(()=>{});void phpApi.getWooCommerceSyncStatus().then(r=>{if(alive)setScheduledStatus(r.status);}).catch(()=>{});return()=>{alive=false;};},[]);
   async function save(){
     if(busy)return;setBusy(true);setNote("");
     try{await phpApi.saveWooCommerceSettings({url:url.trim(),consumerKey:consumerKey.trim(),consumerSecret:consumerSecret.trim()});setConsumerKey("");setConsumerSecret("");setNote("اطلاعات اتصال ذخیره شد؛ یک‌بار دسترسی واقعی سایت بررسی می‌شود...");await checkConnection();}
@@ -62,7 +63,7 @@ export function WooCommerceSettingsPanel() {
   }
   async function saveSyncSettings(){
     if(syncSettingsBusy)return;setSyncSettingsBusy(true);setNote("");
-    try{const r=await phpApi.saveWooCommerceSyncSettings({direction:syncDirection,autoEnabled:autoSync,intervalMinutes:syncInterval,syncFields});setNote(r.note||"تنظیمات همگام‌سازی ذخیره شد.");}
+    try{const r=await phpApi.saveWooCommerceSyncSettings({direction:syncDirection,priceSource,autoEnabled:autoSync,intervalMinutes:syncInterval,syncFields});setNote(r.note||"تنظیمات همگام‌سازی ذخیره شد.");}
     catch(e){setNote(e instanceof Error?e.message:"ذخیره تنظیمات همگام‌سازی انجام نشد.");}
     finally{setSyncSettingsBusy(false);}
   }
@@ -138,6 +139,15 @@ export function WooCommerceSettingsPanel() {
     <div className="mt-4 rounded-xl border border-line p-3">
       <h4 className="font-semibold">تنظیمات همگام‌سازی محصولات</h4>
       <p className="mt-1 text-xs text-muted">این انتخاب مشخص می‌کند تغییرات نام و قیمت از کدام طرف پذیرفته و منتقل شوند. موجودی انبار تنظیم جداگانه‌ای دارد.</p>
+      <div className="mt-3 rounded-lg border border-line p-3">
+        <p className="text-sm font-semibold">مرجع قطعی قیمت محصولات</p>
+        <p className="mt-1 text-xs text-muted">قیمت سایت همیشه از این منبع گرفته می‌شود؛ مستقل از جهت همگام‌سازی نام و سایر اطلاعات.</p>
+        <div className="mt-2 flex flex-wrap gap-3 text-sm">
+          <label className="flex items-center gap-2"><input type="radio" name="wc-price-source" checked={priceSource==="pos"} onChange={()=>setPriceSource("pos")}/> صندوق مرجع قیمت باشد</label>
+          <label className="flex items-center gap-2"><input type="radio" name="wc-price-source" checked={priceSource==="woocommerce"} onChange={()=>setPriceSource("woocommerce")}/> سایت مرجع قیمت باشد</label>
+        </div>
+        <p className="mt-2 text-xs text-muted">{priceSource==="pos"?"با ذخیره تنظیمات، قیمت محصولات متصل از صندوق به سایت ارسال و تأیید می‌شود؛ هر تغییر بعدی قیمت هم بلافاصله ارسال خواهد شد.":"با ذخیره تنظیمات، قیمت سایت مرجع می‌شود و در همگام‌سازی بعدی به صندوق منتقل خواهد شد."}</p>
+      </div>
       <div className="mt-3 grid gap-2 sm:grid-cols-3 text-sm">
         <label className="flex items-start gap-2 rounded-lg border border-line p-2"><input className="mt-1" type="radio" name="wc-direction" checked={syncDirection==="pos_to_woo"} onChange={()=>setSyncDirection("pos_to_woo")}/><span><b>صندوق مرجع باشد</b><span className="block text-xs text-muted">تغییر نام و قیمت در صندوق به سایت منتقل می‌شود؛ تغییر سایت به صندوق برنمی‌گردد.</span></span></label>
         <label className="flex items-start gap-2 rounded-lg border border-line p-2"><input className="mt-1" type="radio" name="wc-direction" checked={syncDirection==="woo_to_pos"} onChange={()=>setSyncDirection("woo_to_pos")}/><span><b>سایت مرجع باشد</b><span className="block text-xs text-muted">تغییر نام و قیمت در سایت به صندوق منتقل می‌شود؛ تغییر صندوق به سایت برنمی‌گردد.</span></span></label>
@@ -157,7 +167,7 @@ export function WooCommerceSettingsPanel() {
           {([["name","نام"],["price","قیمت"]] as const).map(([key,label])=><label key={key} className="flex items-center gap-2"><input type="checkbox" checked={syncFields.includes(key)} onChange={e=>setSyncFields(v=>e.target.checked?[...v,key]:v.filter(x=>x!==key))}/>{label}</label>)}
         </div>
       </div>
-      <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-xs"><b>نکته مهم درباره اجرای خودکار</b><p className="mt-1">ذخیره این گزینه به‌تنهایی همگام‌سازی را اجرا نمی‌کند. اجرای خودکار فقط پس از نصب زمان‌بندی امن روی هاست فعال خواهد شد. برای اجرای دستی، جهت را در بخش «جهت اجرای دستی» انتخاب کنید؛ این انتخاب مستقل از مرجع خودکار است.</p></div>
+      <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-xs"><b>نکته درباره همگام‌سازی</b><p className="mt-1">قیمت محصولات متصل با انتخاب مرجع قیمت، هنگام ذخیره تنظیمات و هر بار ذخیره قیمت محصول به‌صورت فوری همگام می‌شود. اجرای زمان‌بندی‌شده برای سایر فیلدها و دریافت‌های دوره‌ای همچنان به Cron هاست وابسته است.</p></div>
       <p className="mt-2 text-xs text-muted">در حال حاضر فقط نام و قیمت همگام می‌شوند. موجودی باید مطابق تنظیمات انبار صندوق مدیریت شود.</p>
       <div className="mt-3 rounded-lg border border-line p-3 text-xs" aria-live="polite">
         <b>وضعیت آخرین اجرای خودکار</b>
