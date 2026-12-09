@@ -13,9 +13,16 @@ if ($method === 'POST' && $path === '/appearance') {
     if (!is_array($input)) json_response(['ok'=>false,'error'=>'invalid_appearance'],422);
     $brandName=trim((string)($input['brandName']??'صندوق فروشگاهی'));
     $primary=strtolower((string)($input['primary']??'')); $secondary=strtolower((string)($input['secondary']??''));
-    $mode=(string)($input['mode']??''); $font=(string)($input['fontFamily']??'');
+    $mode=(string)($input['mode']??''); $font=(string)($input['fontFamily']??'custom');
+    // Older releases stored the built-in font as "byekan". It is now the
+    // default fallback behind the custom-font option, so accept and migrate it.
+    if ($font === 'byekan') $font = 'custom';
     $fontSize=filter_var($input['fontSize']??null,FILTER_VALIDATE_INT); $cardRadius=filter_var($input['cardRadius']??null,FILTER_VALIDATE_INT);
     $buttonRadius=filter_var($input['buttonRadius']??null,FILTER_VALIDATE_INT); $logoUrl=$input['logoUrl']??null; $fontUrl=$input['fontUrl']??null; $fontName=$input['fontName']??null;
+    // Normalize empty values left by older forms/browsers to the canonical null.
+    if ($logoUrl === '') $logoUrl = null;
+    if ($fontUrl === '') $fontUrl = null;
+    if ($fontName === '') $fontName = null;
     if ($brandName===''||mb_strlen($brandName,'UTF-8')>80||!preg_match('/^#[0-9a-f]{6}$/D',$primary)||!preg_match('/^#[0-9a-f]{6}$/D',$secondary)||
         !in_array($mode,['light','dark'],true)||$font!=='custom'||
         !($fontUrl===null||(is_string($fontUrl)&&preg_match('#^/uploads/fonts/[a-f0-9]{32}\.(woff|woff2|ttf|otf)$#D',$fontUrl)))||
