@@ -568,7 +568,8 @@ section.rounded-\[var\(--radius-card\)\] {
 .pos-auth-shell {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  min-height: 100dvh;
+  overflow-y: auto;
   background:
     radial-gradient(ellipse at 15% 15%, color-mix(in srgb, var(--color-chili) 16%, transparent), transparent 26rem),
     radial-gradient(ellipse at 90% 85%, color-mix(in srgb, var(--color-leaf) 12%, transparent), transparent 24rem),
