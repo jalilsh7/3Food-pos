@@ -27,7 +27,7 @@ import { SettingsScreen } from "./settings-screen";
 import { DataManagementScreen } from "./data-management-screen";
 import { WooCommerceReportsScreen } from "./woocommerce-reports-screen";
 import { hydratePosFromServer, resetPosForRole, type ExpenseCategory, type ServerBootstrap } from "./pos-data";
-import { readPosAlertPreferences, savePosAlertPreferences, playPosAlert, emitPosAlert, showPosNotification, POS_ALERT_DEFAULTS, type PosAlertEvent } from "@/lib/pos/alerts";
+import { readPosAlertPreferences, playPosAlert, emitPosAlert, showPosNotification, type PosAlertEvent } from "@/lib/pos/alerts";
 
 
 const DEFAULT_EXPENSE_CATEGORIES: ExpenseCategory[] = [
@@ -152,6 +152,7 @@ export function GrillApp() {
     if (!user || user.must_change_password) return;
     const prefs = () => readPosAlertPreferences(user.id);
     let knownOrders = new Set(usePos.getState().orders.map(order => order.id));
+    let initialized = false;
     const onAlert = (raw: Event) => {
       const detail = (raw as CustomEvent<{event:PosAlertEvent;title:string;body:string}>).detail;
       if (!detail) return;
@@ -162,12 +163,19 @@ export function GrillApp() {
     const onToast = (raw: Event) => {
       const detail = (raw as CustomEvent<{title:string;body:string}>).detail;
       if (detail) setSessionError(detail.title + " — " + detail.body);
+      window.setTimeout(() => setSessionError(current => current === detail.title + " — " + detail.body ? "" : current), 4500);
     };
     window.addEventListener("3food:alert", onAlert);
     window.addEventListener("3food:toast", onToast);
     const stockSnapshot = new Map(usePos.getState().ingredients.map(item => [item.id, item.stock <= item.minStock]));
     const timer = window.setInterval(() => {
       const state = usePos.getState();
+      if (!initialized) {
+        knownOrders = new Set(state.orders.map(order => order.id));
+        for (const item of state.ingredients) stockSnapshot.set(item.id, item.stock <= item.minStock);
+        initialized = true;
+        return;
+      }
       const newOrder = state.orders.find(order => !knownOrders.has(order.id));
       knownOrders = new Set(state.orders.map(order => order.id));
       if (newOrder) emitPosAlert("online_order", "سفارش جدید دریافت شد", `سفارش شماره ${newOrder.number.toLocaleString("fa-IR")}`);
@@ -719,6 +727,7 @@ function PosScreen({ role }: { role: Role }) {
       pendingTerminalPayment.current = null;
       pendingTerminalRequest.current = null;
       setMsg(`سفارش ${order.number.toLocaleString("fa-IR")} ثبت شد`);
+      emitPosAlert("payment_success", "پرداخت با موفقیت ثبت شد", `سفارش شماره ${order.number.toLocaleString("fa-IR")}`);
       setCart([]); setPhone(""); setGuestName(settings.defaultCustomerLabel || "مشتری عزیز"); setOrderNote(""); setCode(""); setPoints(0); setPrinted(order);
       const fresh = usePos.getState().customers.find((c) => c.id === order.customerId);
       const vars = orderVars(order, String(fresh?.points ?? 0));
@@ -954,7 +963,7 @@ function OrdersScreen({ role }: { role: Role }) {
     const notify = (updatedOrder: Order) => {
       if (status === "cancelled") emitPosAlert("order_cancelled", "سفارش لغو شد", `سفارش شماره ${updatedOrder.number.toLocaleString("fa-IR")}`);
       if (status === "preparing") void pushSms("order_preparing", updatedOrder.customerPhone, orderVars(updatedOrder));
-      if (status === "ready") { emitPosAlert("payment_success", "سفارش آماده شد", `سفارش شماره ${updatedOrder.number.toLocaleString("fa-IR")}`); void pushSms("order_ready", updatedOrder.customerPhone, orderVars(updatedOrder)); }
+      if (status === "ready") void pushSms("order_ready", updatedOrder.customerPhone, orderVars(updatedOrder));
       if (status === "dispatched") void pushSms("order_dispatched", updatedOrder.customerPhone, orderVars(updatedOrder));
       if (status === "delivered") void pushSms("order_delivered", updatedOrder.customerPhone, orderVars(updatedOrder));
       if (status === "cancelled") void pushSms("order_cancelled", updatedOrder.customerPhone, orderVars(updatedOrder));
