@@ -27,6 +27,8 @@ import { SettingsScreen } from "./settings-screen";
 import { DataManagementScreen } from "./data-management-screen";
 import { WooCommerceReportsScreen } from "./woocommerce-reports-screen";
 import { hydratePosFromServer, resetPosForRole, type ExpenseCategory, type ServerBootstrap } from "./pos-data";
+import { readPosAlertPreferences, savePosAlertPreferences, playPosAlert, emitPosAlert, showPosNotification, POS_ALERT_DEFAULTS, type PosAlertEvent } from "@/lib/pos/alerts";
+
 
 const DEFAULT_EXPENSE_CATEGORIES: ExpenseCategory[] = [
   { id: "expense-cat-utilities", name: "قبوض آب، برق و گاز", active: true },
@@ -146,6 +148,38 @@ export function GrillApp() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (!user || user.must_change_password) return;
+    const prefs = () => readPosAlertPreferences(user.id);
+    let knownOrders = new Set(usePos.getState().orders.map(order => order.id));
+    const onAlert = (raw: Event) => {
+      const detail = (raw as CustomEvent<{event:PosAlertEvent;title:string;body:string}>).detail;
+      if (!detail) return;
+      const current = prefs();
+      void playPosAlert(detail.event, current);
+      showPosNotification(detail.event, detail.title, detail.body, current);
+    };
+    const onToast = (raw: Event) => {
+      const detail = (raw as CustomEvent<{title:string;body:string}>).detail;
+      if (detail) setSessionError(detail.title + " — " + detail.body);
+    };
+    window.addEventListener("3food:alert", onAlert);
+    window.addEventListener("3food:toast", onToast);
+    const stockSnapshot = new Map(usePos.getState().ingredients.map(item => [item.id, item.stock <= item.minStock]));
+    const timer = window.setInterval(() => {
+      const state = usePos.getState();
+      const newOrder = state.orders.find(order => !knownOrders.has(order.id));
+      knownOrders = new Set(state.orders.map(order => order.id));
+      if (newOrder) emitPosAlert("online_order", "سفارش جدید دریافت شد", `سفارش شماره ${newOrder.number.toLocaleString("fa-IR")}`);
+      for (const item of state.ingredients) {
+        const wasLow = stockSnapshot.get(item.id) ?? false;
+        const isLow = item.stock <= item.minStock;
+        if (!wasLow && isLow) emitPosAlert(item.stock <= 0 ? "out_of_stock" : "low_stock", item.stock <= 0 ? "موجودی تمام شد" : "هشدار موجودی کم", item.name);
+        stockSnapshot.set(item.id, isLow);
+      }
+    }, 2500);
+    return () => { window.clearInterval(timer); window.removeEventListener("3food:alert", onAlert); window.removeEventListener("3food:toast", onToast); };
+  }, [user]);
   useEffect(() => {
     if (!user || user.must_change_password) return;
     let active = true;
@@ -305,7 +339,7 @@ function PosWorkspace({ allowed, view, setView, role, sessionError, dashboardNum
         {current === "expenses" ? <ExpensesScreen loadCategories={loadExpenseCategories} saveRecord={saveCentralRecord} deleteRecord={deleteCentralRecord} /> : null}
         {current === "sms" ? <SmsScreen sendRaw={sendRaw} saveCentralRecord={saveCentralRecord} /> : null}
         {current === "users" ? <UsersScreen /> : null}
-        {current === "settings" ? <SettingsScreen saveRecord={saveCentralRecord} /> : null}
+        {current === "settings" ? <SettingsScreen userId={user.id} saveRecord={saveCentralRecord} /> : null}
         {current === "data-management" ? <DataManagementScreen /> : null}
       </main>
       <nav className="pos-mobile-nav" aria-label="منوی موبایل">
@@ -688,6 +722,7 @@ function PosScreen({ role }: { role: Role }) {
       setCart([]); setPhone(""); setGuestName(settings.defaultCustomerLabel || "مشتری عزیز"); setOrderNote(""); setCode(""); setPoints(0); setPrinted(order);
       const fresh = usePos.getState().customers.find((c) => c.id === order.customerId);
       const vars = orderVars(order, String(fresh?.points ?? 0));
+      emitPosAlert("order_created", "سفارش جدید ثبت شد", `سفارش شماره ${order.number.toLocaleString("fa-IR")}`);
       void pushSms("order_created", order.customerPhone, vars);
       // Invoice template variable "order" carries the complete formatted invoice,
       // while other status templates keep receiving the short order number.
@@ -703,6 +738,7 @@ function PosScreen({ role }: { role: Role }) {
           error.status !== 408 && error.code !== "idempotency_conflict") {
         pendingIdempotencyKey.current = null;
       }
+      emitPosAlert("operation_error", "خطا در ثبت سفارش", error instanceof Error ? error.message : "ثبت سفارش انجام نشد");
       setMsg(error instanceof Error ? error.message : "ثبت سفارش در سرور انجام نشد");
     } finally {
       setSubmitting(false);
@@ -916,8 +952,9 @@ function OrdersScreen({ role }: { role: Role }) {
     if (!canMove(order.status, status)) return;
     const isServerOrder = /^\d+$/.test(order.id);
     const notify = (updatedOrder: Order) => {
+      if (status === "cancelled") emitPosAlert("order_cancelled", "سفارش لغو شد", `سفارش شماره ${updatedOrder.number.toLocaleString("fa-IR")}`);
       if (status === "preparing") void pushSms("order_preparing", updatedOrder.customerPhone, orderVars(updatedOrder));
-      if (status === "ready") void pushSms("order_ready", updatedOrder.customerPhone, orderVars(updatedOrder));
+      if (status === "ready") { emitPosAlert("payment_success", "سفارش آماده شد", `سفارش شماره ${updatedOrder.number.toLocaleString("fa-IR")}`); void pushSms("order_ready", updatedOrder.customerPhone, orderVars(updatedOrder)); }
       if (status === "dispatched") void pushSms("order_dispatched", updatedOrder.customerPhone, orderVars(updatedOrder));
       if (status === "delivered") void pushSms("order_delivered", updatedOrder.customerPhone, orderVars(updatedOrder));
       if (status === "cancelled") void pushSms("order_cancelled", updatedOrder.customerPhone, orderVars(updatedOrder));
