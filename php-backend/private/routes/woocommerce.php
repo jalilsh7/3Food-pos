@@ -22,7 +22,10 @@ if ($path === '/woocommerce/check-connection' && $method === 'POST') {
         $status=['state'=>'connected','checkedAt'=>$checkedAt,'message'=>'ارتباط و دسترسی REST API تأیید شد.'];
         threefood_wc_connection_status_save($pdo,$status,(int)$actor['id']);
         audit($pdo,(int)$actor['id'],'woocommerce_connection_verified','integration','woocommerce',[]);
-        json_response(['ok'=>true,'connected'=>true,'connectionState'=>'connected','lastCheckedAt'=>$checkedAt,'message'=>$status['message']]);
+        $priceSync=null;
+        try { $priceSync=threefood_wc_push_authoritative_prices($pdo,$config,(int)$actor['id']); }
+        catch(Throwable $syncError){ error_log('[3Food POS] Initial WooCommerce price sync failed: '.$syncError->getMessage()); $priceSync=['source'=>'pos','updated'=>0,'failed'=>1,'error'=>$syncError->getMessage()]; }
+        json_response(['ok'=>true,'connected'=>true,'connectionState'=>'connected','lastCheckedAt'=>$checkedAt,'message'=>$status['message'],'priceSync'=>$priceSync]);
     } catch(Throwable $e) {
         $raw=$e->getMessage();
         $auth=(strpos($raw,'HTTP 401')!==false||strpos($raw,'HTTP 403')!==false);
@@ -50,6 +53,7 @@ if ($path === '/woocommerce/sync-settings' && $method === 'GET') {
     if(!is_array($settings))$settings=[];
     json_response(['ok'=>true,'settings'=>[
         'direction'=>in_array(($settings['direction']??'both'),['woo_to_pos','pos_to_woo','both'],true)?$settings['direction']:'both',
+        'priceSource'=>in_array(($settings['priceSource']??'pos'),['pos','woocommerce'],true)?$settings['priceSource']:'pos',
         'autoEnabled'=>(bool)($settings['autoEnabled']??false),
         'intervalMinutes'=>max(15,min(1440,(int)($settings['intervalMinutes']??60))),
         'syncFields'=>array_values(array_intersect((array)($settings['syncFields']??['name','price']),['name','price','sku','description','image','categories']))
@@ -58,17 +62,23 @@ if ($path === '/woocommerce/sync-settings' && $method === 'GET') {
 if ($path === '/woocommerce/sync-settings' && $method === 'POST') {
     $actor=require_role($pdo,['manager']); require_csrf(); $body=request_json();
     $direction=(string)($body['direction']??'both');
+    $priceSource=(string)($body['priceSource']??'pos');
     $interval=max(15,min(1440,(int)($body['intervalMinutes']??60)));
     $allowed=['name','price','sku','description','image','categories'];
     $fields=array_values(array_unique(array_intersect((array)($body['syncFields']??[]),$allowed)));
-    if(!in_array($direction,['woo_to_pos','pos_to_woo','both'],true)||!$fields)
+    if(!in_array($direction,['woo_to_pos','pos_to_woo','both'],true)||!in_array($priceSource,['pos','woocommerce'],true)||!$fields)
         json_response(['ok'=>false,'error'=>'invalid_sync_settings','message'=>'تنظیمات همگام‌سازی معتبر نیست'],422);
-    $settings=['direction'=>$direction,'autoEnabled'=>!empty($body['autoEnabled']),'intervalMinutes'=>$interval,'syncFields'=>$fields,'updatedAt'=>gmdate('c')];
+    $settings=['direction'=>$direction,'priceSource'=>$priceSource,'autoEnabled'=>!empty($body['autoEnabled']),'intervalMinutes'=>$interval,'syncFields'=>$fields,'updatedAt'=>gmdate('c')];
     $payload=json_encode($settings,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
     $stmt=$pdo->prepare("INSERT INTO pos_records (id,resource,payload,updated_by) VALUES ('woocommerce_sync_settings','system_meta',?,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload),updated_by=VALUES(updated_by)");
     $stmt->execute([$payload,(int)$actor['id']]);
-    audit($pdo,(int)$actor['id'],'woocommerce_sync_settings_saved','integration','woocommerce',['direction'=>$direction,'autoEnabled'=>$settings['autoEnabled'],'intervalMinutes'=>$interval]);
-    json_response(['ok'=>true,'settings'=>$settings,'note'=>'برای اجرای خودکار، Cron هاست باید به اسکریپت زمان‌بندی ووکامرس متصل شود.']);
+    audit($pdo,(int)$actor['id'],'woocommerce_sync_settings_saved','integration','woocommerce',['direction'=>$direction,'priceSource'=>$priceSource,'autoEnabled'=>$settings['autoEnabled'],'intervalMinutes'=>$interval]);
+    $priceSync=null;
+    if($priceSource==='pos'){
+        try { $priceSync=threefood_wc_push_authoritative_prices($pdo,$config,(int)$actor['id']); }
+        catch(Throwable $syncError){ error_log('[3Food POS] Price source changed but initial push failed: '.$syncError->getMessage()); $priceSync=['source'=>'pos','updated'=>0,'failed'=>1,'error'=>$syncError->getMessage()]; }
+    }
+    json_response(['ok'=>true,'settings'=>$settings,'priceSync'=>$priceSync,'note'=>'برای همگام‌سازی فوری قیمت، اتصال محصولات لازم است؛ اجرای دوره‌ای سایر فیلدها به Cron هاست وابسته است.']);
 }
 
 if ($path === '/woocommerce/sync-status' && $method === 'GET') {
@@ -185,7 +195,10 @@ if ($path === '/woocommerce/links' && $method === 'POST') {
             throw $writeError;
         }
         audit($pdo,(int)$actor['id'],'woocommerce_product_linked','integration','woocommerce',['woocommerce_product_id'=>$wcProductId,'woocommerce_variation_id'=>$wcVariationId,'pos_product_id'=>$posProductId]);
-        json_response(['ok'=>true,'link'=>$links[$key]]);
+        $priceSync=null;
+        try { $priceSync=threefood_wc_push_authoritative_prices($pdo,$config,(int)$actor['id'],$posProductId); }
+        catch(Throwable $syncError){ error_log('[3Food POS] Product linked but initial price push failed: '.$syncError->getMessage()); $priceSync=['source'=>'pos','updated'=>0,'failed'=>1,'error'=>$syncError->getMessage()]; }
+        json_response(['ok'=>true,'link'=>$links[$key],'priceSync'=>$priceSync]);
     } catch(Throwable $e) {
         threefood_wc_connection_status_auth_failure($pdo,$e,0);
         error_log('[3Food POS] WooCommerce product link failed: '.$e->getMessage());
