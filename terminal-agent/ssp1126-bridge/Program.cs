@@ -12,14 +12,14 @@ internal static class Program {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         Console.WriteLine("SSP1126_INSPECT_BUILD=2026-12-09-r3");
         Console.WriteLine("BRIDGE_BASE_DIRECTORY: " + BaseDirectory);
+        AppDomain.CurrentDomain.AssemblyResolve += ResolveDependency;
+        if (args.Length == 2 && String.Equals(args[0], "connection-test", StringComparison.OrdinalIgnoreCase))
+            return RunConnectionTest(args[1]);
         if (args.Length != 1 || !String.Equals(args[0], "inspect", StringComparison.OrdinalIgnoreCase)) {
-            Console.WriteLine("این ابزار فقط سطح API کتابخانه را بررسی می‌کند.");
-            Console.WriteLine("Usage: Ssp1126Bridge.exe inspect");
-            Console.WriteLine("هیچ اتصال به کارتخوان و هیچ فرمان بانکی/پرداختی اجرا نمی‌شود.");
+            Console.WriteLine("Usage: Ssp1126Bridge.exe inspect | connection-test <private-ip>");
+            Console.WriteLine("connection-test فقط Echo/ConnectionTest SDK را اجرا می‌کند و خرید یا پرداخت نیست.");
             return 2;
         }
-
-        AppDomain.CurrentDomain.AssemblyResolve += ResolveDependency;
         var sdkPath = Path.Combine(BaseDirectory, "SSP1126.PcPos.dll");
         if (!File.Exists(sdkPath)) {
             Console.Error.WriteLine("SSP1126.PcPos.dll در پوشه drivers پیدا نشد: " + sdkPath);
@@ -60,6 +60,81 @@ internal static class Program {
         } catch (Exception ex) {
             Console.Error.WriteLine("SDK_INSPECTION_FAILED: " + Safe(ex.ToString()));
             return 4;
+        }
+    }
+
+    private static int RunConnectionTest(string host) {
+        if (!System.Net.IPAddress.TryParse(host, out var address) ||
+            address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) {
+            Console.Error.WriteLine("INVALID_IP: یک IPv4 معتبر وارد کنید.");
+            return 2;
+        }
+        var b = address.GetAddressBytes();
+        var isPrivate = b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
+                        (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254);
+        if (!isPrivate) {
+            Console.Error.WriteLine("PRIVATE_IP_REQUIRED: فقط IP خصوصی مجاز است.");
+            return 2;
+        }
+
+        object factory = null;
+        try {
+            var sdkPath = Path.Combine(BaseDirectory, "SSP1126.PcPos.dll");
+            if (!File.Exists(sdkPath)) throw new FileNotFoundException("SSP1126.PcPos.dll پیدا نشد.", sdkPath);
+            var sdk = Assembly.LoadFrom(sdkPath);
+            var factoryType = sdk.GetType("SSP1126.PcPos.BaseClasses.PcPosFactory", true);
+            factory = Activator.CreateInstance(factoryType);
+            if (factory == null) throw new InvalidOperationException("ساخت PcPosFactory ناموفق بود.");
+
+            var init = factoryType.GetMethod("Initialization", new[] {
+                sdk.GetType("SSP1126.PcPos.Infrastructure.ResponseLanguage"),
+                typeof(int),
+                sdk.GetType("SSP1126.PcPos.Infrastructure.AsyncType")
+            });
+            var setLan = factoryType.GetMethod("SetLan", new[] { typeof(string) });
+            var connectionTest = factoryType.GetMethod("ConnectionTest", Type.EmptyTypes);
+            if (init == null || setLan == null || connectionTest == null)
+                throw new MissingMethodException("امضای لازم Initialization/SetLan/ConnectionTest در DLL پیدا نشد.");
+
+            var languageType = sdk.GetType("SSP1126.PcPos.Infrastructure.ResponseLanguage", true);
+            var asyncType = sdk.GetType("SSP1126.PcPos.Infrastructure.AsyncType", true);
+            init.Invoke(factory, new[] { Enum.Parse(languageType, "Persian"), (object)10000, Enum.Parse(asyncType, "Sync") });
+            var accepted = Convert.ToBoolean(setLan.Invoke(factory, new object[] { address.ToString() }));
+            Console.WriteLine("SET_LAN_ACCEPTED: " + accepted);
+            if (!accepted) {
+                Console.WriteLine("CONNECTION_TEST: not-run");
+                return 5;
+            }
+
+            Console.WriteLine("SDK_CONNECTION_TEST: started");
+            var result = connectionTest.Invoke(factory, null);
+            if (result == null) {
+                Console.WriteLine("SDK_RESULT: null");
+                return 6;
+            }
+            var resultType = result.GetType();
+            var code = resultType.GetProperty("ResponseCode");
+            var description = resultType.GetProperty("ResponseDescription");
+            var terminalId = resultType.GetProperty("TerminalId");
+            Console.WriteLine("RESPONSE_CODE: " + Safe(Convert.ToString(code == null ? null : code.GetValue(result, null))));
+            Console.WriteLine("RESPONSE_DESCRIPTION: " + Safe(Convert.ToString(description == null ? null : description.GetValue(result, null))));
+            Console.WriteLine("TERMINAL_ID_PRESENT: " + !String.IsNullOrWhiteSpace(Convert.ToString(terminalId == null ? null : terminalId.GetValue(result, null))));
+            Console.WriteLine("PAYMENT_COMMAND_SENT: no");
+            return 0;
+        } catch (TargetInvocationException ex) {
+            var cause = ex.InnerException ?? ex;
+            Console.Error.WriteLine("SDK_CONNECTION_TEST_FAILED: " + Safe(cause.GetType().FullName + ": " + cause.Message));
+            return 7;
+        } catch (Exception ex) {
+            Console.Error.WriteLine("SDK_CONNECTION_TEST_FAILED: " + Safe(ex.GetType().FullName + ": " + ex.Message));
+            return 8;
+        } finally {
+            if (factory != null) {
+                try {
+                    var dispose = factory.GetType().GetMethod("Dispose", Type.EmptyTypes);
+                    if (dispose != null) dispose.Invoke(factory, null);
+                } catch { }
+            }
         }
     }
 
