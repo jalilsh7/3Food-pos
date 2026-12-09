@@ -6,6 +6,8 @@ import { usePos } from "@/lib/pos/store";
 import { hydratePosFromServer, type ServerBootstrap } from "./pos-data";
 
 type Resource = "orders" | "customers" | "expenses";
+type BulkResource = "orders" | "categories" | "products" | "ingredients" | "customers" | "discounts" | "expenses" | "expense_categories" | "suppliers" | "supplier_purchases" | "templates" | "sms_logs";
+type BulkSummary = { resource: BulkResource; label: string; count: number; archived: number; blocked?: number };
 type ArchivedItem = { id: string; archiveId?: number; archivedAt?: string; payload?: Record<string, unknown>; orderNumber?: number; customerName?: string; customerPhone?: string; status?: string; totals?: Record<string, unknown> };
 
 const LABELS: Record<Resource, string> = { orders: "فاکتورها و سفارش‌ها", customers: "مشتریان", expenses: "هزینه‌ها" };
@@ -36,12 +38,26 @@ export function DataManagementScreen() {
   const [archived, setArchived] = useState<ArchivedItem[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [bulkResource, setBulkResource] = useState<BulkResource>("orders");
+  const [bulkSummary, setBulkSummary] = useState<BulkSummary[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const activeItems = useMemo(() => {
     if (resource === "orders") return orders as unknown as Record<string, unknown>[];
     if (resource === "customers") return customers as unknown as Record<string, unknown>[];
     return expenses as unknown as Record<string, unknown>[];
   }, [resource, orders, customers, expenses]);
+
+  const loadBulkSummary = useCallback(async () => {
+    try {
+      const result = await phpApi.getBulkDataSummary();
+      setBulkSummary(result.items);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "دریافت آمار پاک‌سازی انجام نشد");
+    }
+  }, []);
+
+  useEffect(() => { void loadBulkSummary(); }, [loadBulkSummary]);
 
   const loadArchive = useCallback(async () => {
     try {
@@ -89,6 +105,33 @@ export function DataManagementScreen() {
       setError(e instanceof Error ? e.message : "عملیات انجام نشد");
     } finally {
       setBusy("");
+    }
+  }
+
+  async function clearSelectedResource() {
+    if (bulkBusy) return;
+    const selected = bulkSummary.find((item) => item.resource === bulkResource);
+    if (!selected || selected.count + selected.archived === 0) return;
+    if (selected.blocked) {
+      setError(`پاک‌سازی سفارش‌ها فعلاً ممکن نیست؛ ${selected.blocked.toLocaleString("fa-IR")} سفارش دارای سابقه مالی، انبار یا پرداخت متصل است.`);
+      return;
+    }
+    const phrase = window.prompt(`برای پاک‌سازی ${selected.label}، عبارت «پاک‌سازی» را دقیق وارد کنید. ابتدا نسخه پشتیبان کامل دانلود خواهد شد:`);
+    if (phrase !== "پاک‌سازی") return;
+    setBulkBusy(true); setError("");
+    try {
+      const backup = await phpApi.exportBackup();
+      downloadJsonBackup(backup.backup);
+      if (!window.confirm("نسخه پشتیبان دانلود شد و در محل امن نگهداری می‌شود؟ عملیات پاک‌سازی قابل بازگشت نیست.")) return;
+      const result = await phpApi.clearBulkData(bulkResource, phrase);
+      await refreshPos();
+      await loadBulkSummary();
+      await loadArchive();
+      window.alert(`${(result.deleted + result.archived_deleted).toLocaleString("fa-IR")} رکورد پاک‌سازی شد.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "پاک‌سازی انجام نشد");
+    } finally {
+      setBulkBusy(false);
     }
   }
 

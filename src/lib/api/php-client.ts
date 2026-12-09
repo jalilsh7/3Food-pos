@@ -249,6 +249,8 @@ export const phpApi = {
       { method: "POST", csrf: true, body: { delta } },
     ),
 
+  getBulkDataSummary: () => request<ApiEnvelope<{ items: Array<{ resource: string; label: string; count: number; archived: number; blocked?: number }> }>>("/data-management/bulk-summary"),
+  clearBulkData: (resource: string, phrase: string) => request<ApiEnvelope<{ deleted: number; archived_deleted: number }>>("/data-management/bulk-clear", { method: "POST", csrf: true, body: { resource, phrase, backup_confirmed: true } }),
   listDataArchive: (resource: string) => request<ApiEnvelope<{ items: Array<Record<string, unknown> & { id: string }> }>>(`/data-management/archive?resource=${encodeURIComponent(resource)}`),
   runDataArchiveAction: (action: "archive" | "restore" | "delete", resource: string, id: string) =>
     request<ApiEnvelope<Record<string, never>>>(`/data-management/${action}`, { method: "POST", csrf: true, body: { resource, id, backup_confirmed: action === "delete" } }),

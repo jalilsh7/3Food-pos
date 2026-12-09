@@ -111,4 +111,5 @@ require_once dirname(__DIR__, 2) . '/private/routes/orders.php';
 require_once dirname(__DIR__, 2) . '/private/routes/reports.php';
 require_once dirname(__DIR__, 2) . '/private/routes/reports-sms.php';
 require_once dirname(__DIR__, 2) . '/private/routes/data-management.php';
+require_once dirname(__DIR__, 2) . '/private/routes/bulk-data-management.php';
 json_response(['ok' => false, 'error' => 'not_found', 'message' => 'مسیر API پیدا نشد'], 404);

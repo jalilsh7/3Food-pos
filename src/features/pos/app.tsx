@@ -105,7 +105,7 @@ const NAV: { id: View; label: string; icon: typeof ShoppingBag; roles: Role[] }[
   { id: "sms", label: "پیامک", icon: MessageSquare, roles: ["manager"] },
   { id: "users", label: "کاربران", icon: Users, roles: ["manager"] },
   { id: "settings", label: "تنظیمات", icon: SettingsIcon, roles: ["manager"] },
-  { id: "data-management", label: "آرشیو و حذف اطلاعات", icon: Archive, roles: ["manager"] },
+  { id: "data-management", label: "مدیریت و پاک‌سازی داده‌ها", icon: Archive, roles: ["manager"] },
 ];
 
 const EVENT_LABEL: Record<SmsEvent, string> = {
