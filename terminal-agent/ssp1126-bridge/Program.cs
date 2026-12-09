@@ -146,6 +146,6 @@ internal static class Program {
     }
 
     private static string Safe(string value) {
-        return String.Join(" ", (value ?? "").Split(new[] { '\\r', '\\n', '\\t' }, StringSplitOptions.RemoveEmptyEntries)).Trim();
+        return String.Join(" ", (value ?? "").Split(new[] { '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries)).Trim();
     }
 }
