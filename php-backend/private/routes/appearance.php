@@ -22,7 +22,7 @@ if ($method === 'POST' && $path === '/appearance') {
     if ($fontUrl === '') $fontUrl = null;
     if ($fontName === '') $fontName = null;
     if ($brandName===''||mb_strlen($brandName,'UTF-8')>80||!preg_match('/^#[0-9a-f]{6}$/D',$primary)||!preg_match('/^#[0-9a-f]{6}$/D',$secondary)||
-        !in_array($mode,['light','dark'],true)||$font!=='custom'||
+        !in_array($mode,['light','dark'],true)||
         !($fontUrl===null||(is_string($fontUrl)&&preg_match('#^/uploads/fonts/[a-f0-9]{32}\.(woff|woff2|ttf|otf)$#D',$fontUrl)))||
         !($fontName===null||(is_string($fontName)&&mb_strlen($fontName,'UTF-8')<=120))||
         $fontSize===false||$fontSize<13||$fontSize>20||$cardRadius===false||$cardRadius<8||$cardRadius>28||
