@@ -23,6 +23,8 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Publish self-contained Windows agent
         run: dotnet publish terminal-agent/3Food.TerminalAgent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/3Food-TerminalAgent-win-x64
+      - name: Publish Windows graphical settings app
+        run: dotnet publish terminal-agent/SettingsApp/3Food.TerminalAgent.Settings.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/3Food-TerminalAgent-win-x64
       - name: Build .NET Framework 4 bridge for SEP SDK
         run: dotnet build terminal-agent/ssp1126-bridge/Ssp1126Bridge.csproj -c Release -o artifacts/3Food-TerminalAgent-win-x64/drivers
       - name: Upload Windows agent
