@@ -4,8 +4,8 @@
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AssemblyName>3Food.TerminalAgent</AssemblyName>
-    <RootNamespace>ThreeFood.TerminalAgent</RootNamespace>
+    <AssemblyName>PersiaCoder.TerminalAgent</AssemblyName>
+    <RootNamespace>PersiaCoder.TerminalAgent</RootNamespace>
     <Version>0.1.0</Version>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
