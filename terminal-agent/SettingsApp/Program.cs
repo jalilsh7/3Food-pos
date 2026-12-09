@@ -30,6 +30,8 @@ internal sealed class SettingsForm : Form
     private readonly Button _testTerminal = new() { Text = "تست شبکه کارتخوان", AutoSize = true };
     private readonly Button _start = new() { Text = "اجرای Agent", AutoSize = true };
     private readonly Button _stop = new() { Text = "توقف Agent", AutoSize = true, Enabled = false };
+    private readonly Button _inspectSdk = new() { Text = "بررسی SDK کارتخوان", AutoSize = true };
+    private readonly TextBox _sdkOutput = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Height = 130, Dock = DockStyle.Fill, Font = new Font("Consolas", 9) };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
     private Process? _agent;
     private readonly string _configPath = Path.Combine(AppContext.BaseDirectory, "terminal-agent.json");
@@ -52,6 +54,7 @@ internal sealed class SettingsForm : Form
         _testTerminal.Click += async (_, _) => await TestTerminalAsync();
         _start.Click += (_, _) => StartAgent();
         _stop.Click += (_, _) => StopAgent();
+        _inspectSdk.Click += async (_, _) => await InspectSdkAsync();
         _timer.Tick += (_, _) => RefreshAgentState();
         _timer.Start();
         FormClosing += (_, _) => { _timer.Stop(); };
@@ -59,7 +62,8 @@ internal sealed class SettingsForm : Form
 
     private void BuildLayout()
     {
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(18), ColumnCount = 1, RowCount = 5, AutoScroll = true };
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(18), ColumnCount = 1, RowCount = 6, AutoScroll = true };
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -90,6 +94,13 @@ internal sealed class SettingsForm : Form
         terminalGrid.SetColumnSpan(note, 2);
         terminalGroup.Controls.Add(terminalGrid);
         root.Controls.Add(terminalGroup);
+
+        var sdkGroup = new GroupBox { Text = "۳. بررسی SDK رسمی SSP1126 (بدون تراکنش)", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10) };
+        var sdkLayout = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 2 };
+        sdkLayout.Controls.Add(_inspectSdk, 0, 0);
+        sdkLayout.Controls.Add(_sdkOutput, 0, 1);
+        sdkGroup.Controls.Add(sdkLayout);
+        root.Controls.Add(sdkGroup);
 
         var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(0, 12, 0, 8) };
         actions.Controls.AddRange([_start, _stop]);
@@ -206,6 +217,42 @@ internal sealed class SettingsForm : Form
         if (ip.AddressFamily != AddressFamily.InterNetwork) return ip.IsIPv6UniqueLocal || ip.IsIPv6LinkLocal;
         var b = ip.GetAddressBytes();
         return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254);
+    }
+
+    private async Task InspectSdkAsync()
+    {
+        _inspectSdk.Enabled = false;
+        _sdkOutput.Text = "در حال بررسی فایل‌های SDK...";
+        try
+        {
+            var bridge = Path.Combine(AppContext.BaseDirectory, "drivers", "Ssp1126Bridge.exe");
+            if (!File.Exists(bridge)) throw new FileNotFoundException("پل بررسی SDK در پوشه drivers پیدا نشد.", bridge);
+            var start = new ProcessStartInfo(bridge, "inspect")
+            {
+                WorkingDirectory = Path.GetDirectoryName(bridge)!,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("اجرای ابزار بررسی SDK شروع نشد.");
+            var stdoutTask = process.StandardOutput.ReadToEndAsync();
+            var stderrTask = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            var stdout = await stdoutTask;
+            var stderr = await stderrTask;
+            _sdkOutput.Text = (stdout + Environment.NewLine + stderr).Trim();
+            if (process.ExitCode != 0) _status.Text = "بررسی SDK کامل نشد. خروجی خطا را در بخش بررسی SDK ببینید.";
+            else _status.Text = "اطلاعات SDK استخراج شد. خروجی را برای تکمیل اتصال SSP1126 ارسال کنید؛ هیچ تراکنش مالی انجام نشده است.";
+        }
+        catch (Exception ex)
+        {
+            _sdkOutput.Text = ex.ToString();
+            _status.Text = "اجرای بررسی SDK ناموفق بود.";
+        }
+        finally { _inspectSdk.Enabled = true; }
     }
 
     private void StartAgent()
