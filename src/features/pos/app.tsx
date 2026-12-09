@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Archive, ChefHat, ClipboardList, LayoutDashboard, MessageSquare,
-  Settings as SettingsIcon, ShoppingBag, Users, UtensilsCrossed, Warehouse, LogOut, MoreHorizontal, Eye, EyeOff,
+  Settings as SettingsIcon, ShoppingBag, Users, UtensilsCrossed, Warehouse, LogOut, MoreHorizontal,
 } from "lucide-react";
 import { Btn, Card, Empty, Field, PageHeading, inputCls } from "./bits";
 import { ReceiptView } from "./receipt";
@@ -123,7 +123,26 @@ export function GrillApp() {
   const [loading, setLoading] = useState(true);
   const [setupRequired, setSetupRequired] = useState(false);
   const [sessionError, setSessionError] = useState("");
-  const [dashboardNumbersVisible, setDashboardNumbersVisible] = useState(false);
+  const [dashboardNumbersVisible, setDashboardNumbersVisibleState] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    try {
+      setDashboardNumbersVisibleState(window.localStorage.getItem(`3food:dashboard-numbers-visible:${user.id}`) === "true");
+    } catch {
+      setDashboardNumbersVisibleState(false);
+    }
+  }, [user?.id]);
+
+  function setDashboardNumbersVisible(visible: boolean) {
+    setDashboardNumbersVisibleState(visible);
+    if (!user) return;
+    try {
+      window.localStorage.setItem(`3food:dashboard-numbers-visible:${user.id}`, String(visible));
+    } catch {
+      // Keep the current preference for this session if storage is unavailable.
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -269,7 +288,6 @@ export function GrillApp() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          {activeView === "dashboard" && user.role === "manager" ? <button type="button" onClick={() => setDashboardNumbersVisible(value => !value)} aria-pressed={dashboardNumbersVisible} aria-label={dashboardNumbersVisible ? "پنهان‌کردن ارقام محرمانه" : "نمایش ارقام محرمانه"} title={dashboardNumbersVisible ? "پنهان‌کردن ارقام" : "نمایش ارقام"} className="pos-dashboard-privacy inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface text-muted sm:hidden">{dashboardNumbersVisible ? <EyeOff size={18} /> : <Eye size={18} />}</button> : null}
           <div className="hidden items-center gap-1 sm:flex" aria-label="دسترسی‌های سریع">
             {allowed.some((n) => n.id === "customers") ? (
               <button type="button" title="باشگاه مشتریان و تخفیف‌ها" aria-label="باشگاه مشتریان و تخفیف‌ها" aria-current={activeView === "customers" ? "page" : undefined} onClick={() => setActiveView("customers")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "customers" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><Users size={18} /></button>
