@@ -292,12 +292,12 @@ export function GrillApp() {
           </button>
         </div>
       </header>
-      <PosWorkspace allowed={allowed} view={activeView} setView={setActiveView} role={user.role} sessionError={sessionError} dashboardNumbersVisible={dashboardNumbersVisible} setDashboardNumbersVisible={setDashboardNumbersVisible} />
+      <PosWorkspace userId={user.id} allowed={allowed} view={activeView} setView={setActiveView} role={user.role} sessionError={sessionError} dashboardNumbersVisible={dashboardNumbersVisible} setDashboardNumbersVisible={setDashboardNumbersVisible} />
     </div>
   );
 }
 
-function PosWorkspace({ allowed, view, setView, role, sessionError, dashboardNumbersVisible, setDashboardNumbersVisible }: { allowed: typeof NAV; view: View; setView: (view: View) => void; role: Role; sessionError: string; dashboardNumbersVisible: boolean; setDashboardNumbersVisible: (visible: boolean) => void }) {
+function PosWorkspace({ userId, allowed, view, setView, role, sessionError, dashboardNumbersVisible, setDashboardNumbersVisible }: { userId: number | string; allowed: typeof NAV; view: View; setView: (view: View) => void; role: Role; sessionError: string; dashboardNumbersVisible: boolean; setDashboardNumbersVisible: (visible: boolean) => void }) {
   const [woocommerceConnected, setWoocommerceConnected] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   useEffect(() => {
@@ -347,7 +347,7 @@ function PosWorkspace({ allowed, view, setView, role, sessionError, dashboardNum
         {current === "expenses" ? <ExpensesScreen loadCategories={loadExpenseCategories} saveRecord={saveCentralRecord} deleteRecord={deleteCentralRecord} /> : null}
         {current === "sms" ? <SmsScreen sendRaw={sendRaw} saveCentralRecord={saveCentralRecord} /> : null}
         {current === "users" ? <UsersScreen /> : null}
-        {current === "settings" ? <SettingsScreen userId={user.id} saveRecord={saveCentralRecord} /> : null}
+        {current === "settings" ? <SettingsScreen userId={userId} saveRecord={saveCentralRecord} /> : null}
         {current === "data-management" ? <DataManagementScreen /> : null}
       </main>
       <nav className="pos-mobile-nav" aria-label="منوی موبایل">
