@@ -3,7 +3,10 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
 import { getRouter } from "./router";
 import { AppearanceProvider } from "./lib/appearance";
+import { registerPwaServiceWorker } from "./lib/pwa/register";
 import "./styles.css";
+
+registerPwaServiceWorker();
 
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("Missing #root mount element");
