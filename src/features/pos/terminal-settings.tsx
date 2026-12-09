@@ -24,6 +24,7 @@ export function TerminalSettingsPanel() {
   const [busy,setBusy]=useState(false);
   const [note,setNote]=useState("");
   const [healthChecks,setHealthChecks]=useState<Record<string,{state:"checking"|"connected"|"offline";latencyMs?:number;version?:string;message?:string}>>({});
+  const [terminalChecks,setTerminalChecks]=useState<Record<string,{state:"checking"|"connected"|"offline";latencyMs?:number;message?:string}>>({});
   async function refresh(){
     const [a,t]=await Promise.all([phpApi.listTerminalAgents(),phpApi.listTerminals()]);
     setAgents(a.items);setTerminals(t.items);
@@ -44,6 +45,27 @@ export function TerminalSettingsPanel() {
       setHealthChecks(current=>({...current,[id]:{state:"connected",latencyMs:Math.round(performance.now()-started),version:result.version}}));
     }catch(error){
       setHealthChecks(current=>({...current,[id]:{state:"offline",message:error instanceof Error?(error.name==="AbortError"?"مهلت پاسخ Agent تمام شد":error.message):"Agent در این کامپیوتر پاسخ نداد"}}));
+    }finally{window.clearTimeout(timeout);}
+  }
+
+  async function testTerminalNetwork(t:PaymentTerminal){
+    const id=t.id;
+    setTerminalChecks(current=>({...current,[id]:{state:"checking"}}));
+    const controller=new AbortController();
+    const timeout=window.setTimeout(()=>controller.abort(),4500);
+    try{
+      if(t.connection_mode==="central_pcpos"||t.connectionMode==="central_pcpos")throw new Error("تست TCP فقط برای اتصال مستقیم LAN/SSP1126 است");
+      if(!t.host||!t.port)throw new Error("IP یا پورت کارتخوان در تنظیمات ثبت نشده است");
+      const response=await fetch("http://127.0.0.1:17845/terminal-test",{
+        method:"POST",mode:"cors",cache:"no-store",credentials:"omit",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({host:t.host,port:t.port}),signal:controller.signal
+      });
+      const result=await response.json() as {ok?:boolean;latencyMs?:number;message?:string;code?:string};
+      if(!response.ok||result.ok!==true)throw new Error(result.message??result.code??`پاسخ HTTP ${response.status}`);
+      setTerminalChecks(current=>({...current,[id]:{state:"connected",latencyMs:result.latencyMs,message:result.message??"اتصال TCP برقرار شد"}}));
+    }catch(error){
+      setTerminalChecks(current=>({...current,[id]:{state:"offline",message:error instanceof Error?(error.name==="AbortError"?"مهلت پاسخ Agent تمام شد":error.message):"تست شبکه ناموفق بود"}}));
     }finally{window.clearTimeout(timeout);}
   }
 
@@ -84,7 +106,7 @@ export function TerminalSettingsPanel() {
   async function disableAgent(id:string){if(!window.confirm("عامل محلی غیرفعال شود؟ دستگاه‌های متصل به آن دیگر پرداخت نمی‌پذیرند."))return;setBusy(true);try{await phpApi.disableTerminalAgent(id);await refresh();}catch(e){setNote(e instanceof Error?e.message:"غیرفعال‌سازی انجام نشد");}finally{setBusy(false);}}
   async function disableTerminal(id:string){if(!window.confirm("این کارتخوان غیرفعال شود؟"))return;setBusy(true);try{await phpApi.disableTerminal(id);await refresh();}catch(e){setNote(e instanceof Error?e.message:"غیرفعال‌سازی انجام نشد");}finally{setBusy(false);}}
   return <><Card className="pos-terminal-settings-screen space-y-4">
-    <div><h3 className="font-semibold">مدیریت کارتخوان‌های بانکی</h3><p className="mt-1 text-xs leading-6 text-muted">اتصال شبکه‌ای چندکارتخوان از طریق عامل محلی صندوق طراحی شده است. ابتدا کامپیوتری که به شبکه کارتخوان دسترسی دارد ثبت می‌شود.</p></div>
+    <div><h3 className="font-semibold">مدیریت کارتخوان‌های بانکی</h3><p className="mt-1 text-xs leading-6 text-muted">اتصال شبکه‌ای چندکارتخوان از طریق عامل محلی صندوق طراحی شده است. ابتدا کامپیوتری که به شبکه کارتخوان دسترسی دارد ثبت می‌شود. اتصال شبکه TCP به IP و پورت کارتخوان را بررسی می‌کند؛ این تست فقط باز بودن سوکت را می‌سنجد و فرمان SSP1126 یا پرداخت ارسال نمی‌کند.</p></div>
     <div className="rounded-xl border border-line bg-bg p-3 space-y-3">
       <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">۱. ثبت کامپیوتر صندوق</p><Btn tone="ghost" onClick={()=>void refresh()} disabled={busy}>به‌روزرسانی وضعیت</Btn></div>
       <div className="flex flex-col gap-2 sm:flex-row"><input className={inputCls+" flex-1"} aria-label="نام کامپیوتر صندوق" value={agentName} onChange={e=>setAgentName(e.target.value)} placeholder="نام کامپیوتر صندوق"/><Btn onClick={()=>void createAgent()} disabled={busy||!agentName.trim()}>ساخت عامل محلی</Btn></div>
@@ -114,7 +136,12 @@ export function TerminalSettingsPanel() {
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={isDefault} onChange={e=>setIsDefault(e.target.checked)}/> انتخاب به‌عنوان کارتخوان پیش‌فرض</label>
       <div className="rounded-lg bg-bg p-3 text-xs leading-6 text-muted">برای سامان‌کیش، مسیر sep_ssp1126 تا تکمیل بررسی SDK پرداخت انجام نمی‌دهد. راهنمای رسمی، ثبت SSP1126.PcPos.dll با RegAsm و استفاده از تستر SamanPardakht_SSP1126.exe را لازم می‌داند. برای سایر شرکت‌ها فقط از درایور تأییدشده همان شرکت استفاده کنید.</div>
       <div className="flex flex-wrap gap-2"><Btn onClick={()=>void saveTerminal()} disabled={busy||!agentId||!terminalName.trim()||!localKey.trim()||(connectionMode==="lan_ssp1126"&&(!host.trim()||!Number.isInteger(Number(port))||Number(port)<1||Number(port)>65535))}>{editingTerminalId?"ذخیره تغییرات کارتخوان":"ذخیره کارتخوان"}</Btn>{editingTerminalId?<Btn tone="ghost" onClick={cancelEdit} disabled={busy}>لغو ویرایش</Btn>:null}</div>
-      {terminals.length?<div className="space-y-2">{terminals.map(t=><div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface p-3"><div><p className="text-sm font-medium">{t.name}</p><p className="text-xs text-muted" dir="ltr">{t.connection_mode==="central_pcpos"?"Central PC-POS":`${t.host??"—"}:${t.port??"—"}`} · {t.provider_code??"unknown"} · {t.driver_code??"unconfigured"}</p><p className="text-xs text-muted">{t.enabled?"فعال":"غیرفعال"}{t.is_default?" · پیش‌فرض":""} · {t.agent_name??""}</p></div><div className="flex gap-2">{t.agent_enabled?<Btn tone="ghost" onClick={()=>startEdit(t)} disabled={busy}>ویرایش</Btn>:null}{t.enabled?<Btn tone="ghost" onClick={()=>void disableTerminal(t.id)} disabled={busy}>غیرفعال‌سازی</Btn>:null}</div></div>)}</div>:null}
+      {terminals.length?<div className="space-y-2">{terminals.map(t=>{
+        const check=terminalChecks[t.id];
+        return <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface p-3"><div className="min-w-0"><p className="text-sm font-medium">{t.name}</p><p className="text-xs text-muted" dir="ltr">{t.connection_mode==="central_pcpos"?"Central PC-POS":`${t.host??"—"}:${t.port??"—"}`} · {t.provider_code??"unknown"} · {t.driver_code??"unconfigured"}</p><p className="text-xs text-muted">{t.enabled?"فعال":"غیرفعال"}{t.is_default?" · پیش‌فرض":""} · {t.agent_name??""}</p>
+          {check?<p className={`mt-1 text-xs ${check.state==="connected"?"text-emerald-600":check.state==="offline"?"text-danger":"text-muted"}`}>{check.state==="checking"?"در حال تست شبکه…":check.state==="connected"?`TCP متصل · ${check.latencyMs} ms · ${check.message}`:`TCP ناموفق · ${check.message}`}</p>:null}
+        </div><div className="flex flex-wrap gap-2">{t.agent_enabled&&t.enabled&&t.connection_mode!=="central_pcpos"?<Btn tone="ghost" onClick={()=>void testTerminalNetwork(t)} disabled={check?.state==="checking"||busy}>{check?.state==="checking"?"در حال تست…":"تست شبکه کارتخوان"}</Btn>:null}{t.agent_enabled?<Btn tone="ghost" onClick={()=>startEdit(t)} disabled={busy}>ویرایش</Btn>:null}{t.enabled?<Btn tone="ghost" onClick={()=>void disableTerminal(t.id)} disabled={busy}>غیرفعال‌سازی</Btn>:null}</div></div>;
+      })}</div>:null}
     </div>
     {note?<p className="text-sm text-muted" role="status">{note}</p>:null}
   </Card><TerminalConnectionGuide /></>;
