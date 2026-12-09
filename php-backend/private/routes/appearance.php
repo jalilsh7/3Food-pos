@@ -6,6 +6,14 @@ if ($method === 'GET' && $path === '/appearance') {
     $settings = is_string($stored) ? json_decode($stored, true) : null;
     if (!is_array($settings)) $settings = $defaults;
     $settings = array_merge($defaults,$settings);
+    // Return one canonical shape even when the database contains values written
+    // by older releases (built-in font key and empty nullable upload fields).
+    if (($settings['fontFamily'] ?? '') === 'byekan' || !in_array(($settings['fontFamily'] ?? ''), ['custom'], true)) {
+        $settings['fontFamily'] = 'custom';
+    }
+    foreach (['fontUrl','fontName','logoUrl'] as $nullableField) {
+        if (($settings[$nullableField] ?? null) === '') $settings[$nullableField] = null;
+    }
     json_response(['ok'=>true,'settings'=>$settings]);
 }
 if ($method === 'POST' && $path === '/appearance') {
