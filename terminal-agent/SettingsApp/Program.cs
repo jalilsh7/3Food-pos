@@ -31,6 +31,7 @@ internal sealed class SettingsForm : Form
     private readonly Button _start = new() { Text = "اجرای Agent", AutoSize = true };
     private readonly Button _stop = new() { Text = "توقف Agent", AutoSize = true, Enabled = false };
     private readonly Button _inspectSdk = new() { Text = "بررسی SDK کارتخوان", AutoSize = true };
+    private readonly Button _testSdkConnection = new() { Text = "تست ارتباط واقعی SDK", AutoSize = true };
     private readonly Button _copySdk = new() { Text = "کپی گزارش", AutoSize = true, Enabled = false };
     private readonly Button _saveSdk = new() { Text = "ذخیره گزارش", AutoSize = true, Enabled = false };
     private readonly TextBox _sdkOutput = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Height = 130, Dock = DockStyle.Fill, Font = new Font("Consolas", 9) };
@@ -57,6 +58,7 @@ internal sealed class SettingsForm : Form
         _start.Click += (_, _) => StartAgent();
         _stop.Click += (_, _) => StopAgent();
         _inspectSdk.Click += async (_, _) => await InspectSdkAsync();
+        _testSdkConnection.Click += async (_, _) => await TestSdkConnectionAsync();
         _copySdk.Click += (_, _) => CopySdkReport();
         _saveSdk.Click += (_, _) => SaveSdkReport();
         _timer.Tick += (_, _) => RefreshAgentState();
@@ -101,7 +103,9 @@ internal sealed class SettingsForm : Form
 
         var sdkGroup = new GroupBox { Text = "۳. بررسی SDK رسمی SSP1126 (بدون تراکنش)", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10) };
         var sdkLayout = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 3 };
-        sdkLayout.Controls.Add(_inspectSdk, 0, 0);
+        var sdkActions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
+        sdkActions.Controls.AddRange([_inspectSdk, _testSdkConnection]);
+        sdkLayout.Controls.Add(sdkActions, 0, 0);
         sdkLayout.Controls.Add(_sdkOutput, 0, 1);
         var reportButtons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
         reportButtons.Controls.AddRange([_copySdk, _saveSdk]);
@@ -262,6 +266,48 @@ internal sealed class SettingsForm : Form
             _status.Text = "اجرای بررسی SDK ناموفق بود.";
         }
         finally { _inspectSdk.Enabled = true; }
+    }
+
+    private async Task TestSdkConnectionAsync()
+    {
+        _testSdkConnection.Enabled = false;
+        _sdkOutput.Text = "در حال اجرای ConnectionTest از طریق SDK رسمی؛ تراکنش خرید اجرا نمی‌شود...";
+        try
+        {
+            if (!System.Net.IPAddress.TryParse(_host.Text.Trim(), out var ip) ||
+                ip.AddressFamily != AddressFamily.InterNetwork || !IsPrivate(ip))
+                throw new InvalidOperationException("برای تست SDK یک IPv4 خصوصی معتبر وارد کنید.");
+            var bridge = Path.Combine(AppContext.BaseDirectory, "drivers", "Ssp1126Bridge.exe");
+            if (!File.Exists(bridge)) throw new FileNotFoundException("ابزار SDK در پوشه drivers پیدا نشد.", bridge);
+            var start = new ProcessStartInfo(bridge)
+            {
+                WorkingDirectory = Path.GetDirectoryName(bridge)!,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            start.ArgumentList.Add("connection-test");
+            start.ArgumentList.Add(ip.ToString());
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("اجرای تست SDK شروع نشد.");
+            var stdoutTask = process.StandardOutput.ReadToEndAsync();
+            var stderrTask = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            var stdout = await stdoutTask;
+            var stderr = await stderrTask;
+            _sdkOutput.Text = (stdout + Environment.NewLine + stderr).Trim();
+            _status.Text = process.ExitCode == 0
+                ? "تست ارتباط SDK پایان یافت. نتیجه را بررسی کنید؛ هیچ خرید یا پرداختی ارسال نشده است."
+                : "تست ارتباط SDK ناموفق بود. خروجی خطا در گزارش نمایش داده شده است.";
+        }
+        catch (Exception ex)
+        {
+            _sdkOutput.Text = ex.ToString();
+            _status.Text = "اجرای تست ارتباط SDK ناموفق بود.";
+        }
+        finally { _testSdkConnection.Enabled = true; }
     }
 
     private void CopySdkReport()
