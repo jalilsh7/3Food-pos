@@ -125,14 +125,13 @@ export function GrillApp() {
   const [sessionError, setSessionError] = useState("");
   const [dashboardNumbersVisible, setDashboardNumbersVisibleState] = useState(false);
 
-  useEffect(() => {
-    if (!user) return;
+  function loadDashboardNumbersVisible(userId: number | string) {
     try {
-      setDashboardNumbersVisibleState(window.localStorage.getItem(`3food:dashboard-numbers-visible:${user.id}`) === "true");
+      return window.localStorage.getItem(`3food:dashboard-numbers-visible:${userId}`) === "true";
     } catch {
-      setDashboardNumbersVisibleState(false);
+      return false;
     }
-  }, [user?.id]);
+  }
 
   function setDashboardNumbersVisible(visible: boolean) {
     setDashboardNumbersVisibleState(visible);
@@ -151,6 +150,7 @@ export function GrillApp() {
         if (!active) return;
         if (result.authenticated && result.user) {
           resetPosForRole(result.user.role);
+          setDashboardNumbersVisibleState(loadDashboardNumbersVisible(result.user.id));
           setUser(result.user);
           setActiveView(result.user.role === "manager" ? "dashboard" : "orders");
           return;
@@ -270,7 +270,7 @@ export function GrillApp() {
 
   if (loading) return <AuthFrame><p className="text-sm text-muted">در حال بررسی نشست امن...</p></AuthFrame>;
   if (sessionError && !user) return <AuthFrame><p className="text-sm text-warn">{sessionError}</p><button className="rounded-xl bg-ink px-4 py-2 text-bg" onClick={() => window.location.reload()}>تلاش دوباره</button></AuthFrame>;
-  if (!user) return <PhpLoginScreen setupRequired={setupRequired} onAuthenticated={(nextUser) => { resetPosForRole(nextUser.role); setUser(nextUser); setActiveView(nextUser.role === "manager" ? "dashboard" : "orders"); }} />;
+  if (!user) return <PhpLoginScreen setupRequired={setupRequired} onAuthenticated={(nextUser) => { resetPosForRole(nextUser.role); setDashboardNumbersVisibleState(loadDashboardNumbersVisible(nextUser.id)); setUser(nextUser); setActiveView(nextUser.role === "manager" ? "dashboard" : "orders"); }} />;
   if (user.must_change_password) return <ChangePasswordScreen user={user} onChanged={() => { resetPosForRole(user.role); setUser({ ...user, must_change_password: false }); }} />;
   const allowed = NAV.filter((n) => n.roles.includes(user.role) && (user.permissions ?? NAV.filter((item) => item.roles.includes(user.role)).map((item) => item.id)).includes(n.id === "data-management" ? "settings" : n.id));
   return (
