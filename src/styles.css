@@ -2108,3 +2108,39 @@ body::before {
 @media (min-width: 1024px) {
   .pos-mobile-nav, .pos-mobile-more { display: none !important; }
 }
+
+
+/* Mobile performance: avoid decorative motion and expensive blur effects on touch devices. */
+@media (max-width: 767px) {
+  .pos-app .pos-main *,
+  .pos-app .pos-main *::before,
+  .pos-app .pos-main *::after,
+  .pos-app .pos-topbar *,
+  .pos-app .pos-mobile-nav,
+  .pos-app .pos-mobile-nav * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .pos-app .pos-main .pos-card,
+  .pos-app .pos-main .dash-metric,
+  .pos-app .pos-main .dash-metric-icon {
+    transform: none !important;
+    box-shadow: var(--shadow-card);
+  }
+  .pos-app .pos-main .pos-card:hover,
+  .pos-app .pos-main .dash-metric:hover {
+    transform: none !important;
+    box-shadow: var(--shadow-card);
+  }
+  .pos-app .pos-mobile-nav {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--color-surface);
+  }
+  .pos-app .pos-dashboard-privacy {
+    flex: 0 0 2.25rem;
+    margin-inline-start: .15rem;
+    box-shadow: none;
+  }
+}
