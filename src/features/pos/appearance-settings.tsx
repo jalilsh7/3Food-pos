@@ -9,7 +9,7 @@ export function AppearanceSettingsPanel(){
  async function persist(){setBusy(true);setNote("");try{await save();setNote("ظاهر جدید برای همه کاربران ذخیره شد.");}catch(e){setNote(e instanceof Error?e.message:"ذخیره ظاهر انجام نشد.");}finally{setBusy(false);}}
  async function restore(){if(!window.confirm("همه تنظیمات ظاهری به حالت پیش‌فرض برگردد؟"))return;setBusy(true);setNote("");try{await reset();setNote("ظاهر پیش‌فرض برای همه کاربران فعال شد.");}catch(e){setNote(e instanceof Error?e.message:"بازنشانی انجام نشد.");}finally{setBusy(false);}}
  async function font(file?:File){if(!file)return;setFontBusy(true);setNote("");try{await uploadFont(file);setNote("فونت اختصاصی بارگذاری و در پیش‌نمایش سراسری اعمال شد؛ برای ثبت نهایی ذخیره ظاهر را بزنید.");}catch(e){setNote(e instanceof Error?e.message:"بارگذاری فونت انجام نشد.");}finally{setFontBusy(false);}}
- async function logo(file?:File){if(!file)return;setLogoBusy(true);setNote("");try{await uploadLogo(file);setNote("لوگو بارگذاری شد؛ پس از ذخیره، در سربرگ صندوق و آیکون تب مرورگر نمایش داده می‌شود.");}catch(e){setNote(e instanceof Error?e.message:"بارگذاری لوگو انجام نشد.");}finally{setLogoBusy(false);}}
+ async function logo(file?:File){if(!file)return;setLogoBusy(true);setNote("");try{await uploadLogo(file);setNote("لوگو بارگذاری شد؛ پس از ذخیره، در سربرگ، تب مرورگر و آیکون نصب برنامه در دسکتاپ و اندروید استفاده می‌شود.");}catch(e){setNote(e instanceof Error?e.message:"بارگذاری لوگو انجام نشد.");}finally{setLogoBusy(false);}}
  return <Card className="pos-appearance-settings-screen space-y-4">
  <SectionHeading title="طراحی ظاهری سراسری" description="تغییرات زنده پیش‌نمایش می‌شوند؛ پس از ذخیره برای همه کاربران و دستگاه‌ها اعمال خواهند شد." />
  <div>
