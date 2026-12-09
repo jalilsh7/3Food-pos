@@ -733,3 +733,16 @@ import { GrillApp } from "@/features/pos/app";
 - فاصله بالای layout حذف و sticky سایدبار به زیر هدر در offset برابر 64px منتقل شده است.
 - فایل مستند: docs/v2/WOOCOMMERCE-MANUAL-SYNC-FA.md؛ تاریخچه: docs/v2/IMPLEMENTATION-STATUS-FA.md.
 - قدم بعدی: تست/Build در صورت درخواست و سپس تست عملی یک محصول در هر جهت؛ تا آن زمان انتشار روی هاست تأیید نشده است.
+
+
+## بسته PWA و پوسته موبایل — 2026-12-10
+- درخواست مالک: نسخه موبایل با تمام امکانات و طراحی اختصاصی/بهینه موبایل؛ قابلیت‌های نسخه دسکتاپ یا دسترسی‌های نقش‌ها نباید حذف شوند.
+- بازبینی سورس نشان داد منوی پایین موبایل و پنل «بیشتر» از قبل در `src/features/pos/app.tsx` وجود دارند و از همان فهرست مجاز مبتنی بر نقش استفاده می‌کنند؛ بازنویسی موازی منو انجام نشد.
+- CSS واکنش‌گرا موجود در `src/styles.css` حفظ شد و safe-area برای viewport موبایل/نصب‌شده تکمیل شد.
+- PWA مستقل اضافه شد: `public/manifest.webmanifest`، `public/icons/3food-pwa.svg`، `public/sw.js` و `src/lib/pwa/register.ts`؛ ثبت service worker از `src/main.tsx` انجام می‌شود.
+- `index.html` اکنون manifest، متادیتای نصب Android/iOS و `viewport-fit=cover` دارد.
+- Service worker فقط shell و فایل‌های fingerprinted استاتیک زیر `/assets/` را cache می‌کند؛ `/api/`، `/uploads/` و درخواست‌های غیر GET هرگز cache نمی‌شوند. این تغییر حالت فروش آفلاین ایجاد نمی‌کند.
+- هیچ API/PHP/DB/migration، منطق فروش، سفارش، موجودی، پیامک یا مجوز تغییر نکرده است؛ dependency جدیدی اضافه نشده است.
+- مستند تفصیلی: `docs/v2/MOBILE-PWA-IMPLEMENTATION-FA.md`.
+- تست، lint، typecheck، build، CI، مرورگر واقعی و استقرار اجرا نشده‌اند؛ طبق قواعد مخزن بدون درخواست صریح مالک اجرا نشوند. بنابراین نصب‌پذیری و ظاهر نهایی هنوز روی HTTPS/staging واقعی تأیید نشده‌اند.
+- کارهای باز: اجرای typecheck/lint/tests/build cPanel با اجازه مالک؛ بررسی manifest/service worker در Android و iOS؛ بازبینی صفحه‌به‌صفحه تمام نقش‌ها و تمام فرم‌ها/جدول‌ها/modalها/رسید در عرض‌های موبایل و تبلت؛ سپس staging و پذیرش عملیاتی.
