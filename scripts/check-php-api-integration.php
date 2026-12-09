@@ -254,13 +254,16 @@ try {
 
     $appearanceSettings = [
         'primary' => '#123456', 'secondary' => '#654321', 'mode' => 'dark',
-        'fontFamily' => 'custom', 'fontUrl' => null, 'fontName' => null, 'fontSize' => 17, 'cardRadius' => 20,
+        'fontFamily' => 'byekan', 'fontUrl' => '', 'fontName' => '', 'fontSize' => 17, 'cardRadius' => 20,
         'buttonRadius' => 10, 'logoUrl' => null,
     ];
     $appearanceSaved = api('POST', '/api/v1/appearance', ['settings' => $appearanceSettings], csrf_headers());
-    check($appearanceSaved['status'] === 200 && ($appearanceSaved['json']['settings']['primary'] ?? '') === '#123456', 'manager can save global appearance');
+    check($appearanceSaved['status'] === 200 && ($appearanceSaved['json']['settings']['primary'] ?? '') === '#123456', 'manager can save legacy appearance payload');
+    check(($appearanceSaved['json']['settings']['fontFamily'] ?? '') === 'custom', 'legacy byekan font is normalized to custom');
+    check(($appearanceSaved['json']['settings']['fontUrl'] ?? 'not-null') === null && ($appearanceSaved['json']['settings']['fontName'] ?? 'not-null') === null, 'empty legacy font metadata is normalized to null');
     $appearanceFetched = api('GET', '/api/v1/appearance');
     check(($appearanceFetched['json']['settings']['mode'] ?? '') === 'dark' && ($appearanceFetched['json']['settings']['fontSize'] ?? 0) === 17, 'global appearance persists for public reads');
+    check(($appearanceFetched['json']['settings']['fontFamily'] ?? '') === 'custom', 'public appearance reads always return the canonical font key');
     $invalidLogo = api('POST', '/api/v1/appearance/logo', ['image' => base64_encode('not-an-image')], csrf_headers());
     check($invalidLogo['status'] === 422, 'logo upload rejects non-image content');
     $appearanceReset = api('POST', '/api/v1/appearance/reset', [], csrf_headers());

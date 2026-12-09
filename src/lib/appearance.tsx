@@ -16,7 +16,28 @@ export const APPEARANCE_PRESETS = [
 ] as const;
 type AppearanceContextValue={settings:AppearanceSettings;update:(patch:Partial<AppearanceSettings>)=>void;save:()=>Promise<void>;reset:()=>Promise<void>;uploadLogo:(file:File)=>Promise<void>;uploadFont:(file:File)=>Promise<void>;loading:boolean};
 const AppearanceContext=createContext<AppearanceContextValue|null>(null);
-function safeColor(value:string,fallback:string){return /^#[0-9a-f]{6}$/i.test(value)?value:fallback;}
+function safeColor(value:unknown,fallback:string){return typeof value==="string"&&/^#[0-9a-f]{6}$/i.test(value)?value:fallback;}
+function boundedNumber(value:unknown,fallback:number,min:number,max:number){const number=Number(value);return Number.isFinite(number)?Math.min(max,Math.max(min,Math.round(number))):fallback;}
+function normalizeAppearanceSettings(value:Partial<AppearanceSettings>|null|undefined):AppearanceSettings{
+ const merged={...DEFAULT_APPEARANCE,...(value??{})};
+ const fontUrl=typeof merged.fontUrl==="string"&&/^\/uploads\/fonts\/[a-f0-9]{32}\.(woff|woff2|ttf|otf)$/i.test(merged.fontUrl)?merged.fontUrl:null;
+ const logoUrl=typeof merged.logoUrl==="string"&&/^\/uploads\/appearance\/[a-f0-9]{32}\.(png|jpg|webp)$/i.test(merged.logoUrl)?merged.logoUrl:null;
+ return {
+  brandName:typeof merged.brandName==="string"&&merged.brandName.trim()?merged.brandName.trim().slice(0,80):DEFAULT_APPEARANCE.brandName,
+  primary:safeColor(merged.primary,DEFAULT_APPEARANCE.primary),
+  secondary:safeColor(merged.secondary,DEFAULT_APPEARANCE.secondary),
+  mode:merged.mode==="dark"?"dark":"light",
+  // "byekan" is a legacy value; the current contract uses "custom" with
+  // the bundled B Yekan font as its fallback when no uploaded font exists.
+  fontFamily:"custom",
+  fontUrl,
+  fontName:fontUrl&&typeof merged.fontName==="string"&&merged.fontName.trim()?merged.fontName.trim().slice(0,120):null,
+  fontSize:boundedNumber(merged.fontSize,DEFAULT_APPEARANCE.fontSize,13,20),
+  cardRadius:boundedNumber(merged.cardRadius,DEFAULT_APPEARANCE.cardRadius,8,28),
+  buttonRadius:boundedNumber(merged.buttonRadius,DEFAULT_APPEARANCE.buttonRadius,6,24),
+  logoUrl
+ };
+}
 function applyAppearance(s:AppearanceSettings){
  const root=document.documentElement,dark=s.mode==="dark";
  const brand=(s.brandName||"صندوق فروشگاهی").trim()||"صندوق فروشگاهی";
@@ -39,15 +60,15 @@ function applyAppearance(s:AppearanceSettings){
  root.style.setProperty("--app-font-size",`${Math.min(20,Math.max(13,s.fontSize))}px`);root.dataset.theme=dark?"dark":"light";
 }
 export function AppearanceProvider({children}:{children:ReactNode}){
- const [settings,setSettings]=useState(DEFAULT_APPEARANCE),[loading,setLoading]=useState(true),dirty=useRef(false);
+ const [settings,setSettings]=useState(DEFAULT_APPEARANCE),[loading,setLoading]=useState(true),dirty=useRef(false),revision=useRef(0);
  useEffect(()=>{applyAppearance(settings);},[settings]);
- useEffect(()=>{let active=true,inFlight=false;const refresh=async()=>{if(!active||inFlight||dirty.current||document.visibilityState==="hidden")return;inFlight=true;try{const r=await phpApi.getAppearance();if(active&&!dirty.current){const loaded={...DEFAULT_APPEARANCE,...r.settings};if(loaded.primary.toLowerCase()==="#c2410c")loaded.primary=DEFAULT_APPEARANCE.primary;if(loaded.secondary.toLowerCase()==="#1f6b4a")loaded.secondary=DEFAULT_APPEARANCE.secondary;setSettings(loaded);}}catch{/* Keep last known theme. */}finally{inFlight=false;if(active)setLoading(false);}};
+ useEffect(()=>{let active=true,inFlight=false;const refresh=async()=>{if(!active||inFlight||dirty.current||document.visibilityState==="hidden")return;inFlight=true;try{const r=await phpApi.getAppearance();if(active&&!dirty.current){const loaded=normalizeAppearanceSettings(r.settings);if(loaded.primary.toLowerCase()==="#c2410c")loaded.primary=DEFAULT_APPEARANCE.primary;if(loaded.secondary.toLowerCase()==="#1f6b4a")loaded.secondary=DEFAULT_APPEARANCE.secondary;setSettings(loaded);}}catch{/* Keep last known theme. */}finally{inFlight=false;if(active)setLoading(false);}};
  void refresh();const timer=window.setInterval(()=>void refresh(),15000);const visible=()=>{if(document.visibilityState==="visible")void refresh();};
  window.addEventListener("focus",visible);document.addEventListener("visibilitychange",visible);
  return()=>{active=false;window.clearInterval(timer);window.removeEventListener("focus",visible);document.removeEventListener("visibilitychange",visible);};},[]);
- const update=(patch:Partial<AppearanceSettings>)=>{dirty.current=true;setSettings(s=>({...s,...patch}));};
- const save=async()=>{const r=await phpApi.saveAppearance(settings);dirty.current=false;setSettings({...DEFAULT_APPEARANCE,...r.settings});};
- const reset=async()=>{const r=await phpApi.resetAppearance();dirty.current=false;const next={...DEFAULT_APPEARANCE,...r.settings};if(next.primary.toLowerCase()==="#c2410c")next.primary=DEFAULT_APPEARANCE.primary;if(next.secondary.toLowerCase()==="#1f6b4a")next.secondary=DEFAULT_APPEARANCE.secondary;setSettings(next);};
+ const update=(patch:Partial<AppearanceSettings>)=>{revision.current+=1;dirty.current=true;setSettings(s=>normalizeAppearanceSettings({...s,...patch}));};
+ const save=async()=>{const savedRevision=revision.current;const payload=normalizeAppearanceSettings(settings);const r=await phpApi.saveAppearance(payload);if(revision.current===savedRevision){dirty.current=false;setSettings(normalizeAppearanceSettings(r.settings));}else{dirty.current=true;}};
+ const reset=async()=>{const resetRevision=revision.current;const r=await phpApi.resetAppearance();if(revision.current!==resetRevision){dirty.current=true;return;}dirty.current=false;const next=normalizeAppearanceSettings(r.settings);if(next.primary.toLowerCase()==="#c2410c")next.primary=DEFAULT_APPEARANCE.primary;if(next.secondary.toLowerCase()==="#1f6b4a")next.secondary=DEFAULT_APPEARANCE.secondary;setSettings(next);};
  const uploadLogo=async(file:File)=>{if(!["image/png","image/jpeg","image/webp"].includes(file.type))throw Error("لوگو باید PNG، JPG یا WebP باشد.");if(file.size<1||file.size>512*1024)throw Error("حجم لوگو باید حداکثر ۵۱۲ کیلوبایت باشد.");
  const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error("خواندن فایل لوگو انجام نشد."));reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(Error("فایل لوگو معتبر نیست."));reader.readAsDataURL(file);});
  const r=await phpApi.uploadAppearanceLogo(data.slice(data.indexOf(",")+1));update({logoUrl:r.logo_url});};
