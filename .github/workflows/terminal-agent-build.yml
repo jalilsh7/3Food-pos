@@ -4,6 +4,7 @@ on:
     branches:
       - main
       - feature/3food-pos-next-release-v2
+      - feature/windows-agent-settings-ui
     paths:
       - 'terminal-agent/**'
       - '.github/workflows/terminal-agent-build.yml'
