@@ -42,6 +42,95 @@ if ($method === 'GET' && $path === '/health') {
     json_response(['ok' => true, 'service' => '3food-pos-php-api', 'database' => 'mysql']);
 }
 
+/*
+ * Public PWA metadata and icon endpoints. These must stay before session/RBAC
+ * enforcement so browsers can read the manifest and app icon before login.
+ */
+if ($method === 'GET' && $path === '/pwa/manifest') {
+    $storedAppearance = $pdo->query('SELECT settings FROM app_appearance_settings WHERE id = 1')->fetchColumn();
+    $appearance = is_string($storedAppearance) ? json_decode($storedAppearance, true) : null;
+    $logoUrl = is_array($appearance) ? ($appearance['logoUrl'] ?? null) : null;
+    $hasUploadedLogo = is_string($logoUrl) && preg_match('#^/uploads/appearance/[a-f0-9]{32}\\.(png|jpg|webp)$#D', $logoUrl);
+    $icons = $hasUploadedLogo
+        ? [
+            ['src' => '/api/v1/pwa/icon?size=192', 'sizes' => 'any', 'type' => 'image/png', 'purpose' => 'any'],
+            ['src' => '/api/v1/pwa/icon?size=512', 'sizes' => 'any', 'type' => 'image/png', 'purpose' => 'any'],
+          ]
+        : [
+            ['src' => '/icons/3food-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+            ['src' => '/icons/3food-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+          ];
+    header('Content-Type: application/manifest+json; charset=utf-8');
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    echo json_encode([
+        'id' => '/', 'name' => '3Food POS', 'short_name' => '3Food',
+        'description' => 'صندوق فروشگاهی 3Food', 'lang' => 'fa', 'dir' => 'rtl',
+        'start_url' => '/', 'scope' => '/', 'display' => 'standalone',
+        'display_override' => ['standalone', 'minimal-ui'], 'orientation' => 'any',
+        'background_color' => '#f5f7f5', 'theme_color' => '#087f68',
+        'categories' => ['business', 'productivity'], 'icons' => $icons,
+      ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    exit;
+}
+
+if ($method === 'GET' && $path === '/pwa/icon') {
+    $size = filter_input(INPUT_GET, 'size', FILTER_VALIDATE_INT);
+    if (!in_array($size, [64, 180, 192, 512], true)) $size = 192;
+    $storedAppearance = $pdo->query('SELECT settings FROM app_appearance_settings WHERE id = 1')->fetchColumn();
+    $appearance = is_string($storedAppearance) ? json_decode($storedAppearance, true) : null;
+    $logoUrl = is_array($appearance) ? ($appearance['logoUrl'] ?? null) : null;
+    if (!is_string($logoUrl) || !preg_match('#^/uploads/appearance/[a-f0-9]{32}\\.(png|jpg|webp)$#D', $logoUrl)) {
+        http_response_code(404);
+        header('Cache-Control: no-store');
+        exit;
+    }
+    $logoPath = dirname(__DIR__, 2) . '/public' . $logoUrl;
+    $binary = is_file($logoPath) ? file_get_contents($logoPath) : false;
+    if (!is_string($binary) || $binary === '') {
+        http_response_code(404);
+        header('Cache-Control: no-store');
+        exit;
+    }
+
+    // When GD is available, make a square, padded PNG so Android/desktop
+    // launchers can mask the exact uploaded logo without cropping its edges.
+    if (function_exists('imagecreatefromstring') && function_exists('imagecreatetruecolor')) {
+        $source = @imagecreatefromstring($binary);
+        if ($source !== false) {
+            $sourceWidth = imagesx($source); $sourceHeight = imagesy($source);
+            $canvas = imagecreatetruecolor($size, $size);
+            imagealphablending($canvas, false); imagesavealpha($canvas, true);
+            $transparent = imagecolorallocatealpha($canvas, 255, 255, 255, 127);
+            imagefilledrectangle($canvas, 0, 0, $size, $size, $transparent);
+            $scale = min(($size * 0.78) / max(1, $sourceWidth), ($size * 0.78) / max(1, $sourceHeight));
+            $width = max(1, (int) round($sourceWidth * $scale));
+            $height = max(1, (int) round($sourceHeight * $scale));
+            imagecopyresampled($canvas, $source, (int) floor(($size - $width) / 2), (int) floor(($size - $height) / 2), 0, 0, $width, $height, $sourceWidth, $sourceHeight);
+            ob_start(); imagepng($canvas); $png = ob_get_clean();
+            imagedestroy($source); imagedestroy($canvas);
+            if (is_string($png) && $png !== '') {
+                header('Content-Type: image/png');
+                header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+                header('X-Content-Type-Options: nosniff');
+                echo $png;
+                exit;
+            }
+        }
+    }
+
+    $imageInfo = @getimagesizefromstring($binary);
+    $mime = is_array($imageInfo) ? ($imageInfo['mime'] ?? 'application/octet-stream') : 'application/octet-stream';
+    if (!in_array($mime, ['image/png', 'image/jpeg', 'image/webp'], true)) {
+        http_response_code(415);
+        exit;
+    }
+    header('Content-Type: ' . $mime);
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('X-Content-Type-Options: nosniff');
+    echo $binary;
+    exit;
+}
+
 // Newly created users must complete their forced password change before any
 // business API can be used. Keep only the session introspection, logout and
 // password-change endpoints available so the restriction is server-enforced.
