@@ -60,15 +60,15 @@ function applyAppearance(s:AppearanceSettings){
  root.style.setProperty("--app-font-size",`${Math.min(20,Math.max(13,s.fontSize))}px`);root.dataset.theme=dark?"dark":"light";
 }
 export function AppearanceProvider({children}:{children:ReactNode}){
- const [settings,setSettings]=useState(DEFAULT_APPEARANCE),[loading,setLoading]=useState(true),dirty=useRef(false);
+ const [settings,setSettings]=useState(DEFAULT_APPEARANCE),[loading,setLoading]=useState(true),dirty=useRef(false),revision=useRef(0);
  useEffect(()=>{applyAppearance(settings);},[settings]);
  useEffect(()=>{let active=true,inFlight=false;const refresh=async()=>{if(!active||inFlight||dirty.current||document.visibilityState==="hidden")return;inFlight=true;try{const r=await phpApi.getAppearance();if(active&&!dirty.current){const loaded=normalizeAppearanceSettings(r.settings);if(loaded.primary.toLowerCase()==="#c2410c")loaded.primary=DEFAULT_APPEARANCE.primary;if(loaded.secondary.toLowerCase()==="#1f6b4a")loaded.secondary=DEFAULT_APPEARANCE.secondary;setSettings(loaded);}}catch{/* Keep last known theme. */}finally{inFlight=false;if(active)setLoading(false);}};
  void refresh();const timer=window.setInterval(()=>void refresh(),15000);const visible=()=>{if(document.visibilityState==="visible")void refresh();};
  window.addEventListener("focus",visible);document.addEventListener("visibilitychange",visible);
  return()=>{active=false;window.clearInterval(timer);window.removeEventListener("focus",visible);document.removeEventListener("visibilitychange",visible);};},[]);
- const update=(patch:Partial<AppearanceSettings>)=>{dirty.current=true;setSettings(s=>normalizeAppearanceSettings({...s,...patch}));};
- const save=async()=>{const payload=normalizeAppearanceSettings(settings);const r=await phpApi.saveAppearance(payload);dirty.current=false;setSettings(normalizeAppearanceSettings(r.settings));};
- const reset=async()=>{const r=await phpApi.resetAppearance();dirty.current=false;const next=normalizeAppearanceSettings(r.settings);if(next.primary.toLowerCase()==="#c2410c")next.primary=DEFAULT_APPEARANCE.primary;if(next.secondary.toLowerCase()==="#1f6b4a")next.secondary=DEFAULT_APPEARANCE.secondary;setSettings(next);};
+ const update=(patch:Partial<AppearanceSettings>)=>{revision.current+=1;dirty.current=true;setSettings(s=>normalizeAppearanceSettings({...s,...patch}));};
+ const save=async()=>{const savedRevision=revision.current;const payload=normalizeAppearanceSettings(settings);const r=await phpApi.saveAppearance(payload);if(revision.current===savedRevision){dirty.current=false;setSettings(normalizeAppearanceSettings(r.settings));}else{dirty.current=true;}};
+ const reset=async()=>{const resetRevision=revision.current;const r=await phpApi.resetAppearance();if(revision.current!==resetRevision){dirty.current=true;return;}dirty.current=false;const next=normalizeAppearanceSettings(r.settings);if(next.primary.toLowerCase()==="#c2410c")next.primary=DEFAULT_APPEARANCE.primary;if(next.secondary.toLowerCase()==="#1f6b4a")next.secondary=DEFAULT_APPEARANCE.secondary;setSettings(next);};
  const uploadLogo=async(file:File)=>{if(!["image/png","image/jpeg","image/webp"].includes(file.type))throw Error("لوگو باید PNG، JPG یا WebP باشد.");if(file.size<1||file.size>512*1024)throw Error("حجم لوگو باید حداکثر ۵۱۲ کیلوبایت باشد.");
  const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error("خواندن فایل لوگو انجام نشد."));reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(Error("فایل لوگو معتبر نیست."));reader.readAsDataURL(file);});
  const r=await phpApi.uploadAppearanceLogo(data.slice(data.indexOf(",")+1));update({logoUrl:r.logo_url});};
