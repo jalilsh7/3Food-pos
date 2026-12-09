@@ -34,7 +34,7 @@ export function PhpLoginScreen({ setupRequired, onAuthenticated }: { setupRequir
 
   return (
     <AuthFrame>
-      <form onSubmit={(event) => void submit(event)} className="w-full min-w-[min(84vw,360px)] space-y-3">
+      <form onSubmit={(event) => void submit(event)} className="w-full min-w-0 space-y-3">
         {setupRequired ? <h1 className="text-xl font-bold">راه‌اندازی مدیر اصلی</h1> : null}
         {setupRequired ? <>
           <Field label="نام نمایشی"><input className={inputCls} value={displayName} onChange={(e) => setDisplayName(e.target.value)} required /></Field>
@@ -67,7 +67,7 @@ export function ChangePasswordScreen({ user, onChanged }: { user: ApiUser; onCha
       setBusy(false);
     }
   }
-  return <AuthFrame><form onSubmit={(event) => void submit(event)} className="w-full min-w-[min(84vw,360px)] space-y-3">
+  return <AuthFrame><form onSubmit={(event) => void submit(event)} className="w-full min-w-0 space-y-3">
     <h1 className="text-xl font-bold">تغییر رمز عبور</h1>
     <p className="text-sm text-muted">{user.display_name}، پیش از ادامه باید رمز خود را تغییر دهید.</p>
     <Field label="رمز فعلی"><input className={inputCls} type="password" value={current} onChange={(e) => setCurrent(e.target.value)} required /></Field>
