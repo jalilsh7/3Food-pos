@@ -6,7 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ThreeFood.TerminalAgent.Settings;
+namespace PersiaCoder.TerminalAgent.Settings;
 
 internal static class Program
 {
@@ -42,7 +42,7 @@ internal sealed class SettingsForm : Form
 
     public SettingsForm()
     {
-        Text = "تنظیمات عامل کارتخوان 3Food";
+        Text = "تنظیمات ابزار کارتخوان پرشیا کدر";
         Width = 680;
         Height = 600;
         MinimumSize = new Size(600, 540);
@@ -77,10 +77,10 @@ internal sealed class SettingsForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(root);
 
-        var heading = new Label { Text = "راه‌اندازی 3Food Terminal Agent", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Padding = new Padding(0, 0, 0, 12) };
+        var heading = new Label { Text = "راه‌اندازی ابزار کارتخوان پرشیا کدر", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Padding = new Padding(0, 0, 0, 12) };
         root.Controls.Add(heading);
 
-        var serverGroup = new GroupBox { Text = "۱. اتصال به سرور 3Food", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(12) };
+        var serverGroup = new GroupBox { Text = "۱. اتصال به سرور تجاری پرشیا کدر", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(12) };
         var serverGrid = Grid();
         AddField(serverGrid, "آدرس سرور (HTTPS)", _server);
         AddField(serverGrid, "کلید اتصال Agent", _token);
@@ -201,7 +201,7 @@ internal sealed class SettingsForm : Form
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
             using var response = await client.GetAsync(url + "/api/v1/health");
             response.EnsureSuccessStatusCode();
-            _status.Text = "سرور 3Food پاسخ می‌دهد. برای اتصال Agent، کلید را ذخیره و Agent را اجرا کنید.";
+            _status.Text = "سرور تجاری پرشیا کدر پاسخ می‌دهد. برای اتصال Agent، کلید را ذخیره و Agent را اجرا کنید.";
         }
         catch (Exception ex) { _status.Text = "تست سرور ناموفق بود: " + ex.Message; }
         finally { _testServer.Enabled = true; }
@@ -332,8 +332,8 @@ internal sealed class SettingsForm : Form
         {
             if (!File.Exists(_configPath)) throw new InvalidOperationException("ابتدا تنظیمات را ذخیره کنید.");
             if (_agent is { HasExited: false }) { _status.Text = "Agent در حال اجراست."; return; }
-            var exe = Path.Combine(AppContext.BaseDirectory, "3Food.TerminalAgent.exe");
-            if (!File.Exists(exe)) throw new FileNotFoundException("فایل 3Food.TerminalAgent.exe کنار برنامه تنظیمات پیدا نشد.");
+            var exe = Path.Combine(AppContext.BaseDirectory, "PersiaCoder.TerminalAgent.exe");
+            if (!File.Exists(exe)) throw new FileNotFoundException("فایل PersiaCoder.TerminalAgent.exe کنار برنامه تنظیمات پیدا نشد.");
             _agent = Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = AppContext.BaseDirectory, UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden });
             _status.Text = "Agent اجرا شد. وضعیت سلامت محلی: http://127.0.0.1:17845/health";
             RefreshAgentState();
