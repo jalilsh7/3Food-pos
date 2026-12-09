@@ -47,7 +47,7 @@ internal static class Program {
             var loggerPath = Path.Combine(BaseDirectory, "Sep.Logger.dll");
             if (File.Exists(loggerPath)) {
                 Console.WriteLine();
-                PrintAssembly(Assembly.ReflectionOnlyLoadFrom(loggerPath), "SEP Logger dependency");
+                PrintAssembly(Assembly.LoadFrom(loggerPath), "SEP Logger dependency");
             } else {
                 Console.WriteLine();
                 Console.WriteLine("OPTIONAL_DEPENDENCY_MISSING: Sep.Logger.dll (اگر SDK به آن نیاز داشته باشد، کنار Bridge قرار دهید)");
