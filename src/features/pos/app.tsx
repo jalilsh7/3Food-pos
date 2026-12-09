@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Archive, ChefHat, ClipboardList, LayoutDashboard, MessageSquare,
-  Settings as SettingsIcon, ShoppingBag, Users, UtensilsCrossed, Warehouse, LogOut, MoreHorizontal,
+  Settings as SettingsIcon, ShoppingBag, Users, UtensilsCrossed, Warehouse, LogOut, MoreHorizontal, Eye, EyeOff,
 } from "lucide-react";
 import { Btn, Card, Empty, Field, PageHeading, inputCls } from "./bits";
 import { ReceiptView } from "./receipt";
@@ -121,6 +121,7 @@ export function GrillApp() {
   const [loading, setLoading] = useState(true);
   const [setupRequired, setSetupRequired] = useState(false);
   const [sessionError, setSessionError] = useState("");
+  const [dashboardNumbersVisible, setDashboardNumbersVisible] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -226,6 +227,7 @@ export function GrillApp() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          {activeView === "dashboard" && user.role === "manager" ? <button type="button" onClick={() => setDashboardNumbersVisible(value => !value)} aria-pressed={dashboardNumbersVisible} aria-label={dashboardNumbersVisible ? "پنهان‌کردن ارقام محرمانه" : "نمایش ارقام محرمانه"} title={dashboardNumbersVisible ? "پنهان‌کردن ارقام" : "نمایش ارقام"} className="pos-dashboard-privacy inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface text-muted sm:hidden">{dashboardNumbersVisible ? <EyeOff size={18} /> : <Eye size={18} />}</button> : null}
           <div className="hidden items-center gap-1 sm:flex" aria-label="دسترسی‌های سریع">
             {allowed.some((n) => n.id === "customers") ? (
               <button type="button" title="باشگاه مشتریان و تخفیف‌ها" aria-label="باشگاه مشتریان و تخفیف‌ها" aria-current={activeView === "customers" ? "page" : undefined} onClick={() => setActiveView("customers")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "customers" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><Users size={18} /></button>
@@ -248,12 +250,12 @@ export function GrillApp() {
           </button>
         </div>
       </header>
-      <PosWorkspace allowed={allowed} view={activeView} setView={setActiveView} role={user.role} sessionError={sessionError} />
+      <PosWorkspace allowed={allowed} view={activeView} setView={setActiveView} role={user.role} sessionError={sessionError} dashboardNumbersVisible={dashboardNumbersVisible} setDashboardNumbersVisible={setDashboardNumbersVisible} />
     </div>
   );
 }
 
-function PosWorkspace({ allowed, view, setView, role, sessionError }: { allowed: typeof NAV; view: View; setView: (view: View) => void; role: Role; sessionError: string }) {
+function PosWorkspace({ allowed, view, setView, role, sessionError, dashboardNumbersVisible, setDashboardNumbersVisible }: { allowed: typeof NAV; view: View; setView: (view: View) => void; role: Role; sessionError: string; dashboardNumbersVisible: boolean; setDashboardNumbersVisible: (visible: boolean) => void }) {
   const [woocommerceConnected, setWoocommerceConnected] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   useEffect(() => {
@@ -292,7 +294,7 @@ function PosWorkspace({ allowed, view, setView, role, sessionError }: { allowed:
       <main className="pos-main min-w-0">
         {availableAllowed.length === 0 ? <div className="rounded-2xl border border-line bg-surface p-6 text-sm text-muted">برای این حساب هیچ بخشی فعال نشده است. برای دریافت دسترسی با مدیر سیستم تماس بگیرید.</div> : null}
         {sessionError ? <div role="status" className="mb-3 rounded-xl border border-warn/30 bg-warn/10 p-3 text-sm text-warn">{sessionError} — اطلاعات تازه از سرور دریافت نشده؛ عملیات ثبت تا برقراری ارتباط با MySQL انجام نمی‌شود.</div> : null}
-        {current === "dashboard" ? <DashboardScreen /> : null}
+        {current === "dashboard" ? <DashboardScreen numbersVisible={dashboardNumbersVisible} setNumbersVisible={setDashboardNumbersVisible} /> : null}
         {current === "pos" ? <PosScreen role={role} /> : null}
         {current === "orders" ? <OrdersScreen role={role} /> : null}
         {current === "menu" ? <MenuScreen /> : null}
