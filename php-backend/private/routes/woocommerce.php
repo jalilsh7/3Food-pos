@@ -74,10 +74,8 @@ if ($path === '/woocommerce/sync-settings' && $method === 'POST') {
     $stmt->execute([$payload,(int)$actor['id']]);
     audit($pdo,(int)$actor['id'],'woocommerce_sync_settings_saved','integration','woocommerce',['direction'=>$direction,'priceSource'=>$priceSource,'autoEnabled'=>$settings['autoEnabled'],'intervalMinutes'=>$interval]);
     $priceSync=null;
-    if($priceSource==='pos'){
-        try { $priceSync=threefood_wc_push_authoritative_prices($pdo,$config,(int)$actor['id']); }
-        catch(Throwable $syncError){ error_log('[3Food POS] Price source changed but initial push failed: '.$syncError->getMessage()); $priceSync=['source'=>'pos','updated'=>0,'failed'=>1,'error'=>$syncError->getMessage()]; }
-    }
+    try { $priceSync=threefood_wc_push_authoritative_prices($pdo,$config,(int)$actor['id']); }
+    catch(Throwable $syncError){ error_log('[3Food POS] Price source changed but initial synchronization failed: '.$syncError->getMessage()); $priceSync=['source'=>$priceSource,'updated'=>0,'failed'=>1,'error'=>$syncError->getMessage()]; }
     json_response(['ok'=>true,'settings'=>$settings,'priceSync'=>$priceSync,'note'=>'برای همگام‌سازی فوری قیمت، اتصال محصولات لازم است؛ اجرای دوره‌ای سایر فیلدها به Cron هاست وابسته است.']);
 }
 
