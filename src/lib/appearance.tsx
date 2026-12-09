@@ -23,7 +23,7 @@ function applyAppearance(s:AppearanceSettings){
  document.title="3Food POS";
  const icon=document.querySelector<HTMLLinkElement>('link[rel="icon"]');
  if(icon&&s.logoUrl){icon.removeAttribute("type");icon.href=s.logoUrl;}
- else if(icon){icon.type="image/svg+xml";icon.href="/favicon.svg";}
+ else if(icon){icon.type="image/svg+xml";icon.href="/icons/3food-pwa.svg";}
  const secondary=safeColor(s.secondary,DEFAULT_APPEARANCE.secondary);
  const resolvedSecondary=dark&&secondary.toLowerCase()===DEFAULT_APPEARANCE.secondary?"#5eead4":secondary;
  root.style.colorScheme=dark?"dark":"light";
