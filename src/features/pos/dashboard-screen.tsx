@@ -13,8 +13,8 @@ const EMPTY_DAILY: {date:string;sales:number}[]=[];
 const num=(v:unknown)=>typeof v==="number"&&Number.isFinite(v)?v:0;
 const dayLabel=(v:string)=>new Date(v+"T12:00:00").toLocaleDateString("fa-IR",{weekday:"short",day:"numeric"});
 function Metric({label,value,detail,icon:Icon,tone=""}:{label:string;value:string;detail:string;icon:typeof Activity;tone?:string}){return <Card className={"dash-metric "+tone}><div className="flex items-center justify-between gap-3"><span className="text-sm text-muted">{label}</span><span className="dash-metric-icon"><Icon size={19}/></span></div><div className="mt-4 text-2xl font-extrabold tracking-tight tabular-nums">{value}</div><div className="mt-2 text-xs text-muted">{detail}</div></Card>}
-export function DashboardScreen(){
- const [summary,setSummary]=useState<Summary|null>(null),[error,setError]=useState(""),[period,setPeriod]=useState<"7"|"30">("7"),[numbersVisible,setNumbersVisible]=useState(false);
+export function DashboardScreen({numbersVisible,setNumbersVisible}:{numbersVisible:boolean;setNumbersVisible:(visible:boolean)=>void}){
+ const [summary,setSummary]=useState<Summary|null>(null),[error,setError]=useState(""),[period,setPeriod]=useState<"7"|"30">("7");
   const privateNumber=(value:string)=>numbersVisible?value:"######";
  const from=period==="7"?DASH_FROM_7:DASH_FROM_30,to=DASH_TO;
  useEffect(()=>{let active=true;phpApi.getReportSummary(from,to).then(v=>{if(active){setSummary(v as Summary);setError("");}}).catch(e=>{if(active){setSummary(null);setError(e instanceof Error?e.message:"خطا در دریافت داده‌ها");}});return()=>{active=false;};},[from,to]);
@@ -25,7 +25,7 @@ export function DashboardScreen(){
  const pts=useMemo(()=>daily.map((d,i)=>({x:36+i*628/Math.max(1,daily.length-1),y:174-num(d.sales)/maxDaily*135,label:dayLabel(d.date)})),[daily,maxDaily]);
  const line=pts.map((p,i)=>(i?"L":"M")+p.x.toFixed(1)+" "+p.y.toFixed(1)).join(" "),area=pts.length?line+` L ${pts[pts.length-1].x} 190 L ${pts[0].x} 190 Z`:"";
  return <div className="pos-dashboard-screen space-y-4">
-  <div className="flex flex-wrap items-start justify-between gap-3"><PageHeading title="داشبورد مدیریت" description="نمای زنده عملکرد فروش، درآمد و وضعیت کسب‌وکار" icon={<ChartNoAxesCombined size={21}/>}/><button type="button" onClick={()=>setNumbersVisible(v=>!v)} aria-pressed={numbersVisible} aria-label={numbersVisible?"پنهان‌کردن ارقام محرمانه":"نمایش ارقام محرمانه"} className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink shadow-sm transition hover:bg-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-chili">{numbersVisible?<EyeOff size={17}/>:<Eye size={17}/>}<span>{numbersVisible?"پنهان‌کردن ارقام":"نمایش ارقام"}</span></button></div>
+  <div className="flex flex-wrap items-start justify-between gap-3"><PageHeading title="داشبورد مدیریت" description="نمای زنده عملکرد فروش، درآمد و وضعیت کسب‌وکار" icon={<ChartNoAxesCombined size={21}/>}/><button type="button" onClick={()=>setNumbersVisible(v=>!v)} aria-pressed={numbersVisible} aria-label={numbersVisible?"پنهان‌کردن ارقام محرمانه":"نمایش ارقام محرمانه"} className="hidden shrink-0 items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink shadow-sm transition hover:bg-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-chili sm:inline-flex">{numbersVisible?<EyeOff size={17}/>:<Eye size={17}/>}<span>{numbersVisible?"پنهان‌کردن ارقام":"نمایش ارقام"}</span></button></div>
   {error?<div className="rounded-xl border border-warn/30 bg-warn/10 p-3 text-sm text-warn">اطلاعات داشبورد دریافت نشد: {error}</div>:null}
   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
    <Metric label="فروش خالص" value={privateNumber(money(sales))} detail="مجموع سفارش‌های معتبر" icon={Banknote}/>
