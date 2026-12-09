@@ -31,6 +31,8 @@ internal sealed class SettingsForm : Form
     private readonly Button _start = new() { Text = "اجرای Agent", AutoSize = true };
     private readonly Button _stop = new() { Text = "توقف Agent", AutoSize = true, Enabled = false };
     private readonly Button _inspectSdk = new() { Text = "بررسی SDK کارتخوان", AutoSize = true };
+    private readonly Button _copySdk = new() { Text = "کپی گزارش", AutoSize = true, Enabled = false };
+    private readonly Button _saveSdk = new() { Text = "ذخیره گزارش", AutoSize = true, Enabled = false };
     private readonly TextBox _sdkOutput = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Height = 130, Dock = DockStyle.Fill, Font = new Font("Consolas", 9) };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
     private Process? _agent;
@@ -55,6 +57,8 @@ internal sealed class SettingsForm : Form
         _start.Click += (_, _) => StartAgent();
         _stop.Click += (_, _) => StopAgent();
         _inspectSdk.Click += async (_, _) => await InspectSdkAsync();
+        _copySdk.Click += (_, _) => CopySdkReport();
+        _saveSdk.Click += (_, _) => SaveSdkReport();
         _timer.Tick += (_, _) => RefreshAgentState();
         _timer.Start();
         FormClosing += (_, _) => { _timer.Stop(); };
@@ -96,9 +100,12 @@ internal sealed class SettingsForm : Form
         root.Controls.Add(terminalGroup);
 
         var sdkGroup = new GroupBox { Text = "۳. بررسی SDK رسمی SSP1126 (بدون تراکنش)", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10) };
-        var sdkLayout = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 2 };
+        var sdkLayout = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 3 };
         sdkLayout.Controls.Add(_inspectSdk, 0, 0);
         sdkLayout.Controls.Add(_sdkOutput, 0, 1);
+        var reportButtons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
+        reportButtons.Controls.AddRange([_copySdk, _saveSdk]);
+        sdkLayout.Controls.Add(reportButtons, 0, 2);
         sdkGroup.Controls.Add(sdkLayout);
         root.Controls.Add(sdkGroup);
 
@@ -244,6 +251,8 @@ internal sealed class SettingsForm : Form
             var stdout = await stdoutTask;
             var stderr = await stderrTask;
             _sdkOutput.Text = (stdout + Environment.NewLine + stderr).Trim();
+            _copySdk.Enabled = _sdkOutput.Text.Length > 0;
+            _saveSdk.Enabled = _sdkOutput.Text.Length > 0;
             if (process.ExitCode != 0) _status.Text = "بررسی SDK کامل نشد. خروجی خطا را در بخش بررسی SDK ببینید.";
             else _status.Text = "اطلاعات SDK استخراج شد. خروجی را برای تکمیل اتصال SSP1126 ارسال کنید؛ هیچ تراکنش مالی انجام نشده است.";
         }
@@ -253,6 +262,22 @@ internal sealed class SettingsForm : Form
             _status.Text = "اجرای بررسی SDK ناموفق بود.";
         }
         finally { _inspectSdk.Enabled = true; }
+    }
+
+    private void CopySdkReport()
+    {
+        if (string.IsNullOrWhiteSpace(_sdkOutput.Text)) return;
+        try { Clipboard.SetText(_sdkOutput.Text); _status.Text = "گزارش SDK کپی شد؛ آن را در گفتگو ارسال کنید."; }
+        catch (Exception ex) { _status.Text = "کپی گزارش انجام نشد: " + ex.Message; }
+    }
+
+    private void SaveSdkReport()
+    {
+        if (string.IsNullOrWhiteSpace(_sdkOutput.Text)) return;
+        using var dialog = new SaveFileDialog { Filter = "Text report (*.txt)|*.txt", FileName = "ssp1126-sdk-report.txt", Title = "ذخیره گزارش SDK" };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        try { File.WriteAllText(dialog.FileName, _sdkOutput.Text, new UTF8Encoding(true)); _status.Text = "گزارش SDK ذخیره شد."; }
+        catch (Exception ex) { _status.Text = "ذخیره گزارش انجام نشد: " + ex.Message; }
     }
 
     private void StartAgent()
