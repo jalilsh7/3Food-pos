@@ -6,7 +6,7 @@ using System.Runtime.Loader;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-const string Version = "0.3.0";
+const string Version = "0.4.0";
 var configPath = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(AppContext.BaseDirectory, "terminal-agent.json");
 if (!File.Exists(configPath)) {
     Console.Error.WriteLine("terminal-agent.json was not found. Copy terminal-agent.example.json and set the token.");
@@ -154,7 +154,7 @@ static async Task RunLocalHealthServerAsync(string allowedOrigin, CancellationTo
             response.Headers["X-Content-Type-Options"] = "nosniff";
             if (allowed) {
                 response.Headers["Access-Control-Allow-Origin"] = allowedOrigin;
-                response.Headers["Access-Control-Allow-Methods"] = "GET, OPTIONS";
+                response.Headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
                 response.Headers["Access-Control-Allow-Headers"] = "Content-Type";
                 response.Headers["Access-Control-Allow-Private-Network"] = "true";
             }
@@ -163,26 +163,63 @@ static async Task RunLocalHealthServerAsync(string allowedOrigin, CancellationTo
                 response.Close();
                 continue;
             }
+            if (request.HttpMethod == "POST" && request.Url?.AbsolutePath == "/terminal-test") {
+                if (!allowed) {
+                    response.StatusCode = 403;
+                    response.Close();
+                    continue;
+                }
+                using var document = await JsonDocument.ParseAsync(request.InputStream);
+                var root = document.RootElement;
+                var host = root.TryGetProperty("host", out var hostElement) ? hostElement.GetString() : null;
+                var port = root.TryGetProperty("port", out var portElement) && portElement.TryGetInt32(out var parsedPort) ? parsedPort : 0;
+                if (host is null || !IPAddress.TryParse(host, out var address) ||
+                    !IsPrivateTerminalAddress(host) || port < 1 || port > 65535) {
+                    await WriteLocalJsonAsync(response, 400, new { ok = false, code = "INVALID_TERMINAL_ADDRESS", message = "IP خصوصی یا شماره پورت معتبر نیست." });
+                    continue;
+                }
+                var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+                try {
+                    using var tcp = new TcpClient(address.AddressFamily);
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                    await tcp.ConnectAsync(address, port, timeout.Token);
+                    stopwatch.Stop();
+                    await WriteLocalJsonAsync(response, 200, new {
+                        ok = true, test = "tcp_connect", host, port,
+                        latencyMs = stopwatch.ElapsedMilliseconds,
+                        message = "اتصال TCP به IP و پورت برقرار شد. این تست فرمانی به پروتکل پرداخت نمی‌فرستد."
+                    });
+                } catch (OperationCanceledException) {
+                    await WriteLocalJsonAsync(response, 504, new { ok = false, code = "TCP_CONNECT_TIMEOUT", host, port, message = "در مهلت ۳ ثانیه اتصال TCP برقرار نشد." });
+                } catch (SocketException ex) {
+                    await WriteLocalJsonAsync(response, 502, new { ok = false, code = "TCP_CONNECT_FAILED", host, port, socketError = ex.SocketErrorCode.ToString(), message = "اتصال TCP برقرار نشد: " + Safe(ex.Message) });
+                }
+                continue;
+            }
             if (request.HttpMethod != "GET" || request.Url?.AbsolutePath != "/health") {
                 response.StatusCode = 404;
                 response.Close();
                 continue;
             }
-            var body = JsonSerializer.SerializeToUtf8Bytes(new {
+            await WriteLocalJsonAsync(response, 200, new {
                 ok = true,
                 service = "3food-terminal-agent",
                 version = Version
             });
-            response.StatusCode = 200;
-            response.ContentType = "application/json; charset=utf-8";
-            response.ContentLength64 = body.Length;
-            await response.OutputStream.WriteAsync(body);
-            response.Close();
         } catch (Exception ex) {
             Console.Error.WriteLine("Local health request failed: " + Safe(ex.Message));
             try { context.Response.Abort(); } catch { }
         }
     }
+}
+
+static async Task WriteLocalJsonAsync(HttpListenerResponse response, int statusCode, object value) {
+    var body = JsonSerializer.SerializeToUtf8Bytes(value);
+    response.StatusCode = statusCode;
+    response.ContentType = "application/json; charset=utf-8";
+    response.ContentLength64 = body.Length;
+    await response.OutputStream.WriteAsync(body);
+    response.Close();
 }
 
 static bool IsPrivateTerminalAddress(string host) {
