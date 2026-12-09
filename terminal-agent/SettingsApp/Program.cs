@@ -68,58 +68,130 @@ internal sealed class SettingsForm : Form
 
     private void BuildLayout()
     {
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(18), ColumnCount = 1, RowCount = 6, AutoScroll = true };
+        var ink = Color.FromArgb(25, 38, 58);
+        var accent = Color.FromArgb(0, 150, 136);
+        var canvas = Color.FromArgb(242, 245, 249);
+        BackColor = canvas;
+        ForeColor = ink;
+        Width = 900;
+        Height = 820;
+        MinimumSize = new Size(760, 680);
+        Font = new Font("Segoe UI", 9.5f);
+
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(22), ColumnCount = 1, RowCount = 2, BackColor = canvas, AutoScroll = true };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 104));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(root);
 
-        var heading = new Label { Text = "راه‌اندازی ابزار کارتخوان پرشیا کدر", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Padding = new Padding(0, 0, 0, 12) };
-        root.Controls.Add(heading);
+        var hero = new Panel { Dock = DockStyle.Fill, BackColor = ink, Padding = new Padding(22), Margin = new Padding(0, 0, 0, 16) };
+        hero.Controls.Add(new Label { Text = "پرشیا کدر  |  مدیریت کارتخوان", AutoSize = true, ForeColor = Color.White, Font = new Font("Segoe UI", 17, FontStyle.Bold), Location = new Point(18, 14) });
+        hero.Controls.Add(new Label { Text = "پیکربندی امن، بررسی ارتباط و مدیریت سرویس پایانه", AutoSize = true, ForeColor = Color.FromArgb(195, 210, 224), Font = new Font("Segoe UI", 9.5f), Location = new Point(20, 54) });
+        root.Controls.Add(hero, 0, 0);
 
-        var serverGroup = new GroupBox { Text = "۱. اتصال به سرور تجاری پرشیا کدر", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(12) };
+        var contentPanel = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = canvas, Padding = new Padding(0) };
+        root.Controls.Add(contentPanel, 0, 1);
+
+        StyleInput(_server);
+        StyleInput(_token);
+        StyleInput(_host);
+        StyleInput(_port);
+        _sdkOutput.BackColor = Color.FromArgb(248, 250, 252);
+        _sdkOutput.ForeColor = ink;
+        _sdkOutput.BorderStyle = BorderStyle.FixedSingle;
+
+        var serverGroup = CreateCard("01  اتصال به سرور", "نشانی سرویس و کلید اختصاصی Agent");
         var serverGrid = Grid();
         AddField(serverGrid, "آدرس سرور (HTTPS)", _server);
         AddField(serverGrid, "کلید اتصال Agent", _token);
-        var serverButtons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
+        var serverButtons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(0, 8, 0, 0) };
+        StyleButton(_save, accent, Color.White);
+        StyleButton(_testServer, Color.FromArgb(225, 235, 243), ink);
         serverButtons.Controls.AddRange([_save, _testServer]);
         serverGrid.Controls.Add(serverButtons, 1, 2);
-        serverGroup.Controls.Add(serverGrid);
-        root.Controls.Add(serverGroup);
+        ((TableLayoutPanel)serverGroup.Tag!).Controls.Add(serverGrid, 0, 1);
+        contentPanel.Controls.Add(serverGroup);
 
-        var terminalGroup = new GroupBox { Text = "۲. اطلاعات شبکه کارتخوان (برای تست اتصال)", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(12) };
+        var terminalGroup = CreateCard("02  شبکه کارتخوان", "تنظیمات محلی برای بررسی دسترسی شبکه");
         var terminalGrid = Grid();
-        AddField(terminalGrid, "IP کارتخوان", _host);
-        AddField(terminalGrid, "پورت کارتخوان", _port);
+        AddField(terminalGrid, "نشانی IP کارتخوان", _host);
+        AddField(terminalGrid, "پورت ارتباطی", _port);
+        StyleButton(_testTerminal, accent, Color.White);
         terminalGrid.Controls.Add(_testTerminal, 1, 2);
-        var note = new Label { Text = "پورت ۱۱۹۷ فقط مقدار اولیه است؛ پورت صحیح را از شرکت پرداخت یا تنظیمات دستگاه بگیرید. این تست فقط اتصال TCP را بررسی می‌کند و فرمان بانکی/پرداخت نمی‌فرستد.", AutoSize = true, MaximumSize = new Size(520, 0), ForeColor = Color.DarkSlateGray };
+        var note = new Label { Text = "توجه: پورت ۱۱۹۷ صرفاً مقدار اولیه است. پورت صحیح را از شرکت پرداخت یا تنظیمات دستگاه دریافت کنید. این بررسی فقط اتصال TCP را می‌سنجد و هیچ فرمان پرداختی ارسال نمی‌کند.", AutoSize = true, MaximumSize = new Size(740, 0), ForeColor = Color.FromArgb(92, 108, 124), Padding = new Padding(4, 10, 4, 4) };
         terminalGrid.Controls.Add(note, 0, 3);
         terminalGrid.SetColumnSpan(note, 2);
-        terminalGroup.Controls.Add(terminalGrid);
-        root.Controls.Add(terminalGroup);
+        ((TableLayoutPanel)terminalGroup.Tag!).Controls.Add(terminalGrid, 0, 1);
+        contentPanel.Controls.Add(terminalGroup);
 
-        var sdkGroup = new GroupBox { Text = "۳. بررسی SDK رسمی SSP1126 (بدون تراکنش)", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10) };
+        var sdkGroup = CreateCard("03  ابزارهای SDK", "بررسی کتابخانه رسمی SSP1126 و تست ارتباط؛ بدون تراکنش مالی");
         var sdkLayout = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 3 };
         var sdkActions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
+        StyleButton(_inspectSdk, Color.FromArgb(225, 235, 243), ink);
+        StyleButton(_testSdkConnection, accent, Color.White);
         sdkActions.Controls.AddRange([_inspectSdk, _testSdkConnection]);
         sdkLayout.Controls.Add(sdkActions, 0, 0);
+        _sdkOutput.Margin = new Padding(3, 10, 3, 8);
         sdkLayout.Controls.Add(_sdkOutput, 0, 1);
         var reportButtons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
+        StyleButton(_copySdk, Color.FromArgb(225, 235, 243), ink);
+        StyleButton(_saveSdk, Color.FromArgb(225, 235, 243), ink);
         reportButtons.Controls.AddRange([_copySdk, _saveSdk]);
         sdkLayout.Controls.Add(reportButtons, 0, 2);
-        sdkGroup.Controls.Add(sdkLayout);
-        root.Controls.Add(sdkGroup);
+        ((TableLayoutPanel)sdkGroup.Tag!).Controls.Add(sdkLayout, 0, 1);
+        contentPanel.Controls.Add(sdkGroup);
 
-        var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(0, 12, 0, 8) };
-        actions.Controls.AddRange([_start, _stop]);
-        root.Controls.Add(actions);
-        _status.Dock = DockStyle.Fill;
-        _status.TextAlign = ContentAlignment.TopRight;
-        _status.Padding = new Padding(4, 8, 4, 4);
-        root.Controls.Add(_status);
+        var footer = new Panel { Width = 810, Height = 104, BackColor = Color.White, Padding = new Padding(14), Margin = new Padding(0, 4, 0, 0) };
+        var actionRow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.RightToLeft };
+        StyleButton(_start, accent, Color.White);
+        StyleButton(_stop, Color.FromArgb(253, 232, 232), Color.FromArgb(160, 45, 45));
+        _start.Width = 150;
+        _stop.Width = 130;
+        actionRow.Controls.AddRange([_start, _stop]);
+        footer.Controls.Add(actionRow);
+        _status.Dock = DockStyle.Bottom;
+        _status.Height = 36;
+        _status.TextAlign = ContentAlignment.MiddleRight;
+        _status.ForeColor = Color.FromArgb(75, 91, 108);
+        _status.Padding = new Padding(4, 5, 4, 2);
+        footer.Controls.Add(_status);
+        contentPanel.Controls.Add(footer);
+    }
+
+    private static void StyleInput(Control input)
+    {
+        input.Font = new Font("Segoe UI", 10);
+        input.BackColor = Color.White;
+        input.ForeColor = Color.FromArgb(25, 38, 58);
+        input.Margin = new Padding(4, 7, 4, 7);
+        if (input is TextBox textBox) textBox.BorderStyle = BorderStyle.FixedSingle;
+        if (input is TextBox || input is NumericUpDown) input.Height = 34;
+    }
+
+    private static void StyleButton(Button button, Color background, Color foreground)
+    {
+        button.AutoSize = false;
+        button.Height = 38;
+        button.MinimumSize = new Size(112, 38);
+        button.Padding = new Padding(12, 4, 12, 4);
+        button.Margin = new Padding(5, 6, 5, 6);
+        button.FlatStyle = FlatStyle.Flat;
+        button.FlatAppearance.BorderSize = 0;
+        button.BackColor = background;
+        button.ForeColor = foreground;
+        button.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+        button.Cursor = Cursors.Hand;
+    }
+
+    private static GroupBox CreateCard(string heading, string description)
+    {
+        var card = new GroupBox { Text = heading, Width = 810, AutoSize = true, Padding = new Padding(16, 18, 16, 14), Margin = new Padding(0, 0, 0, 14), BackColor = Color.White, ForeColor = Color.FromArgb(25, 38, 58), Font = new Font("Segoe UI", 10, FontStyle.Bold) };
+        var inner = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 2, BackColor = Color.White, Padding = new Padding(4) };
+        inner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        inner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        inner.Controls.Add(new Label { Text = description, AutoSize = true, ForeColor = Color.FromArgb(105, 120, 136), Font = new Font("Segoe UI", 8.5f), Padding = new Padding(3, 0, 3, 8) }, 0, 0);
+        card.Controls.Add(inner);
+        card.Tag = inner;
+        return card;
     }
 
     private static TableLayoutPanel Grid()
