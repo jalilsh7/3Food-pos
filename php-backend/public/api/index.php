@@ -59,10 +59,12 @@ if ($method === 'GET' && $path === '/pwa/manifest') {
             $logoMime = $logoInfo['mime'];
         }
     }
+    $iconSize192 = extension_loaded('gd') ? '192x192' : 'any';
+    $iconSize512 = extension_loaded('gd') ? '512x512' : 'any';
     $icons = $hasUploadedLogo
         ? [
-            ['src' => '/api/v1/pwa/icon?size=192', 'sizes' => 'any', 'type' => $logoMime, 'purpose' => 'any'],
-            ['src' => '/api/v1/pwa/icon?size=512', 'sizes' => 'any', 'type' => $logoMime, 'purpose' => 'any'],
+            ['src' => '/api/v1/pwa/icon?size=192', 'sizes' => $iconSize192, 'type' => $logoMime, 'purpose' => 'any maskable'],
+            ['src' => '/api/v1/pwa/icon?size=512', 'sizes' => $iconSize512, 'type' => $logoMime, 'purpose' => 'any maskable'],
           ]
         : [
             ['src' => '/icons/3food-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
