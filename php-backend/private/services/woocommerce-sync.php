@@ -22,6 +22,7 @@ function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId, ?string $m
         $syncSettings=is_string($syncSettingsRaw)?json_decode($syncSettingsRaw,true):[];
         if(!is_array($syncSettings))$syncSettings=[];
         $syncDirection=$manualDirection ?? (in_array(($syncSettings['direction']??'both'),['woo_to_pos','pos_to_woo','both'],true)?$syncSettings['direction']:'both');
+        $priceSource=in_array(($syncSettings['priceSource']??'pos'),['pos','woocommerce'],true)?$syncSettings['priceSource']:'pos';
         $allowPush=$syncDirection!=='woo_to_pos'; $allowPull=$syncDirection!=='pos_to_woo';
         $forceManualDirection=$manualDirection!==null;
         $syncFields=array_values(array_intersect((array)($syncSettings['syncFields']??['name','price']),['name','price']));
@@ -47,6 +48,19 @@ function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId, ?string $m
             $fields=$variationId>0?array_values(array_intersect(['price'],$syncFields)):(($remote['type']??'')==='simple'?$syncFields:array_values(array_intersect(['name'],$syncFields)));
             $remotePatch=[]; $localChanged=false; $catalogPull=[];
             foreach($fields as $field){
+                if($field==='price'){
+                    if($priceSource==='pos'){
+                        if(abs((float)$posPrice-(float)$remotePrice)>0.00001) $remotePatch['regular_price']=$posPrice;
+                        $base['price']=$posPrice; $base['wooPrice']=$posPrice; unset($conflicts['price']);
+                    } else {
+                        if(is_numeric($remotePrice) && abs((float)$posPrice-(float)$remotePrice)>0.00001){
+                            $numeric=(int)round((float)$remotePrice); $p['price']=max(0,$numeric); $posPrice=(string)$p['price'];
+                            $catalogPull['price']=$p['price']; $base['price']=$posPrice; $base['wooPrice']=$remotePrice; $localChanged=true;
+                        }
+                        unset($conflicts['price']);
+                    }
+                    continue;
+                }
                 if($forceManualDirection){
                     if($manualDirection==='pos_to_woo'){
                         if($field==='name' && $variationId===0 && ($remote['type']??'')==='simple') $remotePatch['name']=$posName;
@@ -87,7 +101,7 @@ function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId, ?string $m
                     $base[$field]=$posValue; $base['woo'.ucfirst($field)]=$wooValue;
                 }
             }
-            if($allowPush&&$remotePatch){
+            if(($allowPush||$priceSource==='pos')&&$remotePatch){
                 if($variationId===0){
                     if(($remote['type']??'')!=='simple') unset($remotePatch['regular_price']);
                 }
@@ -155,4 +169,47 @@ function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId, ?string $m
         threefood_wc_connection_status_auth_failure($pdo,$e,$actorId);
         throw $e;
     }
+}
+
+/** Push authoritative POS prices to mapped WooCommerce products and verify them. */
+function threefood_wc_push_authoritative_prices(PDO $pdo, array $config, int $actorId, ?string $posProductId = null): array {
+    $settingsRaw=$pdo->query("SELECT payload FROM pos_records WHERE resource='system_meta' AND id='woocommerce_sync_settings' LIMIT 1")->fetchColumn();
+    $settings=is_string($settingsRaw)?json_decode($settingsRaw,true):[];
+    $priceSource=is_array($settings)&&in_array(($settings['priceSource']??'pos'),['pos','woocommerce'],true)?$settings['priceSource']:'pos';
+    if($priceSource!=='pos') return ['source'=>$priceSource,'updated'=>0,'failed'=>0,'skipped'=>true,'items'=>[]];
+    $cfg=threefood_wc_read($pdo,(string)($config['app_key']??''));
+    if(empty($cfg['url'])||empty($cfg['key'])||empty($cfg['secret'])) return ['source'=>'pos','updated'=>0,'failed'=>0,'skipped'=>true,'items'=>[]];
+    $links=threefood_wc_links_read($pdo); $updated=0; $failed=0; $items=[];
+    foreach($links as $key=>&$link){
+        $id=(string)($link['posProductId']??'');
+        if($id===''||($posProductId!==null&&$id!==$posProductId)) continue;
+        $stmt=$pdo->prepare("SELECT payload FROM pos_records WHERE resource='products' AND id=? LIMIT 1");
+        $stmt->execute([$id]); $raw=$stmt->fetchColumn();
+        $product=is_string($raw)?json_decode($raw,true):null;
+        if(!is_array($product)) continue;
+        $wcId=(int)($link['woocommerceProductId']??0); $variationId=(int)($link['woocommerceVariationId']??0);
+        if($wcId<1) continue;
+        $endpoint=$variationId>0?'products/'.$wcId.'/variations/'.$variationId:'products/'.$wcId;
+        $price=(string)max(0,(int)($product['price']??0));
+        try {
+            $remote=threefood_wc_request($cfg,'GET',$endpoint);
+            if($variationId===0 && ($remote['type']??'')!=='simple'){
+                $items[]=['posProductId'=>$id,'result'=>'skipped','detail'=>'محصول متغیر باید از طریق اتصال هر متغیر همگام شود.'];
+                continue;
+            }
+            threefood_wc_request($cfg,'PUT',$endpoint,['regular_price'=>$price,'sale_price'=>'']);
+            $verified=threefood_wc_request($cfg,'GET',$endpoint);
+            $actual=(string)($verified['regular_price']??''); $sale=(string)($verified['sale_price']??'');
+            if(abs((float)$actual-(float)$price)>0.00001||$sale!=='') throw new RuntimeException('WooCommerce price verification failed');
+            $link['baseline']['price']=$price; $link['baseline']['wooPrice']=$price;
+            unset($link['conflicts']['price']); $link['lastPriceSyncAt']=gmdate('c');
+            $updated++; $items[]=['posProductId'=>$id,'result'=>'success','price'=>$price];
+        } catch(Throwable $e) {
+            $failed++; $items[]=['posProductId'=>$id,'result'=>'failed','detail'=>$e->getMessage()];
+            error_log('[3Food POS] WooCommerce immediate price sync failed for '.$id.': '.$e->getMessage());
+        }
+    }
+    unset($link);
+    threefood_wc_links_save($pdo,$links,$actorId);
+    return ['source'=>'pos','updated'=>$updated,'failed'=>$failed,'skipped'=>false,'items'=>$items];
 }
