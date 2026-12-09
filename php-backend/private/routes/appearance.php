@@ -16,6 +16,11 @@ if ($method === 'POST' && $path === '/appearance') {
     $mode=(string)($input['mode']??''); $font=(string)($input['fontFamily']??'');
     $fontSize=filter_var($input['fontSize']??null,FILTER_VALIDATE_INT); $cardRadius=filter_var($input['cardRadius']??null,FILTER_VALIDATE_INT);
     $buttonRadius=filter_var($input['buttonRadius']??null,FILTER_VALIDATE_INT); $logoUrl=$input['logoUrl']??null; $fontUrl=$input['fontUrl']??null; $fontName=$input['fontName']??null;
+    // Older clients / saved rows may represent unset optional uploads as empty strings.
+    // Normalize them before validation so changing only the theme never fails on stale blanks.
+    if ($logoUrl === '') $logoUrl = null;
+    if ($fontUrl === '') $fontUrl = null;
+    if ($fontName === '') $fontName = null;
     if ($brandName===''||mb_strlen($brandName,'UTF-8')>80||!preg_match('/^#[0-9a-f]{6}$/D',$primary)||!preg_match('/^#[0-9a-f]{6}$/D',$secondary)||
         !in_array($mode,['light','dark'],true)||$font!=='custom'||
         !($fontUrl===null||(is_string($fontUrl)&&preg_match('#^/uploads/fonts/[a-f0-9]{32}\.(woff|woff2|ttf|otf)$#D',$fontUrl)))||
