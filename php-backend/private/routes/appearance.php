@@ -18,9 +18,10 @@ if ($method === 'POST' && $path === '/appearance') {
     $buttonRadius=filter_var($input['buttonRadius']??null,FILTER_VALIDATE_INT); $logoUrl=$input['logoUrl']??null; $fontUrl=$input['fontUrl']??null; $fontName=$input['fontName']??null;
     // Older clients / saved rows may represent unset optional uploads as empty strings.
     // Normalize them before validation so changing only the theme never fails on stale blanks.
-    if ($logoUrl === '') $logoUrl = null;
-    if ($fontUrl === '') $fontUrl = null;
-    if ($fontName === '') $fontName = null;
+    // Invalid legacy upload references are ignored so theme-only updates remain saveable.
+    if (!is_string($logoUrl) || !preg_match('#^/uploads/appearance/[a-f0-9]{32}\\.(png|jpg|webp)$#D', $logoUrl)) $logoUrl = null;
+    if (!is_string($fontUrl) || !preg_match('#^/uploads/fonts/[a-f0-9]{32}\\.(woff|woff2|ttf|otf)$#D', $fontUrl)) { $fontUrl = null; $fontName = null; }
+    if (!is_string($fontName) || mb_strlen($fontName, 'UTF-8') > 120) $fontName = null;
     if ($brandName===''||mb_strlen($brandName,'UTF-8')>80||!preg_match('/^#[0-9a-f]{6}$/D',$primary)||!preg_match('/^#[0-9a-f]{6}$/D',$secondary)||
         !in_array($mode,['light','dark'],true)||
         !($fontUrl===null||(is_string($fontUrl)&&preg_match('#^/uploads/fonts/[a-f0-9]{32}\.(woff|woff2|ttf|otf)$#D',$fontUrl)))||
