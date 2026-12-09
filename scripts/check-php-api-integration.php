@@ -253,12 +253,12 @@ try {
 
 
     $appearanceSettings = [
-        'primary' => '#123456', 'secondary' => '#654321', 'mode' => 'dark',
-        'fontFamily' => 'custom', 'fontUrl' => null, 'fontName' => null, 'fontSize' => 17, 'cardRadius' => 20,
-        'buttonRadius' => 10, 'logoUrl' => null,
+        'primary' => '#ABCDEF', 'secondary' => '#654321', 'mode' => 'dark',
+        'fontFamily' => 'custom', 'fontUrl' => '', 'fontName' => '', 'fontSize' => 17, 'cardRadius' => 20,
+        'buttonRadius' => 10, 'logoUrl' => '',
     ];
     $appearanceSaved = api('POST', '/api/v1/appearance', ['settings' => $appearanceSettings], csrf_headers());
-    check($appearanceSaved['status'] === 200 && ($appearanceSaved['json']['settings']['primary'] ?? '') === '#123456', 'manager can save global appearance');
+    check($appearanceSaved['status'] === 200 && ($appearanceSaved['json']['settings']['primary'] ?? '') === '#ABCDEF' && ($appearanceSaved['json']['settings']['fontUrl'] ?? 'not-null') === null && ($appearanceSaved['json']['settings']['fontName'] ?? 'not-null') === null && ($appearanceSaved['json']['settings']['logoUrl'] ?? 'not-null') === null, 'manager can save global appearance and empty optional uploads normalize to null');
     $appearanceFetched = api('GET', '/api/v1/appearance');
     check(($appearanceFetched['json']['settings']['mode'] ?? '') === 'dark' && ($appearanceFetched['json']['settings']['fontSize'] ?? 0) === 17, 'global appearance persists for public reads');
     $invalidLogo = api('POST', '/api/v1/appearance/logo', ['image' => base64_encode('not-an-image')], csrf_headers());
