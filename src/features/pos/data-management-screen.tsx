@@ -57,7 +57,15 @@ export function DataManagementScreen() {
     }
   }, []);
 
-  useEffect(() => { void loadBulkSummary(); }, [loadBulkSummary]);
+  useEffect(() => {
+    let active = true;
+    void phpApi.getBulkDataSummary().then((result) => {
+      if (active) setBulkSummary(result.items);
+    }).catch((e: unknown) => {
+      if (active) setError(e instanceof Error ? e.message : "دریافت آمار پاک‌سازی انجام نشد");
+    });
+    return () => { active = false; };
+  }, []);
 
   const loadArchive = useCallback(async () => {
     try {
@@ -140,6 +148,16 @@ export function DataManagementScreen() {
   return (
     <div className="space-y-3">
       <PageHeading title="آرشیو و حذف اطلاعات" description="اطلاعات را جداگانه آرشیو و در صورت نیاز بازیابی کنید. فاکتورهای آرشیوشده همچنان در گزارش‌های مالی محاسبه می‌شوند." />
+      <Card className="border-warn/30 space-y-3">
+        <div><h3 className="font-bold">پاک‌سازی گروهی اطلاعات</h3><p className="mt-1 text-xs text-muted">فقط مدیر می‌تواند یک گروه از اطلاعات را یک‌جا پاک کند. قبل از عملیات، پشتیبان کامل دانلود می‌شود و گزارش ممیزی ثبت خواهد شد.</p></div>
+        <label className="block text-xs font-semibold" htmlFor="bulk-data-resource">گروه اطلاعات</label>
+        <select id="bulk-data-resource" value={bulkResource} onChange={(event) => setBulkResource(event.target.value as BulkResource)} disabled={bulkBusy} className="min-h-11 w-full rounded-xl border border-line bg-card px-3 text-sm">
+          {bulkSummary.map((item) => <option key={item.resource} value={item.resource}>{item.label}</option>)}
+        </select>
+        {(() => { const selected = bulkSummary.find((item) => item.resource === bulkResource); return selected ? <div className="rounded-xl bg-surface p-3 text-sm"><p>رکوردهای فعال: <strong>{selected.count.toLocaleString("fa-IR")}</strong></p><p>رکوردهای آرشیو: <strong>{selected.archived.toLocaleString("fa-IR")}</strong></p>{selected.blocked ? <p className="mt-1 text-xs text-warn">قابل پاک‌سازی نیست: {selected.blocked.toLocaleString("fa-IR")} مورد دارای وابستگی مالی/انبار/پرداخت است.</p> : null}</div> : <p className="text-xs text-muted">در حال دریافت آمار...</p>; })()}
+        <Btn tone="chili" disabled={bulkBusy || !bulkSummary.find((item) => item.resource === bulkResource) || !!bulkSummary.find((item) => item.resource === bulkResource)?.blocked || !((bulkSummary.find((item) => item.resource === bulkResource)?.count ?? 0) + (bulkSummary.find((item) => item.resource === bulkResource)?.archived ?? 0))} onClick={() => void clearSelectedResource()}><Trash2 size={15}/> {bulkBusy ? "در حال پاک‌سازی..." : "پاک‌سازی کامل این گروه"}</Btn>
+        <p className="text-[11px] text-muted">سوابق ممیزی، کاربران، تنظیمات امنیتی و سوابق مالیِ دارای وابستگی حذف نمی‌شوند. برای سفارش‌های دارای دفتر مالی/انبار یا تراکنش کارتخوان، پاک‌سازی مسدود است.</p>
+      </Card>
       <Card className="border-warn/30">
         <p className="text-sm font-semibold">حذف دائمی با احتیاط</p>
         <p className="mt-1 text-xs text-muted">پیش از حذف دائمی، نسخه پشتیبان کامل دانلود می‌شود. حذف فاکتورهایی که سابقه انبار، امتیاز، تخفیف یا پرداخت پایانه دارند برای حفظ صحت سوابق مالی مسدود است.</p>
