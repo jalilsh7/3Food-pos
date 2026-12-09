@@ -1996,3 +1996,127 @@ body::before {
     transform: translate(0, -50%);
   }
 }
+
+
+/* Mobile repair: keep the navigation rail visible and usable below desktop width. */
+@media (max-width: 1023px) {
+  .pos-app .pos-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+  .pos-app .pos-nav {
+    display: block !important;
+    position: relative;
+    inset: auto;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    max-height: none;
+    margin: 0;
+    padding: 0.45rem;
+    overflow: hidden;
+    border: 1px solid var(--color-line);
+    border-radius: 0.9rem;
+    background: var(--color-surface);
+    z-index: 5;
+  }
+  .pos-app .pos-nav > div:first-child {
+    display: flex !important;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0.4rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 0.1rem 0 0.2rem;
+    overflow-x: auto !important;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-inline: contain;
+  }
+  .pos-app .pos-nav-item {
+    position: relative;
+    display: inline-flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    width: auto;
+    min-width: 4.2rem;
+    min-height: 3.8rem;
+    height: auto;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 0.75rem;
+    white-space: nowrap;
+  }
+  .pos-app .pos-nav-icon {
+    width: 2rem;
+    height: 2rem;
+    flex: 0 0 2rem;
+  }
+  .pos-app .pos-nav-tooltip {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: auto;
+    max-width: 6rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: inherit;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.35;
+    opacity: 1 !important;
+    visibility: visible !important;
+    transform: none !important;
+    white-space: nowrap;
+  }
+  .pos-app .pos-nav-tooltip::before { display: none; }
+  .pos-app .pos-nav-item.is-active::before,
+  .pos-app .pos-nav-item.is-active::after { display: none !important; }
+  .pos-app .pos-nav > div:last-child { display: none !important; }
+}
+@media (max-width: 420px) {
+  .pos-app .pos-nav { padding: 0.35rem; }
+  .pos-app .pos-nav-item { min-width: 3.8rem; padding-inline: 0.35rem; }
+  .pos-app .pos-nav-tooltip { font-size: 0.64rem; }
+}
+
+/* Mobile login: center the form without a forced minimum width or viewport overflow. */
+.pos-auth-shell {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+.pos-auth-frame {
+  box-sizing: border-box;
+  width: min(100%, 28rem);
+  min-width: 0;
+  margin-inline: auto;
+}
+.pos-auth-card {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .pos-auth-shell {
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    place-items: center;
+  }
+  .pos-auth-frame { width: 100%; max-width: 26rem; }
+  .pos-auth-card { padding: clamp(1.1rem, 5vw, 1.5rem); }
+  .pos-auth-card form { width: 100%; min-width: 0 !important; }
+  .pos-auth-card input { width: 100%; min-width: 0; }
+}
