@@ -17,10 +17,11 @@ export const APPEARANCE_PRESETS = [
 type AppearanceContextValue={settings:AppearanceSettings;update:(patch:Partial<AppearanceSettings>)=>void;save:()=>Promise<void>;reset:()=>Promise<void>;uploadLogo:(file:File)=>Promise<void>;uploadFont:(file:File)=>Promise<void>;loading:boolean};
 const AppearanceContext=createContext<AppearanceContextValue|null>(null);
 function safeColor(value:string,fallback:string){return /^#[0-9a-f]{6}$/i.test(value)?value:fallback;}
+function readableInk(hex:string){const value=safeColor(hex,"#174b3f").slice(1);const channels=[0,2,4].map(i=>parseInt(value.slice(i,i+2),16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);const luminance=0.2126*channels[0]+0.7152*channels[1]+0.0722*channels[2];return luminance>0.179?"#17251d":"#ffffff";}
 function applyAppearance(s:AppearanceSettings){
  const root=document.documentElement,dark=s.mode==="dark";
  const brand=(s.brandName||"صندوق فروشگاهی").trim()||"صندوق فروشگاهی";
- document.title="3Food POS";
+ document.title=brand==="صندوق فروشگاهی"?"3Food POS":`${brand} | 3Food POS`;
  const icon=document.querySelector<HTMLLinkElement>('link[rel="icon"]');
  if(icon&&s.logoUrl){icon.removeAttribute("type");icon.href=s.logoUrl;}
  else if(icon){icon.type="image/svg+xml";icon.href="/icons/3food-pwa.svg";}
@@ -29,10 +30,10 @@ function applyAppearance(s:AppearanceSettings){
  root.style.colorScheme=dark?"dark":"light";
  const fonts=s.fontUrl?'"PosCustomFont", "B Yekan", "BYekan", Tahoma, sans-serif':'"B Yekan", "BYekan", Tahoma, sans-serif';
  if(s.fontUrl){let style=document.getElementById("pos-custom-font-face") as HTMLStyleElement|null;if(!style){style=document.createElement("style");style.id="pos-custom-font-face";document.head.appendChild(style);}style.textContent=`@font-face{font-family:"PosCustomFont";src:url("${s.fontUrl}") format("${s.fontUrl.endsWith(".woff2")?"woff2":s.fontUrl.endsWith(".woff")?"woff":s.fontUrl.endsWith(".otf")?"opentype":"truetype"}");font-style:normal;font-weight:100 1000;font-display:swap;}`;}else{document.getElementById("pos-custom-font-face")?.remove();}
- root.style.setProperty("--color-chili",safeColor(s.primary,DEFAULT_APPEARANCE.primary));root.style.setProperty("--color-leaf",resolvedSecondary);
+ root.style.setProperty("--color-chili",safeColor(s.primary,DEFAULT_APPEARANCE.primary));root.style.setProperty("--color-chili-ink",readableInk(s.primary));root.style.setProperty("--color-leaf",resolvedSecondary);
  root.style.setProperty("--color-bg",dark?"#111a16":"#f7f9f8");root.style.setProperty("--color-surface",dark?"#1b2821":"#ffffff");root.style.setProperty("--color-ink",dark?"#f0f6f1":"#182522");
  root.style.setProperty("--color-muted",dark?"#b2c2b7":"#71807b");root.style.setProperty("--color-line",dark?"#52685a":"#e7edeb");root.style.setProperty("--color-price",dark?"#86efac":safeColor(s.primary,DEFAULT_APPEARANCE.primary));
- root.style.setProperty("--color-leaf-ink",dark?"#14362e":"#f0fdfa");root.style.setProperty("--color-warn",dark?"#fdba74":"#9a3412");root.style.setProperty("--color-warn-bg",dark?"#3b2a1f":"#fff1e6");
+ root.style.setProperty("--color-leaf-ink",readableInk(resolvedSecondary));root.style.setProperty("--color-warn",dark?"#fdba74":"#9a3412");root.style.setProperty("--color-warn-bg",dark?"#3b2a1f":"#fff1e6");
  root.style.setProperty("--color-overlay",dark?"rgb(0 0 0 / 0.64)":"rgb(23 37 29 / 0.42)");root.style.setProperty("--shadow-card",dark?"0 14px 36px rgb(0 0 0 / 0.22)":"0 2px 12px rgb(22 48 41 / 0.045), 0 1px 2px rgb(22 48 41 / 0.035)");
  root.style.setProperty("--radius-card",`${Math.min(28,Math.max(8,s.cardRadius))}px`);root.style.setProperty("--radius-2xl",`${Math.min(28,Math.max(8,s.cardRadius))}px`);
  root.style.setProperty("--radius-xl",`${Math.min(24,Math.max(6,s.buttonRadius))}px`);root.style.setProperty("--font-sans",fonts);
