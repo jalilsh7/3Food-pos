@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Archive, ChefHat, ClipboardList, LayoutDashboard, MessageSquare,
+  ChefHat, ClipboardList, LayoutDashboard, MessageSquare,
   Settings as SettingsIcon, ShoppingBag, Users, UtensilsCrossed, Warehouse, LogOut, MoreHorizontal,
 } from "lucide-react";
 import { Btn, Card, Empty, Field, PageHeading, inputCls } from "./bits";
@@ -24,7 +24,6 @@ import { CustomersScreen } from "./customers-screen";
 import { ReportsScreen } from "./reports-screen";
 import { DashboardScreen } from "./dashboard-screen";
 import { SettingsScreen } from "./settings-screen";
-import { DataManagementScreen } from "./data-management-screen";
 import { WooCommerceReportsScreen } from "./woocommerce-reports-screen";
 import { hydratePosFromServer, resetPosForRole, type ExpenseCategory, type ServerBootstrap } from "./pos-data";
 import { readPosAlertPreferences, playPosAlert, emitPosAlert, showPosNotification, type PosAlertEvent } from "@/lib/pos/alerts";
@@ -91,7 +90,7 @@ async function deleteCentralRecord(resource: string, id: string, commit: () => v
 
 const INITIAL_RENDER_TIME = Date.now();
 
-type View = "dashboard" | "pos" | "orders" | "menu" | "stock" | "customers" | "reports" | "site-reports" | "expenses" | "sms" | "users" | "settings" | "data-management";
+type View = "dashboard" | "pos" | "orders" | "menu" | "stock" | "customers" | "reports" | "site-reports" | "expenses" | "sms" | "users" | "settings";
 
 const NAV: { id: View; label: string; icon: typeof ShoppingBag; roles: Role[] }[] = [
   { id: "dashboard", label: "داشبورد مدیریت", icon: LayoutDashboard, roles: ["manager"] },
@@ -107,7 +106,6 @@ const NAV: { id: View; label: string; icon: typeof ShoppingBag; roles: Role[] }[
   { id: "sms", label: "پیامک", icon: MessageSquare, roles: ["manager"] },
   { id: "users", label: "کاربران", icon: Users, roles: ["manager"] },
   { id: "settings", label: "تنظیمات", icon: SettingsIcon, roles: ["manager"] },
-  { id: "data-management", label: "مدیریت و پاک‌سازی داده‌ها", icon: Archive, roles: ["manager"] },
 ];
 
 const EVENT_LABEL: Record<SmsEvent, string> = {
@@ -366,7 +364,6 @@ function PosWorkspace({ userId, allowed, view, setView, role, sessionError, dash
         {current === "sms" ? <SmsScreen sendRaw={sendRaw} saveCentralRecord={saveCentralRecord} /> : null}
         {current === "users" ? <UsersScreen /> : null}
         {current === "settings" ? <SettingsScreen userId={userId} saveRecord={saveCentralRecord} /> : null}
-        {current === "data-management" ? <DataManagementScreen /> : null}
       </main>
       <nav className="pos-mobile-nav" aria-label="منوی موبایل">
         {mobilePrimary.map((item) => {
