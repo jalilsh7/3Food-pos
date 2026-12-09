@@ -24,5 +24,8 @@ test("legacy data is only read by the explicit one-time migration helper", () =>
   assert.ok(posData.includes('window.localStorage.getItem("grillcash-v1")'));
   assert.ok(posData.includes("export function readLegacyBrowserPosState"));
   assert.ok(posData.includes('smsUser: "",\n        smsKey: "",\n        smsFrom: "",'));
-  assert.ok(!app.includes("window.localStorage"));
+  assert.ok(!app.includes('window.localStorage.getItem("grillcash-v1")'));
+  assert.ok(app.includes('`3food:dashboard-numbers-visible:${user.id}`'));
+  assert.ok(app.includes("window.localStorage.getItem"));
+  assert.ok(app.includes("window.localStorage.setItem"));
 });
