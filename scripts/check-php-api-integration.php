@@ -254,7 +254,8 @@ try {
 
     $appearanceSettings = [
         'primary' => '#ABCDEF', 'secondary' => '#654321', 'mode' => 'dark',
-        'fontFamily' => 'custom', 'fontUrl' => '', 'fontName' => '', 'fontSize' => 17, 'cardRadius' => 20,
+        // fontFamily is not user-editable; tolerate legacy values and persist the canonical family.
+        'fontFamily' => 'system', 'fontUrl' => '', 'fontName' => '', 'fontSize' => 17, 'cardRadius' => 20,
         'buttonRadius' => 10, 'logoUrl' => '',
     ];
     $appearanceSaved = api('POST', '/api/v1/appearance', ['settings' => $appearanceSettings], csrf_headers());
