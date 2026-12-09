@@ -2,57 +2,60 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Collections.Generic;
 
 internal static class Program {
-    private static string driversDirectory = AppDomain.CurrentDomain.BaseDirectory;
+    private static readonly string BaseDirectory = AppDomain.CurrentDomain.BaseDirectory;
 
     private static int Main(string[] args) {
-        Console.WriteLine("SSP1126_INSPECT_BUILD=2026-12-08-r2");
-        Console.WriteLine("BRIDGE_BASE_DIRECTORY: " + driversDirectory);
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
+        Console.WriteLine("SSP1126_INSPECT_BUILD=2026-12-09-r3");
+        Console.WriteLine("BRIDGE_BASE_DIRECTORY: " + BaseDirectory);
         if (args.Length != 1 || !String.Equals(args[0], "inspect", StringComparison.OrdinalIgnoreCase)) {
-            Console.WriteLine("این ابزار فعلاً فقط برای بررسی غیرمالی SDK است.");
+            Console.WriteLine("این ابزار فقط سطح API کتابخانه را بررسی می‌کند.");
             Console.WriteLine("Usage: Ssp1126Bridge.exe inspect");
-            Console.WriteLine("هیچ فرمان خرید یا تراکنش بانکی اجرا نمی‌شود.");
+            Console.WriteLine("هیچ اتصال به کارتخوان و هیچ فرمان بانکی/پرداختی اجرا نمی‌شود.");
             return 2;
         }
 
-        var sdkPath = Path.Combine(driversDirectory, "SSP1126.PcPos.dll");
+        AppDomain.CurrentDomain.AssemblyResolve += ResolveDependency;
+        var sdkPath = Path.Combine(BaseDirectory, "SSP1126.PcPos.dll");
         if (!File.Exists(sdkPath)) {
-            Console.Error.WriteLine("SSP1126.PcPos.dll در همین پوشه پیدا نشد.");
+            Console.Error.WriteLine("SSP1126.PcPos.dll در پوشه drivers پیدا نشد: " + sdkPath);
             return 3;
         }
 
-        AppDomain.CurrentDomain.AssemblyResolve += ResolveDependency;
         try {
             var sdk = Assembly.LoadFrom(sdkPath);
-            Console.WriteLine("ASSEMBLY: " + sdk.FullName);
+            PrintAssembly(sdk, "SSP1126 SDK");
+            foreach (var reference in sdk.GetReferencedAssemblies().OrderBy(a => a.Name))
+                Console.WriteLine("REFERENCE: " + reference.FullName);
+
             Type[] types;
             try { types = sdk.GetExportedTypes(); }
             catch (ReflectionTypeLoadException ex) {
-                types = ex.Types.Where(t => t != null && t.IsPublic).ToArray();
-                foreach (var loaderError in ex.LoaderExceptions.Where(e => e != null))
-                    Console.WriteLine("LOAD_WARNING: " + Safe(loaderError.Message));
+                types = ex.Types.Where(t => t != null && (t.IsPublic || t.IsNestedPublic)).ToArray();
+                foreach (var error in ex.LoaderExceptions.Where(e => e != null))
+                    Console.WriteLine("LOAD_WARNING: " + Safe(error.GetType().FullName + ": " + error.Message));
             }
 
-            foreach (var type in types.Where(t =>
-                t.FullName.IndexOf("PcPosFactory", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                t.FullName.IndexOf("PosResult", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                t.FullName.EndsWith(".IPcPos", StringComparison.OrdinalIgnoreCase))) {
-                Console.WriteLine();
-                Console.WriteLine("TYPE: " + type.FullName + " [" + (type.IsInterface ? "interface" : "class") + "]");
-                foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
-                    .OrderBy(m => m.Name)) {
-                    var parameters = String.Join(", ", method.GetParameters().Select(p =>
-                        (p.ParameterType.IsByRef ? p.ParameterType.GetElementType().FullName + "&" : p.ParameterType.FullName)
-                        + " " + p.Name + (p.IsOptional ? " [optional]" : "")));
-                    Console.WriteLine("METHOD: " + method.ReturnType.FullName + " " + method.Name + "(" + parameters + ")");
-                }
-                foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
-                    .OrderBy(p => p.Name))
-                    Console.WriteLine("PROPERTY: " + property.PropertyType.FullName + " " + property.Name);
-            }
             Console.WriteLine();
-            Console.WriteLine("INSPECTION_ONLY: no terminal connection and no payment command was sent.");
+            Console.WriteLine("EXPORTED_TYPE_COUNT: " + types.Length);
+            foreach (var type in types.OrderBy(t => t.FullName)) PrintType(type);
+
+            var loggerPath = Path.Combine(BaseDirectory, "Sep.Logger.dll");
+            if (File.Exists(loggerPath)) {
+                Console.WriteLine();
+                PrintAssembly(Assembly.ReflectionOnlyLoadFrom(loggerPath), "SEP Logger dependency");
+            } else {
+                Console.WriteLine();
+                Console.WriteLine("OPTIONAL_DEPENDENCY_MISSING: Sep.Logger.dll (اگر SDK به آن نیاز داشته باشد، کنار Bridge قرار دهید)");
+            }
+
+            Console.WriteLine();
+            Console.WriteLine("INSPECTION_ONLY: no COM activation, no terminal connection, no protocol frame and no payment command was sent.");
+            Console.WriteLine("NEXT_STEP: share the complete output with the integration developer; vendor DLLs themselves are not copied into this report.");
             return 0;
         } catch (Exception ex) {
             Console.Error.WriteLine("SDK_INSPECTION_FAILED: " + Safe(ex.ToString()));
@@ -60,13 +63,89 @@ internal static class Program {
         }
     }
 
+    private static void PrintAssembly(Assembly assembly, string label) {
+        Console.WriteLine();
+        Console.WriteLine("=== " + label + " ===");
+        Console.WriteLine("ASSEMBLY: " + assembly.FullName);
+        Console.WriteLine("LOCATION: " + Safe(assembly.Location));
+        var guid = assembly.GetCustomAttributes(typeof(GuidAttribute), false).Cast<GuidAttribute>().FirstOrDefault();
+        if (guid != null) Console.WriteLine("ASSEMBLY_GUID: " + guid.Value);
+        Console.WriteLine("IMAGE_RUNTIME: " + assembly.ImageRuntimeVersion);
+        Console.WriteLine("GLOBAL_CACHE: " + assembly.GlobalAssemblyCache);
+    }
+
+    private static void PrintType(Type type) {
+        Console.WriteLine();
+        Console.WriteLine("TYPE: " + type.FullName);
+        Console.WriteLine("KIND: " + (type.IsInterface ? "interface" : type.IsEnum ? "enum" : type.IsValueType ? "struct" : type.IsAbstract ? "abstract-class" : "class"));
+        Console.WriteLine("VISIBILITY: " + (type.IsPublic || type.IsNestedPublic ? "public" : "non-public"));
+        Console.WriteLine("BASE: " + (type.BaseType == null ? "(none)" : TypeName(type.BaseType)));
+        Console.WriteLine("INTERFACES: " + String.Join(", ", type.GetInterfaces().Select(TypeName).OrderBy(x => x)));
+        PrintAttribute<GuidAttribute>(type, "GUID");
+        PrintAttribute<ProgIdAttribute>(type, "PROGID");
+        PrintAttribute<ClassInterfaceAttribute>(type, "CLASS_INTERFACE");
+
+        if (type.IsEnum) {
+            foreach (var name in Enum.GetNames(type)) {
+                var value = Convert.ChangeType(Enum.Parse(type, name), Enum.GetUnderlyingType(type));
+                Console.WriteLine("ENUM_VALUE: " + name + " = " + value);
+            }
+        }
+
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        foreach (var ctor in type.GetConstructors(flags).OrderBy(c => c.GetParameters().Length))
+            Console.WriteLine("CTOR: " + type.Name + "(" + Parameters(ctor.GetParameters()) + ")");
+        foreach (var method in type.GetMethods(flags).OrderBy(m => m.Name).ThenBy(m => m.GetParameters().Length))
+            Console.WriteLine("METHOD: " + (method.IsStatic ? "static " : "instance ") + TypeName(method.ReturnType) + " " + method.Name + "(" + Parameters(method.GetParameters()) + ")");
+        foreach (var property in type.GetProperties(flags).OrderBy(p => p.Name)) {
+            var accessors = property.GetAccessors(true);
+            Console.WriteLine("PROPERTY: " + TypeName(property.PropertyType) + " " + property.Name +
+                " [" + (accessors.Any(a => a.IsStatic) ? "static" : "instance") +
+                (property.CanRead ? ",get" : "") + (property.CanWrite ? ",set" : "") + "]");
+            foreach (var index in property.GetIndexParameters())
+                Console.WriteLine("PROPERTY_INDEX: " + property.Name + "(" + Parameters(new[] { index }) + ")");
+        }
+        foreach (var ev in type.GetEvents(flags).OrderBy(e => e.Name))
+            Console.WriteLine("EVENT: " + TypeName(ev.EventHandlerType) + " " + ev.Name);
+        foreach (var field in type.GetFields(flags).OrderBy(f => f.Name))
+            Console.WriteLine("FIELD: " + (field.IsStatic ? "static " : "instance ") + TypeName(field.FieldType) + " " + field.Name);
+    }
+
+    private static void PrintAttribute<T>(MemberInfo member, string label) where T : Attribute {
+        try {
+            var attr = member.GetCustomAttributes(typeof(T), false).Cast<T>().FirstOrDefault();
+            if (attr is GuidAttribute guid) Console.WriteLine(label + ": " + guid.Value);
+            else if (attr is ProgIdAttribute progid) Console.WriteLine(label + ": " + progid.Value);
+            else if (attr is ClassInterfaceAttribute classInterface) Console.WriteLine(label + ": " + classInterface.Value);
+        } catch { }
+    }
+
+    private static string Parameters(ParameterInfo[] parameters) {
+        return String.Join(", ", parameters.Select(p =>
+            (p.IsOut ? "out " : p.ParameterType.IsByRef ? "ref " : "") +
+            TypeName(p.ParameterType.IsByRef ? p.ParameterType.GetElementType() : p.ParameterType) +
+            " " + p.Name +
+            (p.IsOptional ? " [optional" + (p.DefaultValue == DBNull.Value ? "" : ", default=" + Safe(Convert.ToString(p.DefaultValue))) + "]" : "")));
+    }
+
+    private static string TypeName(Type type) {
+        if (type == null) return "(unknown)";
+        if (type.IsByRef) return TypeName(type.GetElementType()) + "&";
+        if (type.IsPointer) return TypeName(type.GetElementType()) + "*";
+        if (type.IsArray) return TypeName(type.GetElementType()) + "[" + new string(',', type.GetArrayRank() - 1) + "]";
+        if (type.IsGenericType)
+            return (type.GetGenericTypeDefinition().FullName ?? type.Name).Split('`')[0] +
+                "<" + String.Join(", ", type.GetGenericArguments().Select(TypeName)) + ">";
+        return type.FullName ?? type.Name;
+    }
+
     private static Assembly ResolveDependency(object sender, ResolveEventArgs args) {
         var name = new AssemblyName(args.Name).Name + ".dll";
-        var path = Path.Combine(driversDirectory, name);
+        var path = Path.Combine(BaseDirectory, name);
         return File.Exists(path) ? Assembly.LoadFrom(path) : null;
     }
 
     private static string Safe(string value) {
-        return String.Join(" ", (value ?? "").Split(new[] { '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries)).Trim();
+        return String.Join(" ", (value ?? "").Split(new[] { '\\r', '\\n', '\\t' }, StringSplitOptions.RemoveEmptyEntries)).Trim();
     }
 }
