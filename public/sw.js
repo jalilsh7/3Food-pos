@@ -6,7 +6,7 @@
 
 const CACHE_PREFIX = "3food-pos-shell-";
 const CACHE_NAME = CACHE_PREFIX + "v1";
-const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/3food-pwa.svg"];
+const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/3food-pwa.svg", "/icons/3food-192.png", "/icons/3food-512.png", "/icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
