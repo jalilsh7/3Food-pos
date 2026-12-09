@@ -5,7 +5,7 @@ import { useAppearance } from "@/lib/appearance";
 
 export function AuthFrame({ children }: { children: ReactNode }) {
  const {settings:appearance}=useAppearance();
- return <div className="pos-auth-shell grid min-h-[100dvh] place-items-center overflow-y-auto bg-bg p-3 sm:p-4"><div className="pos-auth-frame w-full max-w-md"><Card className="pos-auth-card w-full">{appearance.logoUrl?<img src={appearance.logoUrl} alt="لوگوی فروشگاه" className="mx-auto mb-4 h-16 max-w-40 object-contain"/>:null}{children}</Card></div></div>;
+ return <div className="pos-auth-shell flex min-h-[100dvh] items-center justify-center overflow-y-auto bg-bg p-3 sm:p-4"><div className="pos-auth-frame w-full min-w-0 max-w-md"><Card className="pos-auth-card w-full">{appearance.logoUrl?<img src={appearance.logoUrl} alt="لوگوی فروشگاه" className="mx-auto mb-4 h-16 max-w-40 object-contain"/>:null}{children}</Card></div></div>;
 }
 
 export function PhpLoginScreen({ setupRequired, onAuthenticated }: { setupRequired: boolean; onAuthenticated: (user: ApiUser) => void }) {
@@ -67,7 +67,7 @@ export function ChangePasswordScreen({ user, onChanged }: { user: ApiUser; onCha
       setBusy(false);
     }
   }
-  return <AuthFrame><form onSubmit={(event) => void submit(event)} className="w-full min-w-[min(84vw,360px)] space-y-3">
+  return <AuthFrame><form onSubmit={(event) => void submit(event)} className="w-full min-w-0 space-y-3">
     <h1 className="text-xl font-bold">تغییر رمز عبور</h1>
     <p className="text-sm text-muted">{user.display_name}، پیش از ادامه باید رمز خود را تغییر دهید.</p>
     <Field label="رمز فعلی"><input className={inputCls} type="password" value={current} onChange={(e) => setCurrent(e.target.value)} required /></Field>
