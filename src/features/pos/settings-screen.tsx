@@ -3,6 +3,7 @@ import { Btn, Card, Field, PageHeading, SectionHeading, inputCls } from "./bits"
 import { AppearanceSettingsPanel } from "./appearance-settings";
 import { TerminalSettingsPanel } from "./terminal-settings";
 import { WooCommerceSettingsPanel } from "./woocommerce-settings";
+import { DataManagementScreen } from "./data-management-screen";
 import { phpApi } from "@/lib/api/php-client";
 import { usePos } from "@/lib/pos/store";
 import type { PosState, Settings } from "@/lib/pos/model";
@@ -145,7 +146,7 @@ export function SettingsScreen({ userId, saveRecord }: { userId: number | string
     <div className="pos-settings-screen space-y-4">
       <PageHeading title="تنظیمات فروشگاه" description="برای جلوگیری از شلوغی، موضوع موردنظر را انتخاب کنید؛ هر بار فقط همان بخش نمایش داده می‌شود." />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-        {([["appearance","ظاهر سامانه"],["terminal","کارت‌خوان بانکی"],["sms","پیامک"],["woocommerce","فروشگاه اینترنتی"],["sales","فروش و موجودی"],["shop","اطلاعات فروشگاه"],["loyalty","باشگاه مشتریان"],["receipt","چاپ و فیش"],["backup","پشتیبان‌گیری"]] as const).map(([id,label]) => (
+        {([["appearance","ظاهر سامانه"],["terminal","کارت‌خوان بانکی"],["sms","پیامک"],["woocommerce","فروشگاه اینترنتی"],["sales","فروش و موجودی"],["shop","اطلاعات فروشگاه"],["loyalty","باشگاه مشتریان"],["receipt","چاپ و فیش"],["backup","پشتیبان‌گیری"],["sound","صدا و اعلان‌ها"],["data-management","مدیریت و پاک‌سازی داده‌ها"]] as const).map(([id,label]) => (
           <button key={id} type="button" onClick={() => setActiveSection(id)} aria-pressed={activeSection===id}
             className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-medium text-right transition ${activeSection===id ? "border-leaf bg-leaf/10 text-ink shadow-sm" : "border-line bg-card text-muted hover:bg-surface"}`}>
             {label}
@@ -154,6 +155,7 @@ export function SettingsScreen({ userId, saveRecord }: { userId: number | string
       </div>
       {activeSection === "appearance" ? <AppearanceSettingsPanel /> : null}
       {activeSection === "sound" ? <SoundNotificationSettingsPanel userId={userId} /> : null}
+      {activeSection === "data-management" ? <DataManagementScreen /> : null}
       {activeSection === "terminal" ? <TerminalSettingsPanel /> : null}
       {activeSection === "sms" ? <SmsGatewaySettingsPanel /> : null}
       {activeSection === "woocommerce" ? <WooCommerceSettingsPanel /> : null}
