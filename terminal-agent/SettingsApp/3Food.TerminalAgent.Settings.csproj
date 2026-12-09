@@ -5,8 +5,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AssemblyName>3Food.TerminalAgent.Settings</AssemblyName>
-    <RootNamespace>ThreeFood.TerminalAgent.Settings</RootNamespace>
+    <AssemblyName>PersiaCoder.TerminalAgent.Settings</AssemblyName>
+    <RootNamespace>PersiaCoder.TerminalAgent.Settings</RootNamespace>
     <Version>0.1.0</Version>
   </PropertyGroup>
   <ItemGroup>
