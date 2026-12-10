@@ -16,7 +16,7 @@ Directory.CreateDirectory(logDirectory);
 var logWriter = new StreamWriter(new FileStream(Path.Combine(logDirectory, "agent.log"), FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
 Console.SetOut(logWriter);
 Console.SetError(logWriter);
-using var singleInstance = new Mutex(true, @"Local\PersiaCoder.TerminalAgent", out var isFirstInstance);
+using var singleInstance = new Semaphore(1, 1, @"Local\PersiaCoder.TerminalAgent", out var isFirstInstance);
 if (!isFirstInstance) {
     Console.WriteLine("A PersiaCoder Terminal Agent instance is already running for this Windows session.");
     return 0;
