@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 PersiaCoder. All rights reserved in this original component. Product: PERSIACODER-POS | Component: PCPOS-POS-APP */
 import { useEffect, useRef, useState } from "react";
 import {
   ChefHat, ClipboardList, LayoutDashboard, MessageSquare,
