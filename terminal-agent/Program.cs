@@ -20,6 +20,11 @@ if (config is null || !Uri.TryCreate(config.ApiBaseUrl, UriKind.Absolute, out va
     Console.Error.WriteLine("A valid HTTPS API URL and 64-character token are required.");
     return 2;
 }
+using var singleInstance = new Mutex(false, @"Local\3Food.TerminalAgent.Singleton", out var isFirstInstance);
+if (!isFirstInstance) {
+    Console.Error.WriteLine("A 3Food terminal agent instance is already running. This second instance will exit to avoid duplicate polling and local health endpoint conflicts.");
+    return 0;
+}
 using var client = new HttpClient { BaseAddress = new Uri(apiUri.ToString().TrimEnd('/') + "/"), Timeout = TimeSpan.FromSeconds(20) };
 client.DefaultRequestHeaders.Add("X-Terminal-Agent-Token", config.Token);
 client.DefaultRequestHeaders.Add("X-Terminal-Agent-Version", Version);
