@@ -170,6 +170,11 @@ internal sealed class SettingsForm : Form
 
     private void StartAgent()
     {
+        if (Process.GetProcessesByName("3Food.TerminalAgent").Length > 0) {
+            status.Text = "وضعیت عامل: از قبل فعال است";
+            Append("یک نمونه از Agent از قبل در حال اجراست؛ نمونه دوم اجرا نشد.");
+            return;
+        }
         if (!File.Exists(agentPath)) throw new FileNotFoundException("فایل Agent در بسته نصب پیدا نشد.", agentPath);
         if (!File.Exists(configPath)) SaveSettings();
         var start = new ProcessStartInfo(agentPath, $"\"{configPath}\"") { WorkingDirectory = AppContext.BaseDirectory, UseShellExecute = false, CreateNoWindow = true };
