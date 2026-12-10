@@ -74,7 +74,7 @@ if ($method === 'GET' && $path === '/pwa/manifest') {
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     echo json_encode([
         'id' => '/', 'name' => 'PersiaCoder POS', 'short_name' => 'PersiaCoder',
-        'description' => 'صندوق فروشگاهی PersiaCoder', 'lang' => 'fa', 'dir' => 'rtl',
+        'description' => 'صندوق فروشگاهی PersiaCoder POS', 'lang' => 'fa', 'dir' => 'rtl',
         'start_url' => '/', 'scope' => '/', 'display' => 'standalone',
         'display_override' => ['standalone', 'minimal-ui'], 'orientation' => 'any',
         'background_color' => '#f5f7f5', 'theme_color' => '#087f68',
