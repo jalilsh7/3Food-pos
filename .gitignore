@@ -22,3 +22,6 @@ terminal-agent/drivers/
 # Owner-only security notes (never commit to the public repository)
 OWNER-PRIVATE-SECURITY.md
 .owner-private/
+
+# PersiaCoder POS cPanel release archive
+persiacoder-pos-v2-update.zip
