@@ -161,7 +161,7 @@ cpSync(resolve(root, "php-backend/README-FA.md"), resolve(packageRoot, "README-F
 cpSync(resolve(root, "php-backend/cron/woocommerce-sync.php"), resolve(cronRoot, "woocommerce-sync.php"));
 
 const guide = [
-  "# بسته استقرار 3Food POS روی cPanel",
+  "# بسته استقرار PersiaCoder POS روی cPanel",
   "",
   "## ساختار بسته",
   "",
