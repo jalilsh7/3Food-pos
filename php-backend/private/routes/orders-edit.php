@@ -507,7 +507,7 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
                 ]]);
             }
         }
-        error_log('[3Food POS] Order edit failed: ' . $e->getMessage());
+        error_log('[PersiaCoder POS] Order edit failed: ' . $e->getMessage());
         json_response(['ok' => false, 'error' => 'order_edit_failed', 'message' => 'ویرایش سفارش انجام نشد'], 500);
     }
 }
