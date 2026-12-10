@@ -166,6 +166,7 @@ internal sealed class SettingsForm : Form
         Append(stdout);
         if (!string.IsNullOrWhiteSpace(stderr)) Append(stderr);
         Append(process.ExitCode == 0 ? "بررسی metadata تمام شد؛ هیچ فرمان مالی ارسال نشد." : "بررسی SDK ناموفق بود. DLLهای اصلی SDK را در پوشه drivers قرار دهید.");
+        Append("تست اتصال واقعی SDK فعلاً غیرفعال است؛ ابتدا باید امضای ConnectionTest از DLL رسمی تأیید شود.");
     }
 
     private void StartAgent()
