@@ -16,6 +16,7 @@
 - پیام خطای ثبت Service Worker در `src/lib/pwa/register.ts`.
 - متن گزارش‌ها، بازیابی، راهنمای WooCommerce و اتصال کارتخوان.
 - متن‌های گزارش و رخدادهای PHP که نام محصول را نشان می‌دادند.
+- سربرگ Copyright و شناسه Component برای فایل‌های اصلی اختصاصی React، PHP، Service Worker، بسته‌بند cPanel و Terminal Agent.
 - نام فایل‌های خروجی جدید گزارش و بکاپ و آرشیو استقرار cPanel به `persiacoder-pos-v2-update.zip`؛ workflowهای انتشار نیز هماهنگ شده‌اند.
 - راهنمای اصلی، دستورالعمل توسعه و بخشی از مستندات فنی/عملیاتی.
 - راهنمای بسته cPanel و راهنمای Terminal Agent.
