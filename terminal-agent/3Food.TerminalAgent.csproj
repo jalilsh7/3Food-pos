@@ -6,13 +6,14 @@
     <Nullable>enable</Nullable>
     <AssemblyName>3Food.TerminalAgent</AssemblyName>
     <RootNamespace>ThreeFood.TerminalAgent</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.5.0</Version>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
     <Compile Remove="ssp1126-bridge/**/*.cs" />
+    <Compile Remove="SettingsApp/**/*.cs" />
     <None Update="terminal-agent.example.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
