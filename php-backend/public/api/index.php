@@ -7,7 +7,7 @@ require_once dirname(__DIR__, 2) . '/private/error-logger.php';
 require_once dirname(__DIR__, 2) . '/private/api-bootstrap.php';
 
 /**
- * 3Food POS - PHP API dispatcher.
+ * PersiaCoder POS - PHP API dispatcher.
  * Shared security/database helpers and business routes are loaded from private modules.
  */
 
@@ -73,8 +73,8 @@ if ($method === 'GET' && $path === '/pwa/manifest') {
     header('Content-Type: application/manifest+json; charset=utf-8');
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     echo json_encode([
-        'id' => '/', 'name' => '3Food POS', 'short_name' => '3Food',
-        'description' => 'صندوق فروشگاهی 3Food', 'lang' => 'fa', 'dir' => 'rtl',
+        'id' => '/', 'name' => 'PersiaCoder POS', 'short_name' => 'PersiaCoder',
+        'description' => 'صندوق فروشگاهی PersiaCoder', 'lang' => 'fa', 'dir' => 'rtl',
         'start_url' => '/', 'scope' => '/', 'display' => 'standalone',
         'display_override' => ['standalone', 'minimal-ui'], 'orientation' => 'any',
         'background_color' => '#f5f7f5', 'theme_color' => '#087f68',
