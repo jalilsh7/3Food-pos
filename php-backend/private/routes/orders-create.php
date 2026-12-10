@@ -262,7 +262,7 @@ if ($method === 'POST' && $path === '/orders') {
 
         if($payment==='card'){
             $terminalPaymentLock=$pdo->prepare("SELECT id FROM pos_terminal_payments WHERE id=? AND created_by=? AND amount=? AND status='approved' AND order_id IS NULL FOR UPDATE");
-            $terminalPaymentLock->execute([$terminalPaymentId,(int)$actor['id'],(int)$totals['total']]);
+            $terminalPaymentLock->execute([$terminalPaymentId,(int)$actor['id'],((int)$totals['total'])*10]);
             if(!$terminalPaymentLock->fetchColumn()){
                 $pdo->rollBack();
                 json_response(['ok'=>false,'error'=>'terminal_payment_not_approved','message'=>'برای ثبت پرداخت کارتی، تأیید معتبر کارتخوان با همین مبلغ الزامی است'],409);
