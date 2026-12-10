@@ -39,6 +39,7 @@ export function DataManagementScreen() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [bulkResource, setBulkResource] = useState<BulkResource>("orders");
+  const [orderCleanupMode, setOrderCleanupMode] = useState<"safe" | "full_preserve_payments" | "full_delete_payments">("safe");
   const [bulkSummary, setBulkSummary] = useState<BulkSummary[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
 
@@ -121,25 +122,27 @@ export function DataManagementScreen() {
     const selected = bulkSummary.find((item) => item.resource === bulkResource);
     if (!selected || selected.count + selected.archived === 0) return;
     const safeCount = selected.resource === "orders" ? Math.max(0, selected.count - (selected.blocked ?? 0)) : selected.count;
-    if (selected.resource === "orders" && safeCount === 0) {
+    const fullMode = selected.resource === "orders" && orderCleanupMode !== "safe";
+    const expectedCount = fullMode ? selected.count : safeCount;
+    if (selected.resource === "orders" && safeCount === 0 && !fullMode) {
       setError(`هیچ فاکتورِ بدون وابستگی برای حذف وجود ندارد؛ ${(selected.blocked ?? 0).toLocaleString("fa-IR")} فاکتور به‌دلیل سوابق مالی، انبار، تخفیف یا پرداخت حفظ می‌شوند.`);
       return;
     }
     const warning = selected.resource === "orders" && (selected.blocked ?? 0) > 0
       ? `؛ ${(selected.blocked ?? 0).toLocaleString("fa-IR")} فاکتور وابسته حذف نخواهد شد`
       : "";
-    const phrase = window.prompt(`برای پاک‌سازی ${selected.label}، عبارت «پاک‌سازی» را دقیق وارد کنید. ${safeCount.toLocaleString("fa-IR")} رکورد قابل حذف است${warning}. ابتدا نسخه پشتیبان کامل دانلود خواهد شد:`);
+    const phrase = window.prompt(`برای پاک‌سازی ${selected.label}، عبارت «پاک‌سازی» را دقیق وارد کنید. ${expectedCount.toLocaleString("fa-IR")} رکورد قابل حذف است${fullMode ? (orderCleanupMode === "full_delete_payments" ? "؛ سوابق پرداخت کارتخوان مرتبط نیز حذف می‌شوند" : "؛ سوابق پرداخت کارتخوان حفظ می‌شوند") : warning}. ابتدا نسخه پشتیبان کامل دانلود خواهد شد:`);
     if (phrase !== "پاک‌سازی") return;
     setBulkBusy(true); setError("");
     try {
       const backup = await phpApi.exportBackup();
       downloadJsonBackup(backup.backup);
       if (!window.confirm("نسخه پشتیبان دانلود شد و در محل امن نگهداری می‌شود؟ عملیات پاک‌سازی قابل بازگشت نیست.")) return;
-      const result = await phpApi.clearBulkData(bulkResource, phrase);
+      const result = await phpApi.clearBulkData(bulkResource, phrase, orderCleanupMode);
       await refreshPos();
       await loadBulkSummary();
       await loadArchive();
-      window.alert(`${(result.deleted + result.archived_deleted).toLocaleString("fa-IR")} رکورد پاک‌سازی شد.${result.skipped ? `\n${result.skipped.toLocaleString("fa-IR")} فاکتور به‌دلیل وابستگی مالی/انبار/پرداخت حفظ شد.` : ""}`);
+      window.alert(`${(result.deleted + result.archived_deleted).toLocaleString("fa-IR")} رکورد پاک‌سازی شد.${result.skipped ? `\n${result.skipped.toLocaleString("fa-IR")} فاکتور به‌دلیل وابستگی حفظ شد.` : ""}${result.terminal_payments_affected ? `\n${result.terminal_payments_affected.toLocaleString("fa-IR")} سابقه پرداخت کارتخوان ${orderCleanupMode === "full_delete_payments" ? "حذف" : "از فاکتور جدا و حفظ"} شد.` : ""}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "پاک‌سازی انجام نشد");
     } finally {
@@ -158,8 +161,9 @@ export function DataManagementScreen() {
         <select id="bulk-data-resource" value={bulkResource} onChange={(event) => setBulkResource(event.target.value as BulkResource)} disabled={bulkBusy} className="min-h-11 w-full rounded-xl border border-line bg-card px-3 text-sm">
           {bulkSummary.map((item) => <option key={item.resource} value={item.resource}>{item.label}</option>)}
         </select>
+        {bulkResource === "orders" ? <div className="space-y-2 rounded-xl border border-line p-3"><p className="text-sm font-semibold">روش پاک‌سازی فروش</p><label className="flex items-start gap-2 text-sm"><input type="radio" name="order-cleanup-mode" checked={orderCleanupMode === "safe"} onChange={() => setOrderCleanupMode("safe")} disabled={bulkBusy}/> <span><strong>پاک‌سازی امن</strong><span className="block text-xs text-muted">فقط فاکتورهای بدون وابستگی حذف شوند.</span></span></label><label className="flex items-start gap-2 text-sm"><input type="radio" name="order-cleanup-mode" checked={orderCleanupMode === "full_preserve_payments"} onChange={() => setOrderCleanupMode("full_preserve_payments")} disabled={bulkBusy}/> <span><strong>پاک‌سازی کامل سوابق داخلی</strong><span className="block text-xs text-muted">بازگردانی موجودی و امتیازها، حذف سوابق داخلی؛ پرداخت‌های کارتخوان حفظ و از فاکتور جدا می‌شوند.</span></span></label><label className="flex items-start gap-2 text-sm"><input type="radio" name="order-cleanup-mode" checked={orderCleanupMode === "full_delete_payments"} onChange={() => setOrderCleanupMode("full_delete_payments")} disabled={bulkBusy}/> <span><strong>پاک‌سازی کامل همراه با پرداخت‌ها</strong><span className="block text-xs text-warn">رکوردهای پرداخت کارتخوان مرتبط نیز حذف می‌شوند؛ برای تراکنش واقعی بانکی توصیه نمی‌شود.</span></span></label></div> : null}
         {(() => { const selected = bulkSummary.find((item) => item.resource === bulkResource); return selected ? <div className="rounded-xl bg-surface p-3 text-sm"><p>رکوردهای فعال: <strong>{selected.count.toLocaleString("fa-IR")}</strong></p><p>رکوردهای آرشیو: <strong>{selected.archived.toLocaleString("fa-IR")}</strong></p>{selected.blocked ? <p className="mt-1 text-xs text-warn">{Math.max(0, selected.count - selected.blocked).toLocaleString("fa-IR")} فاکتور بدون وابستگی قابل پاک‌سازی است؛ {selected.blocked.toLocaleString("fa-IR")} فاکتور دارای سابقه مالی/انبار/تخفیف/پرداخت حفظ می‌شود.</p> : null}</div> : <p className="text-xs text-muted">در حال دریافت آمار...</p>; })()}
-        <Btn tone="chili" disabled={bulkBusy || !bulkSummary.find((item) => item.resource === bulkResource) || ((bulkResource === "orders" ? Math.max(0, (bulkSummary.find((item) => item.resource === bulkResource)?.count ?? 0) - (bulkSummary.find((item) => item.resource === bulkResource)?.blocked ?? 0)) : (bulkSummary.find((item) => item.resource === bulkResource)?.count ?? 0)) + (bulkSummary.find((item) => item.resource === bulkResource)?.archived ?? 0) === 0)} onClick={() => void clearSelectedResource()}><Trash2 size={15}/> {bulkBusy ? "در حال پاک‌سازی..." : "پاک‌سازی کامل این گروه"}</Btn>
+        <Btn tone="chili" disabled={bulkBusy || !bulkSummary.find((item) => item.resource === bulkResource) || ((bulkResource === "orders" && orderCleanupMode !== "safe" ? (bulkSummary.find((item) => item.resource === bulkResource)?.count ?? 0) : (bulkResource === "orders" ? Math.max(0, (bulkSummary.find((item) => item.resource === bulkResource)?.count ?? 0) - (bulkSummary.find((item) => item.resource === bulkResource)?.blocked ?? 0)) : (bulkSummary.find((item) => item.resource === bulkResource)?.count ?? 0))) + (bulkSummary.find((item) => item.resource === bulkResource)?.archived ?? 0) === 0)} onClick={() => void clearSelectedResource()}><Trash2 size={15}/> {bulkBusy ? "در حال پاک‌سازی..." : "پاک‌سازی کامل این گروه"}</Btn>
         <p className="text-[11px] text-muted">سوابق ممیزی، کاربران، تنظیمات امنیتی و سوابق مالیِ دارای وابستگی حذف نمی‌شوند. فاکتورهای دارای سابقه مالی/انبار/تخفیف یا پرداخت کارتخوان حفظ می‌شوند؛ سایر فاکتورها پاک می‌شوند.</p>
       </Card>
       <Card className="border-warn/30">
