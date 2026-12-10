@@ -59,9 +59,9 @@ jobs:
       - name: Upload cPanel package
         uses: actions/upload-artifact@v5
         with:
-          name: 3food-pos-v2-cpanel-${{ github.sha }}
+          name: persiacoder-pos-v2-cpanel-${{ github.sha }}
           path: |
-            3food-pos-v2-update.zip
+            persiacoder-pos-v2-update.zip
             3food-pos-cpanel.zip
           if-no-files-found: warn
           retention-days: 14
