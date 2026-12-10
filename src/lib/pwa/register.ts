@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 PersiaCoder. All rights reserved in this original component. Product: PERSIACODER-POS | Component: PCPOS-PWA */
 /**
  * Registers the same-origin PWA service worker in production builds only.
  * The service worker deliberately excludes API responses and private data.
