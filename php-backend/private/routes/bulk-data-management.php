@@ -118,7 +118,7 @@ if ($path === '/data-management/bulk-clear' && $method === 'POST') {
         json_response(['ok'=>true,'deleted'=>$deleted,'archived_deleted'=>$archivedDeleted,'skipped'=>$resource==='orders'&&$mode==='safe'?$blocked:0,'terminal_payments_affected'=>$resource==='orders'?($terminalPaymentsAffected??0):0,'effects_reversed'=>$resource==='orders'?($reversedEffects??0):0]);
     } catch(Throwable $e) {
         if($pdo->inTransaction())$pdo->rollBack();
-        error_log('[3Food POS] Bulk data clear failed: '.$e->getMessage());
+        error_log('[PersiaCoder POS] Bulk data clear failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'bulk_data_clear_failed','message'=>'پاک‌سازی انجام نشد؛ هیچ تغییری تأیید نشده است'],500);
     }
 }
