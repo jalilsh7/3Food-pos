@@ -42,7 +42,7 @@ internal sealed class SettingsForm : Form
 
     public SettingsForm()
     {
-        Text = "تنظیمات ابزار کارتخوان پرشیا کدر";
+        Text = "PersiaCoder Agent";
         Width = 680;
         Height = 600;
         MinimumSize = new Size(600, 540);
@@ -80,15 +80,15 @@ internal sealed class SettingsForm : Form
 
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(22), ColumnCount = 1, RowCount = 2, BackColor = canvas, AutoScroll = true };
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 104));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
         Controls.Add(root);
 
         var hero = new Panel { Dock = DockStyle.Fill, BackColor = ink, Padding = new Padding(22), Margin = new Padding(0, 0, 0, 16) };
-        hero.Controls.Add(new Label { Text = "پرشیا کدر  |  مدیریت کارتخوان", AutoSize = true, ForeColor = Color.White, Font = new Font("Segoe UI", 17, FontStyle.Bold), Location = new Point(18, 14) });
+        hero.Controls.Add(new Label { Text = "PersiaCoder Agent", AutoSize = true, ForeColor = Color.White, Font = new Font("Segoe UI", 17, FontStyle.Bold), Location = new Point(18, 14) });
         hero.Controls.Add(new Label { Text = "پیکربندی امن، بررسی ارتباط و مدیریت سرویس پایانه", AutoSize = true, ForeColor = Color.FromArgb(195, 210, 224), Font = new Font("Segoe UI", 9.5f), Location = new Point(20, 54) });
         root.Controls.Add(hero, 0, 0);
 
-        var contentPanel = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = canvas, Padding = new Padding(0) };
+        var contentPanel = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = false, AutoScroll = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = canvas, Padding = new Padding(0), Margin = new Padding(0) };
         root.Controls.Add(contentPanel, 0, 1);
 
         StyleInput(_server);
@@ -154,7 +154,7 @@ internal sealed class SettingsForm : Form
         _status.ForeColor = Color.FromArgb(75, 91, 108);
         _status.Padding = new Padding(4, 5, 4, 2);
         footer.Controls.Add(_status);
-        contentPanel.Controls.Add(footer);
+        contentPanel.Controls.Add(footer);\n\n        void FitCards()\n        {\n            var availableWidth = Math.Max(560, contentPanel.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 8);\n            foreach (Control item in contentPanel.Controls)\n            {\n                item.Width = availableWidth;\n                item.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;\n            }\n        }\n        contentPanel.SizeChanged += (_, _) => FitCards();\n        Shown += (_, _) => FitCards();
     }
 
     private static void StyleInput(Control input)
