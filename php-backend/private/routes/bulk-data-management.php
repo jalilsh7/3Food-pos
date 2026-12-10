@@ -35,10 +35,10 @@ if ($path === '/data-management/bulk-clear' && $method === 'POST') {
         if($resource==='orders') {
             $lock=$pdo->query('SELECT id FROM pos_counters WHERE counter_key=\'order_number\' FOR UPDATE'); $lock->fetchColumn();
             $blocked=(int)$pdo->query('SELECT COUNT(*) FROM pos_orders o WHERE EXISTS (SELECT 1 FROM pos_order_effects e WHERE e.order_id=o.id) OR EXISTS (SELECT 1 FROM pos_discount_redemptions d WHERE d.order_id=o.id) OR EXISTS (SELECT 1 FROM pos_terminal_payments t WHERE t.order_id=o.id)')->fetchColumn();
-            if($blocked>0) { $pdo->rollBack(); json_response(['ok'=>false,'error'=>'orders_have_ledger_history','message'=>"پاک‌سازی متوقف شد؛ {$blocked} سفارش دارای سابقه مالی، انبار، تخفیف یا پرداخت پایانه است. برای حفظ سوابق، هیچ سفارشی حذف نشد."],409); }
-            $deleted=(int)$pdo->query('SELECT COUNT(*) FROM pos_orders')->fetchColumn();
-            $pdo->exec('DELETE FROM pos_orders');
-            $pdo->exec("UPDATE pos_counters SET counter_value=0 WHERE counter_key='order_number'");
+            $deleted=(int)$pdo->query('SELECT COUNT(*) FROM pos_orders o WHERE NOT EXISTS (SELECT 1 FROM pos_order_effects e WHERE e.order_id=o.id) AND NOT EXISTS (SELECT 1 FROM pos_discount_redemptions d WHERE d.order_id=o.id) AND NOT EXISTS (SELECT 1 FROM pos_terminal_payments t WHERE t.order_id=o.id)')->fetchColumn();
+            $pdo->exec('DELETE o FROM pos_orders o WHERE NOT EXISTS (SELECT 1 FROM pos_order_effects e WHERE e.order_id=o.id) AND NOT EXISTS (SELECT 1 FROM pos_discount_redemptions d WHERE d.order_id=o.id) AND NOT EXISTS (SELECT 1 FROM pos_terminal_payments t WHERE t.order_id=o.id)');
+            $remaining=(int)$pdo->query('SELECT COUNT(*) FROM pos_orders')->fetchColumn();
+            if($remaining===0) $pdo->exec("UPDATE pos_counters SET counter_value=0 WHERE counter_key='order_number'");
             $archivedDeleted=0;
         } else {
             $stmt=$pdo->prepare('SELECT COUNT(*) FROM pos_records WHERE resource=?'); $stmt->execute([$resource]); $deleted=(int)$stmt->fetchColumn();
@@ -48,7 +48,7 @@ if ($path === '/data-management/bulk-clear' && $method === 'POST') {
         }
         audit($pdo,(int)$actor['id'],'bulk_data_cleared',$resource,$resource,['deleted'=>$deleted,'archived_deleted'=>$archivedDeleted,'backup_confirmed'=>true]);
         $pdo->commit();
-        json_response(['ok'=>true,'deleted'=>$deleted,'archived_deleted'=>$archivedDeleted]);
+        json_response(['ok'=>true,'deleted'=>$deleted,'archived_deleted'=>$archivedDeleted,'skipped'=>$resource==='orders'?$blocked:0]);
     } catch(Throwable $e) {
         if($pdo->inTransaction())$pdo->rollBack();
         error_log('[3Food POS] Bulk data clear failed: '.$e->getMessage());
