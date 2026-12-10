@@ -134,6 +134,11 @@ if ($method==='POST' && $path==='/terminal-payments') {
         if(!$terminal['last_seen_at']||strtotime((string)$terminal['last_seen_at'])<time()-90){
             $pdo->rollBack();json_response(['ok'=>false,'error'=>'terminal_agent_offline','message'=>'برنامه اتصال کارتخوان روی کامپیوتر صندوق آنلاین نیست'],409);
         }
+        // Earlier SEP driver builds reported UNKNOWN even though they explicitly sent no financial command.
+        // Release only that provable no-send case; genuine ambiguous bank transactions remain blocked.
+        $releasedNoCommand=$pdo->prepare("UPDATE pos_terminal_payments SET status='cancelled',response_message='فرمان خرید ارسال نشده است؛ درایور SDK تأیید نشده بود.',completed_at=UTC_TIMESTAMP() WHERE terminal_id=? AND status='unknown' AND response_code='SSP1126_SDK_API_NOT_VERIFIED' AND external_transaction_id IS NULL AND trace_number IS NULL AND retrieval_reference_number IS NULL");
+        $releasedNoCommand->execute([$terminalId]);
+        if($releasedNoCommand->rowCount()>0) audit($pdo,(int)$actor['id'],'terminal_payment_closed_without_send','payment_terminal',$terminalId,['count'=>$releasedNoCommand->rowCount()]);
         $pdo->prepare("UPDATE pos_terminal_payments SET status='unknown',completed_at=UTC_TIMESTAMP() WHERE terminal_id=? AND status='processing' AND requested_at < (UTC_TIMESTAMP() - INTERVAL 120 SECOND)")->execute([$terminalId]);
         $unresolved=$pdo->prepare("SELECT id,status FROM pos_terminal_payments WHERE terminal_id=? AND (status IN ('processing','unknown') OR (status='approved' AND order_id IS NULL)) ORDER BY requested_at DESC LIMIT 1 FOR UPDATE");
         $unresolved->execute([$terminalId]);$unresolvedPayment=$unresolved->fetch();
