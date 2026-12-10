@@ -78,3 +78,10 @@ npm run build:cpanel
 
 ## Workflow
 فایل `.github/workflows/v2-quality.yml` بررسی‌های PHP syntax، TypeScript، تست‌ها، lint و بسته‌بندی cPanel را برای تغییرات V2 اجرا می‌کند. CI موفق، جایگزین تست staging یا ارسال زنده SMS نیست.
+
+
+## مالکیت، حقوق نرم‌افزار و امنیت
+- [اعلان مالکیت و Copyright](COPYRIGHT.md)
+- [راهنمای امنیت مالک به فارسی](OWNER-SECURITY-GUIDE-FA.md)
+- [الگوی پرونده خصوصی امنیت مالک](OWNER-PRIVATE-SECURITY.example.md) — پس از کپی با نام `OWNER-PRIVATE-SECURITY.md` فقط به‌صورت محلی نگهداری شود و هرگز commit نشود.
+- [دفتر تصمیمات و ممیزی تغییر برند](docs/project-audit/DECISION-LOG.md) و [گزارش ممیزی PersiaCoder POS](docs/project-audit/REBRANDING-AUDIT.md)
