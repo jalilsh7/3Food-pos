@@ -67,6 +67,7 @@ internal sealed class SettingsForm : Form
         AddButton(agentActions, "شروع عامل در پس‌زمینه", StartAgent);
         AddButton(agentActions, "توقف عامل", StopAgent);
         AddButton(agentActions, "بررسی وضعیت عامل", CheckAgent);
+        AddButton(agentActions, "نمایش گزارش Agent", ShowAgentLog);
         root.Controls.Add(agentActions, 0, 6); root.SetColumnSpan(agentActions, 2);
         root.Controls.Add(status, 0, 7); root.SetColumnSpan(status, 2);
         var logLabel = new Label { Text = "گزارش آخرین بررسی‌ها", AutoSize = true, Anchor = AnchorStyles.Right };
@@ -181,6 +182,15 @@ internal sealed class SettingsForm : Form
         }
         status.Text = "وضعیت عامل: متوقف شد";
         Append("فرایند Agent متوقف شد.");
+    }
+
+    private void ShowAgentLog()
+    {
+        var path = Path.Combine(dataDirectory, "logs", "agent.log");
+        if (!File.Exists(path)) { Append("هنوز فایل گزارش Agent ایجاد نشده است."); return; }
+        var lines = File.ReadAllLines(path);
+        Append("----- آخرین گزارش Agent -----");
+        foreach (var line in lines.TakeLast(120)) Append(line);
     }
 
     private void CheckAgent()
