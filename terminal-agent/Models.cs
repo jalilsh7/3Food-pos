@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 public sealed class AgentConfig {
     [JsonPropertyName("api_base_url")] public string ApiBaseUrl { get; init; } = "";
     [JsonPropertyName("token")] public string Token { get; init; } = "";
+    [JsonPropertyName("token_protected")] public string ProtectedToken { get; init; } = "";
 }
 public sealed class AgentPollResponse {
     [JsonPropertyName("ok")] public bool Ok { get; init; }
