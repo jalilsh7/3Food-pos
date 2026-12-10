@@ -580,8 +580,8 @@ function PosScreen({ role }: { role: Role }) {
   }
 
 
-  async function waitForTerminalApproval(amount:number):Promise<string> {
-    if(pendingTerminalPayment.current&&pendingTerminalPayment.current.amount!==amount)
+  async function waitForTerminalApproval(amountRial:number):Promise<string> {
+    if(pendingTerminalPayment.current&&pendingTerminalPayment.current.amount!==amountRial)
       throw new Error("یک پرداخت کارتخوان تأییدشده برای مبلغ قبلی در انتظار ثبت سفارش است؛ مبلغ سبد را تغییر ندهید و ابتدا سفارش را تعیین‌تکلیف کنید.");
     let pending=pendingTerminalPayment.current;
     if(!pending){
@@ -589,13 +589,13 @@ function PosScreen({ role }: { role: Role }) {
       if(unresolved.length>1)throw new Error("چند تراکنش تعیین‌تکلیف‌نشده وجود دارد؛ مدیر باید ابتدا وضعیت آن‌ها را بررسی کند.");
       if(unresolved.length===1){
         const previous=unresolved[0];
-        if(previous.amount!==amount)throw new Error("یک تراکنش قبلی با مبلغ متفاوت در انتظار تعیین‌تکلیف است؛ پرداخت جدید مجاز نیست.");
+        if(previous.amount!==amountRial)throw new Error("یک تراکنش قبلی با مبلغ متفاوت در انتظار تعیین‌تکلیف است؛ پرداخت جدید مجاز نیست.");
         if(previous.status==="unknown")throw new Error("نتیجه تراکنش قبلی نامشخص است؛ قبل از پرداخت مجدد، از بانک استعلام کنید.");
-        pending={id:previous.id,amount,terminalId:previous.terminal_id??""};
+        pending={id:previous.id,amount:amountRial,terminalId:previous.terminal_id??""};
         pendingTerminalPayment.current=pending;
       }else{
         let request=pendingTerminalRequest.current;
-        if(request&&request.amount!==amount)throw new Error("یک درخواست پرداخت قبلی با مبلغ متفاوت تعیین‌تکلیف نشده است؛ ابتدا همان تراکنش را بررسی کنید.");
+        if(request&&request.amount!==amountRial)throw new Error("یک درخواست پرداخت قبلی با مبلغ متفاوت تعیین‌تکلیف نشده است؛ ابتدا همان تراکنش را بررسی کنید.");
         if(!request){
           const available=terminalOptions.length?terminalOptions:(await phpApi.listAvailableTerminals()).items;
           setTerminalOptions(available);
@@ -608,7 +608,7 @@ function PosScreen({ role }: { role: Role }) {
         // or the operator changed the selected terminal after a lost response.
         let created;
         try {
-          created=await phpApi.createTerminalPayment({terminalId:request.terminalId,amount,idempotencyKey:request.key});
+          created=await phpApi.createTerminalPayment({terminalId:request.terminalId,amount:amountRial,idempotencyKey:request.key});
         } catch(error) {
           // A definite client rejection means no queue row was committed. Keep
           // the key only for ambiguous/network failures or an idempotency clash.
@@ -617,7 +617,7 @@ function PosScreen({ role }: { role: Role }) {
           }
           throw error;
         }
-        pending={id:created.payment.id,amount,terminalId:request.terminalId};pendingTerminalPayment.current=pending;
+        pending={id:created.payment.id,amount:amountRial,terminalId:request.terminalId};pendingTerminalPayment.current=pending;
       }
     }
     for(let attempt=0;attempt<60;attempt++){
@@ -680,7 +680,11 @@ function PosScreen({ role }: { role: Role }) {
           checkoutCustomer = createdCustomer;
         }
       }
-      const terminalPaymentId = pay==="card" ? await waitForTerminalApproval(q.total) : null;
+      // POS catalog and order totals are stored in toman; bank terminal amounts are rial (10 rial per toman).
+      const terminalAmountRial = q.total * 10;
+      if (pay === "card" && (!Number.isSafeInteger(terminalAmountRial) || terminalAmountRial < 1))
+        throw new Error("مبلغ پرداخت کارتخوان به ریال معتبر نیست.");
+      const terminalPaymentId = pay==="card" ? await waitForTerminalApproval(terminalAmountRial) : null;
       const idempotencyKey = pendingIdempotencyKey.current ?? crypto.randomUUID();
       pendingIdempotencyKey.current = idempotencyKey;
       orderRequestStarted = true;
