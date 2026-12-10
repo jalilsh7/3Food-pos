@@ -206,6 +206,8 @@ const guide = [
 writeFileSync(resolve(packageRoot, "DEPLOYMENT-FA.md"), guide, "utf8");
 
 const manifest = {
+  productName: "PersiaCoder POS",
+  productIdentifier: "PERSIACODER-POS",
   staticEntry: "public/index.html",
   apiEntry: "public/api/index.php",
   privateConfigTemplate: "private/config.example.php",
