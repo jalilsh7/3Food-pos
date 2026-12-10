@@ -1,4 +1,4 @@
--- Role-based page and API permissions for 3Food POS.
+-- Role-based page and API permissions for PersiaCoder POS.
 CREATE TABLE IF NOT EXISTS app_role_permissions (
   role ENUM('manager','cashier','kitchen') NOT NULL,
   permission_key VARCHAR(40) NOT NULL,
