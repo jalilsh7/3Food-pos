@@ -2,13 +2,13 @@ import { Card, SectionHeading } from "./bits";
 
 export function TerminalConnectionGuide() {
   return <Card className="space-y-4">
-    <SectionHeading title="راهنمای راه‌اندازی کارت‌خوان بانکی" description="این راهنما برای دو مسیر اتصال تعریف‌شده در 3Food V2 است. انتخاب مسیر به‌ازای هر کارت‌خوان انجام می‌شود." />
+    <SectionHeading title="راهنمای راه‌اندازی کارت‌خوان بانکی" description="این راهنما برای دو مسیر اتصال تعریف‌شده در PersiaCoder V2 است. انتخاب مسیر به‌ازای هر کارت‌خوان انجام می‌شود." />
     <div className="rounded-xl border border-line bg-bg p-3 space-y-2">
       <h4 className="text-sm font-semibold">قبل از شروع</h4>
       <ol className="list-decimal space-y-1 pr-5 text-xs leading-6 text-muted">
         <li>کارت‌خوان باید توسط شرکت پرداخت (سپ) برای پذیرنده شما فعال و به شبکه متصل شده باشد.</li>
         <li>کامپیوتر صندوق باید روشن باشد و به اینترنت و در صورت اتصال مستقیم، به شبکه کارت‌خوان دسترسی داشته باشد.</li>
-        <li>برنامه 3Food Terminal Agent باید روی همان کامپیوتر نصب و با نشانی HTTPS سرور و توکن عامل ثبت‌شده راه‌اندازی شده باشد.</li>
+        <li>برنامه PersiaCoder Terminal Agent باید روی همان کامپیوتر نصب و با نشانی HTTPS سرور و توکن عامل ثبت‌شده راه‌اندازی شده باشد.</li>
         <li>مدل دستگاه، نسخه Firmware و روش ارتباط مجاز را از پشتیبانی سامان‌کیش تأیید بگیرید؛ سازگاری PAX S80 Plus با هر نسخه SSP1126 را بدون تأیید فنی فرض نکنید.</li>
       </ol>
     </div>
