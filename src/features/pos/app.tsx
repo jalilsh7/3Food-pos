@@ -282,7 +282,7 @@ export function GrillApp() {
           )}
           <div className="min-w-0">
             <p className="truncate text-base font-extrabold tracking-tight sm:text-lg">{appearance.brandName.trim() || shop || "صندوق فروشگاهی"}</p>
-            <p className="hidden text-[11px] font-medium text-muted sm:block sm:text-xs">سامانه مدیریت و فروش 3Food</p>
+            <p className="hidden text-[11px] font-medium text-muted sm:block sm:text-xs">سامانه مدیریت و فروش PersiaCoder</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
@@ -346,7 +346,7 @@ function PosWorkspace({ userId, allowed, view, setView, role, sessionError, dash
           {visibleAllowed.map(renderNavItem)}
         </div>
         <div className="mt-auto hidden justify-center border-t border-line/70 pt-3 lg:flex">
-          <span title="3Food POS" className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-surface text-leaf shadow-sm"><UtensilsCrossed size={19} /></span>
+          <span title="PersiaCoder POS" className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-surface text-leaf shadow-sm"><UtensilsCrossed size={19} /></span>
         </div>
       </nav>
       <main className="pos-main min-w-0">
