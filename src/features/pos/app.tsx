@@ -632,7 +632,8 @@ function PosScreen({ role }: { role: Role }) {
       if(status==="cancelled"){
         pendingTerminalPayment.current=null;
         pendingTerminalRequest.current=null;
-        throw new Error("تراکنش کارتخوان لغو شد؛ اکنون می‌توانید پرداخت جدیدی انجام دهید.");
+        const reason=result.payment.response_message?.trim();
+        throw new Error(reason || "تراکنش کارتخوان لغو شد؛ اکنون می‌توانید پرداخت جدیدی انجام دهید.");
       }
       if(status==="unknown"||status==="expired")throw new Error("نتیجه تراکنش قطعی نیست. قبل از تلاش مجدد، وضعیت را از کارتخوان یا بانک استعلام کنید.");
       await new Promise<void>(resolve=>window.setTimeout(resolve,1500));
