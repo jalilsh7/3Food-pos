@@ -6,6 +6,8 @@ using System.Net.Http.Json;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 
 const string Version = "0.4.0";
@@ -17,13 +19,26 @@ if (!File.Exists(configPath)) {
 AgentConfig? config;
 try { config = JsonSerializer.Deserialize<AgentConfig>(await File.ReadAllTextAsync(configPath)); }
 catch (Exception ex) { Console.Error.WriteLine("Invalid configuration: " + Safe(ex.Message)); return 2; }
-if (config is null || !Uri.TryCreate(config.ApiBaseUrl, UriKind.Absolute, out var apiUri) ||
-    apiUri.Scheme != Uri.UriSchemeHttps || !Regex.IsMatch(config.Token, "^[a-f0-9]{64}$")) {
+if (config is null) {
+    Console.Error.WriteLine("Configuration is missing.");
+    return 2;
+}
+string token;
+try {
+    token = !string.IsNullOrWhiteSpace(config.ProtectedToken)
+        ? Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(config.ProtectedToken), null, DataProtectionScope.CurrentUser))
+        : config.Token; // Legacy plaintext configuration remains supported for migration only.
+} catch (Exception ex) {
+    Console.Error.WriteLine("Could not decrypt the saved token for this Windows user: " + Safe(ex.Message));
+    return 2;
+}
+if (!Uri.TryCreate(config.ApiBaseUrl, UriKind.Absolute, out var apiUri) ||
+    apiUri.Scheme != Uri.UriSchemeHttps || !Regex.IsMatch(token, "^[a-f0-9]{64}$")) {
     Console.Error.WriteLine("A valid HTTPS API URL and 64-character token are required.");
     return 2;
 }
 using var client = new HttpClient { BaseAddress = new Uri(apiUri.ToString().TrimEnd('/') + "/"), Timeout = TimeSpan.FromSeconds(20) };
-client.DefaultRequestHeaders.Add("X-Terminal-Agent-Token", config.Token);
+client.DefaultRequestHeaders.Add("X-Terminal-Agent-Token", token);
 client.DefaultRequestHeaders.Add("X-Terminal-Agent-Version", Version);
 var driversDirectory = Path.Combine(AppContext.BaseDirectory, "drivers");
 var drivers = LoadDrivers(driversDirectory);
