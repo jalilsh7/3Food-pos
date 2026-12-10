@@ -109,7 +109,7 @@ if (str_starts_with($path, '/data-management')) {
             json_response(['ok'=>true]);
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
-            error_log('[3Food POS] Data archive operation failed: '.$e->getMessage());
+            error_log('[PersiaCoder POS] Data archive operation failed: '.$e->getMessage());
             json_response(['ok'=>false,'error'=>'data_management_failed','message'=>'عملیات آرشیو یا حذف انجام نشد'],500);
         }
     }
