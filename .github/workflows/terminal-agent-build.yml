@@ -32,7 +32,7 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item terminal-agent/README-FA.md artifacts/PersiaCoder-Terminal-Agent/README-FA.md
-          @'
+          $manifest = @'
           {
             "product": "PersiaCoder POS",
             "component": "Windows Terminal Agent",
@@ -43,13 +43,15 @@ jobs:
             "vendorSdkIncluded": false,
             "vendorSdkNote": "Place vendor-provided x86 SDK files in the drivers folder from a trusted distribution. Payment remains disabled until verified."
           }
-          '@ | Set-Content artifacts/PersiaCoder-Terminal-Agent/package-manifest.json -Encoding utf8
-          @'
+          '@
+          Set-Content -Path artifacts/PersiaCoder-Terminal-Agent/package-manifest.json -Value $manifest -Encoding utf8
+          $exampleConfig = @'
           {
             "api_base_url": "https://pos.3food.ir/",
             "token_protected": ""
           }
-          '@ | Set-Content artifacts/PersiaCoder-Terminal-Agent/terminal-agent.example.json -Encoding utf8
+          '@
+          Set-Content -Path artifacts/PersiaCoder-Terminal-Agent/terminal-agent.example.json -Value $exampleConfig -Encoding utf8
           Compress-Archive -Path artifacts/PersiaCoder-Terminal-Agent/* -DestinationPath artifacts/PersiaCoder-Terminal-Agent-win-x64.zip -Force
       - name: Upload complete Windows package
         uses: actions/upload-artifact@v6
