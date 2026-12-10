@@ -1,4 +1,4 @@
-# 3Food POS — Minimal Light Design System
+# PersiaCoder POS — Minimal Light Design System
 
 ## Direction
 - Visual direction: Minimal Light
