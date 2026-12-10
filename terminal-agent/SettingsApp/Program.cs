@@ -154,7 +154,19 @@ internal sealed class SettingsForm : Form
         _status.ForeColor = Color.FromArgb(75, 91, 108);
         _status.Padding = new Padding(4, 5, 4, 2);
         footer.Controls.Add(_status);
-        contentPanel.Controls.Add(footer);\n\n        void FitCards()\n        {\n            var availableWidth = Math.Max(560, contentPanel.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 8);\n            foreach (Control item in contentPanel.Controls)\n            {\n                item.Width = availableWidth;\n                item.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;\n            }\n        }\n        contentPanel.SizeChanged += (_, _) => FitCards();\n        Shown += (_, _) => FitCards();
+        contentPanel.Controls.Add(footer);
+
+        void FitCards()
+        {
+            var availableWidth = Math.Max(560, contentPanel.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 8);
+            foreach (Control item in contentPanel.Controls)
+            {
+                item.Width = availableWidth;
+                item.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            }
+        }
+        contentPanel.SizeChanged += (_, _) => FitCards();
+        Shown += (_, _) => FitCards();
     }
 
     private static void StyleInput(Control input)
