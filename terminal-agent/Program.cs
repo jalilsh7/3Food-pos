@@ -16,6 +16,11 @@ Directory.CreateDirectory(logDirectory);
 var logWriter = new StreamWriter(new FileStream(Path.Combine(logDirectory, "agent.log"), FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
 Console.SetOut(logWriter);
 Console.SetError(logWriter);
+using var singleInstance = new Mutex(true, @"Local\PersiaCoder.TerminalAgent", out var isFirstInstance);
+if (!isFirstInstance) {
+    Console.WriteLine("A PersiaCoder Terminal Agent instance is already running for this Windows session.");
+    return 0;
+}
 var configPath = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(AppContext.BaseDirectory, "terminal-agent.json");
 if (!File.Exists(configPath)) {
     Console.Error.WriteLine("terminal-agent.json was not found. Copy terminal-agent.example.json and set the token.");
