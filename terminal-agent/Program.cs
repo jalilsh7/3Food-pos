@@ -1,3 +1,5 @@
+// Copyright (c) 2026 PersiaCoder. All rights reserved in this original component.
+// Product: PERSIACODER-POS | Component: PCPOS-TERMINAL-AGENT
 using System.Net;
 using System.Net.Sockets;
 using System.Net.Http.Json;
