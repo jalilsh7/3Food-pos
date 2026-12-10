@@ -1,4 +1,7 @@
 <?php
+/** Copyright (c) 2026 PersiaCoder. All rights reserved in this original component.
+ * Product: PERSIACODER-POS | Component: PCPOS-PUBLIC-API
+ */
 declare(strict_types=1);
 
 date_default_timezone_set('UTC');
