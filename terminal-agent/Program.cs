@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Security.Cryptography;
 
 const string Version = "0.4.0";
 var configPath = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(AppContext.BaseDirectory, "terminal-agent.json");
@@ -15,18 +16,23 @@ if (!File.Exists(configPath)) {
 AgentConfig? config;
 try { config = JsonSerializer.Deserialize<AgentConfig>(await File.ReadAllTextAsync(configPath)); }
 catch (Exception ex) { Console.Error.WriteLine("Invalid configuration: " + Safe(ex.Message)); return 2; }
+string token = config?.Token ?? "";
+try {
+    if (string.IsNullOrWhiteSpace(token) && !string.IsNullOrWhiteSpace(config?.TokenProtected))
+        token = System.Text.Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(config.TokenProtected), null, DataProtectionScope.CurrentUser));
+} catch (Exception ex) { Console.Error.WriteLine("Could not decrypt the saved Agent key for this Windows user: " + Safe(ex.Message)); return 2; }
 if (config is null || !Uri.TryCreate(config.ApiBaseUrl, UriKind.Absolute, out var apiUri) ||
-    apiUri.Scheme != Uri.UriSchemeHttps || !Regex.IsMatch(config.Token, "^[a-f0-9]{64}$")) {
+    apiUri.Scheme != Uri.UriSchemeHttps || !Regex.IsMatch(token, "^[a-f0-9]{64}$")) {
     Console.Error.WriteLine("A valid HTTPS API URL and 64-character token are required.");
     return 2;
 }
 using var client = new HttpClient { BaseAddress = new Uri(apiUri.ToString().TrimEnd('/') + "/"), Timeout = TimeSpan.FromSeconds(20) };
-client.DefaultRequestHeaders.Add("X-Terminal-Agent-Token", config.Token);
+client.DefaultRequestHeaders.Add("X-Terminal-Agent-Token", token);
 client.DefaultRequestHeaders.Add("X-Terminal-Agent-Version", Version);
 var driversDirectory = Path.Combine(AppContext.BaseDirectory, "drivers");
 var drivers = LoadDrivers(driversDirectory);
 drivers["sep_ssp1126"] = new SepSsp1126Driver(driversDirectory);
-Console.WriteLine($"3Food POS terminal agent {Version}; loaded {drivers.Count} driver(s). Press Ctrl+C to stop.");
+Console.WriteLine($"Persia Coder terminal agent {Version}; loaded {drivers.Count} driver(s). Press Ctrl+C to stop.");
 using var stop = new CancellationTokenSource();
 var localHealthTask = RunLocalHealthServerAsync(apiUri.GetLeftPart(UriPartial.Authority), stop.Token);
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
@@ -203,7 +209,7 @@ static async Task RunLocalHealthServerAsync(string allowedOrigin, CancellationTo
             }
             await WriteLocalJsonAsync(response, 200, new {
                 ok = true,
-                service = "3food-terminal-agent",
+                service = "persia-coder-terminal-agent",
                 version = Version
             });
         } catch (Exception ex) {
