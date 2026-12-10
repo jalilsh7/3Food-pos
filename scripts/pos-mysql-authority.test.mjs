@@ -53,6 +53,7 @@ test("full sales cleanup reverses internal ledgers and makes terminal payment ha
   assert.ok(bulkCleanup.includes("SET order_id=NULL"));
   assert.ok(bulkCleanup.includes("DELETE FROM pos_terminal_payments WHERE order_id IN"));
   assert.ok(bulkCleanup.includes("effects_reversed"));
+  assert.ok(bulkCleanup.includes("AND reversed_at IS NULL GROUP BY discount_id"));
   assert.ok(dataManagementScreen.includes("پاک‌سازی کامل سوابق داخلی"));
   assert.ok(dataManagementScreen.includes("پاک‌سازی کامل همراه با پرداخت‌ها"));
   assert.ok(dataManagementScreen.includes("orderCleanupMode"));
