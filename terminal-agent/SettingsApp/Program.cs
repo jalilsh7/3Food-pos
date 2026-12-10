@@ -110,6 +110,8 @@ internal sealed class SettingsForm : Form
             if (!File.Exists(configPath)) return;
             using var doc = JsonDocument.Parse(File.ReadAllText(configPath));
             if (doc.RootElement.TryGetProperty("api_base_url", out var url)) server.Text = url.GetString() ?? server.Text;
+            if (doc.RootElement.TryGetProperty("terminal_host", out var savedHost)) host.Text = savedHost.GetString() ?? host.Text;
+            if (doc.RootElement.TryGetProperty("terminal_port", out var savedPort) && savedPort.TryGetInt32(out var parsedPort) && parsedPort >= 1 && parsedPort <= 65535) port.Value = parsedPort;
             if (doc.RootElement.TryGetProperty("token_protected", out var encrypted) && !string.IsNullOrWhiteSpace(encrypted.GetString()))
                 token.Text = Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(encrypted.GetString()!), null, DataProtectionScope.CurrentUser));
         }
@@ -124,7 +126,7 @@ internal sealed class SettingsForm : Form
             throw new InvalidOperationException("توکن باید دقیقاً ۶۴ کاراکتر هگزادسیمال باشد.");
         Directory.CreateDirectory(dataDirectory);
         var protectedToken = Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(token.Text.Trim().ToLowerInvariant()), null, DataProtectionScope.CurrentUser));
-        var json = JsonSerializer.Serialize(new { api_base_url = uri.ToString(), token_protected = protectedToken }, new JsonSerializerOptions { WriteIndented = true });
+        var json = JsonSerializer.Serialize(new { api_base_url = uri.ToString(), terminal_host = host.Text.Trim(), terminal_port = (int)port.Value, token_protected = protectedToken }, new JsonSerializerOptions { WriteIndented = true });
         File.WriteAllText(configPath, json, new UTF8Encoding(false));
         Append("تنظیمات ذخیره شد؛ توکن با Windows DPAPI و در محدوده همین حساب ویندوز رمزگذاری شد.");
     }
