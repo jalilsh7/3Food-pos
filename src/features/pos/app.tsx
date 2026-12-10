@@ -601,7 +601,7 @@ function PosScreen({ role }: { role: Role }) {
           setTerminalOptions(available);
           const terminal=available.find(t=>t.id===selectedTerminalId)??available.find(t=>t.is_default||t.isDefault)??available[0];
           if(!terminal)throw new Error("کارتخوان آنلاین و دارای درایور تأییدشده پیدا نشد؛ تنظیمات کارتخوان را بررسی کنید.");
-          request={key:crypto.randomUUID(),amount,terminalId:terminal.id};
+          request={key:crypto.randomUUID(),amount:amountRial,terminalId:terminal.id};
           pendingTerminalRequest.current=request;
         }
         // A retry must keep the original terminal even if its agent is now offline
