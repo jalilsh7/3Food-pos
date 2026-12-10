@@ -24,7 +24,7 @@ if ($path === '/woocommerce/check-connection' && $method === 'POST') {
         audit($pdo,(int)$actor['id'],'woocommerce_connection_verified','integration','woocommerce',[]);
         $priceSync=null;
         try { $priceSync=threefood_wc_push_authoritative_prices($pdo,$config,(int)$actor['id']); }
-        catch(Throwable $syncError){ error_log('[3Food POS] Initial WooCommerce price sync failed: '.$syncError->getMessage()); $priceSync=['source'=>'pos','updated'=>0,'failed'=>1,'error'=>$syncError->getMessage()]; }
+        catch(Throwable $syncError){ error_log('[PersiaCoder POS] Initial WooCommerce price sync failed: '.$syncError->getMessage()); $priceSync=['source'=>'pos','updated'=>0,'failed'=>1,'error'=>$syncError->getMessage()]; }
         json_response(['ok'=>true,'connected'=>true,'connectionState'=>'connected','lastCheckedAt'=>$checkedAt,'message'=>$status['message'],'priceSync'=>$priceSync]);
     } catch(Throwable $e) {
         $raw=$e->getMessage();
@@ -41,7 +41,7 @@ if ($path === '/woocommerce/settings' && $method === 'POST') {
     $key=trim((string)($body['consumerKey']??'')); $secret=trim((string)($body['consumerSecret']??''));
     if (!filter_var($url,FILTER_VALIDATE_URL) || strtolower((string)parse_url($url,PHP_URL_SCHEME))!=='https' || parse_url($url,PHP_URL_USER)!==null || parse_url($url,PHP_URL_QUERY)!==null || parse_url($url,PHP_URL_FRAGMENT)!==null || strlen($url)>300 || !preg_match('/^ck_[A-Za-z0-9]{20,}$/D',$key) || !preg_match('/^cs_[A-Za-z0-9]{20,}$/D',$secret)) json_response(['ok'=>false,'error'=>'invalid_woocommerce_credentials','message'=>'آدرس HTTPS و کلیدهای معتبر WooCommerce را وارد کنید'],422);
     try { threefood_wc_save($pdo,['url'=>$url,'key'=>$key,'secret'=>$secret],(string)$config['app_key'],(int)$actor['id']); threefood_wc_connection_status_save($pdo,['state'=>'unchecked','checkedAt'=>null,'message'=>'اطلاعات اتصال تغییر کرده؛ بررسی مجدد لازم است.'],(int)$actor['id']); audit($pdo,(int)$actor['id'],'woocommerce_credentials_saved','integration','woocommerce',[]); json_response(['ok'=>true,'saved'=>true]); }
-    catch(Throwable $e){ error_log('[3Food POS] WooCommerce credential save failed: '.$e->getMessage()); json_response(['ok'=>false,'error'=>'woocommerce_save_failed','message'=>'ذخیره اتصال ووکامرس انجام نشد'],500); }
+    catch(Throwable $e){ error_log('[PersiaCoder POS] WooCommerce credential save failed: '.$e->getMessage()); json_response(['ok'=>false,'error'=>'woocommerce_save_failed','message'=>'ذخیره اتصال ووکامرس انجام نشد'],500); }
 }
 
 
@@ -75,7 +75,7 @@ if ($path === '/woocommerce/sync-settings' && $method === 'POST') {
     audit($pdo,(int)$actor['id'],'woocommerce_sync_settings_saved','integration','woocommerce',['direction'=>$direction,'priceSource'=>$priceSource,'autoEnabled'=>$settings['autoEnabled'],'intervalMinutes'=>$interval]);
     $priceSync=null;
     try { $priceSync=threefood_wc_push_authoritative_prices($pdo,$config,(int)$actor['id']); }
-    catch(Throwable $syncError){ error_log('[3Food POS] Price source changed but initial synchronization failed: '.$syncError->getMessage()); $priceSync=['source'=>$priceSource,'updated'=>0,'failed'=>1,'error'=>$syncError->getMessage()]; }
+    catch(Throwable $syncError){ error_log('[PersiaCoder POS] Price source changed but initial synchronization failed: '.$syncError->getMessage()); $priceSync=['source'=>$priceSource,'updated'=>0,'failed'=>1,'error'=>$syncError->getMessage()]; }
     json_response(['ok'=>true,'settings'=>$settings,'priceSync'=>$priceSync,'note'=>'برای همگام‌سازی فوری قیمت، اتصال محصولات لازم است؛ اجرای دوره‌ای سایر فیلدها به Cron هاست وابسته است.']);
 }
 
@@ -121,7 +121,7 @@ if ($path === '/woocommerce/catalog' && $method === 'GET') {
         $stmt=$pdo->query("SELECT id,payload FROM pos_records WHERE resource='products' ORDER BY created_at ASC");
         foreach($stmt->fetchAll() as $row){$p=json_decode((string)$row['payload'],true);if(is_array($p))$local[]=['id'=>(string)$row['id'],'name'=>(string)($p['name']??''),'sku'=>(string)($p['sku']??''),'price'=>(int)($p['price']??0)];}
         json_response(['ok'=>true,'woocommerce'=>$items,'pos'=>$local,'links'=>threefood_wc_links_read($pdo)]);
-    } catch(Throwable $e){threefood_wc_connection_status_auth_failure($pdo,$e,0);error_log('[3Food POS] WooCommerce catalog failed: '.$e->getMessage());json_response(['ok'=>false,'error'=>'woocommerce_catalog_failed','message'=>'دریافت فهرست محصولات سایت انجام نشد'],502);}
+    } catch(Throwable $e){threefood_wc_connection_status_auth_failure($pdo,$e,0);error_log('[PersiaCoder POS] WooCommerce catalog failed: '.$e->getMessage());json_response(['ok'=>false,'error'=>'woocommerce_catalog_failed','message'=>'دریافت فهرست محصولات سایت انجام نشد'],502);}
 }
 if ($path === '/woocommerce/links' && $method === 'GET') {
     require_role($pdo,['manager']);
@@ -195,11 +195,11 @@ if ($path === '/woocommerce/links' && $method === 'POST') {
         audit($pdo,(int)$actor['id'],'woocommerce_product_linked','integration','woocommerce',['woocommerce_product_id'=>$wcProductId,'woocommerce_variation_id'=>$wcVariationId,'pos_product_id'=>$posProductId]);
         $priceSync=null;
         try { $priceSync=threefood_wc_push_authoritative_prices($pdo,$config,(int)$actor['id'],$posProductId); }
-        catch(Throwable $syncError){ error_log('[3Food POS] Product linked but initial price push failed: '.$syncError->getMessage()); $priceSync=['source'=>'pos','updated'=>0,'failed'=>1,'error'=>$syncError->getMessage()]; }
+        catch(Throwable $syncError){ error_log('[PersiaCoder POS] Product linked but initial price push failed: '.$syncError->getMessage()); $priceSync=['source'=>'pos','updated'=>0,'failed'=>1,'error'=>$syncError->getMessage()]; }
         json_response(['ok'=>true,'link'=>$links[$key],'priceSync'=>$priceSync]);
     } catch(Throwable $e) {
         threefood_wc_connection_status_auth_failure($pdo,$e,0);
-        error_log('[3Food POS] WooCommerce product link failed: '.$e->getMessage());
+        error_log('[PersiaCoder POS] WooCommerce product link failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'woocommerce_link_baseline_failed','message'=>'اتصال محصول انجام نشد؛ اطلاعات سایت و صندوق را بررسی کنید'],502);
     }
 }
@@ -272,7 +272,7 @@ if ($path === '/woocommerce/conflicts' && $method === 'POST') {
         json_response(['ok'=>true,'link'=>$currentLinks[$key]]);
     } catch(Throwable $e) {
         threefood_wc_connection_status_auth_failure($pdo,$e,0);
-        error_log('[3Food POS] WooCommerce conflict resolution failed: '.$e->getMessage());
+        error_log('[PersiaCoder POS] WooCommerce conflict resolution failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'woocommerce_conflict_resolution_failed','message'=>'حل تعارض ووکامرس انجام نشد؛ اتصال و وضعیت محصول را بررسی کنید'],502);
     }
 }
@@ -316,7 +316,7 @@ if ($path === '/woocommerce/reports/sync' && $method === 'POST') {
         $save->execute([$payload,(int)$actor['id']]);
         audit($pdo,(int)$actor['id'],'woocommerce_site_report_synced','integration','woocommerce',['from'=>$from,'to'=>$to,'orders'=>count($orders)]);
         json_response(['ok'=>true,'report'=>$snapshot]);
-    } catch(Throwable $e){threefood_wc_connection_status_auth_failure($pdo,$e,0);error_log('[3Food POS] WooCommerce report sync failed: '.$e->getMessage());json_response(['ok'=>false,'error'=>'woocommerce_report_sync_failed','message'=>'دریافت گزارش سایت انجام نشد؛ اتصال و دسترسی REST API را بررسی کنید'],502);}
+    } catch(Throwable $e){threefood_wc_connection_status_auth_failure($pdo,$e,0);error_log('[PersiaCoder POS] WooCommerce report sync failed: '.$e->getMessage());json_response(['ok'=>false,'error'=>'woocommerce_report_sync_failed','message'=>'دریافت گزارش سایت انجام نشد؛ اتصال و دسترسی REST API را بررسی کنید'],502);}
 }
 if ($path === '/woocommerce/reports' && $method === 'GET') {
     $reportViewer=require_user($pdo);
@@ -337,7 +337,7 @@ if ($path === '/woocommerce/sync' && $method === 'POST') {
         $result=threefood_wc_sync_run($pdo,$config,(int)$actor['id'],$manualDirection);
         json_response($result);
     } catch(Throwable $e) {
-        error_log('[3Food POS] WooCommerce sync failed: '.$e->getMessage());
+        error_log('[PersiaCoder POS] WooCommerce sync failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'woocommerce_sync_failed','message'=>'همگام‌سازی ووکامرس انجام نشد؛ اتصال و دسترسی API را بررسی کنید'],502);
     }
 }

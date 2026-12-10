@@ -226,7 +226,7 @@ function threefood_wc_push_authoritative_prices(PDO $pdo, array $config, int $ac
             $updated++; $items[]=['posProductId'=>$id,'result'=>'success','price'=>$price];
         } catch(Throwable $e) {
             $failed++; $items[]=['posProductId'=>$id,'result'=>'failed','detail'=>$e->getMessage()];
-            error_log('[3Food POS] WooCommerce authoritative price sync failed for '.$id.': '.$e->getMessage());
+            error_log('[PersiaCoder POS] WooCommerce authoritative price sync failed for '.$id.': '.$e->getMessage());
         }
     }
     unset($link);

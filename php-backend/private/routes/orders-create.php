@@ -468,7 +468,7 @@ if ($method === 'POST' && $path === '/orders') {
                 ]]);
             }
         }
-        error_log('[3Food POS] Order creation failed: ' . $e->getMessage());
+        error_log('[PersiaCoder POS] Order creation failed: ' . $e->getMessage());
         json_response(['ok' => false, 'error' => 'order_create_failed', 'message' => 'ثبت سفارش انجام نشد'], 500);
     }
 }

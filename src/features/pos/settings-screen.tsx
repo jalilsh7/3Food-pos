@@ -105,7 +105,7 @@ export function SettingsScreen({ userId, saveRecord }: { userId: number | string
       setNote("حجم فایل پشتیبان بیشتر از ۸ مگابایت است.");
       return;
     }
-    if (!window.confirm("هشدار: بازیابی فقط روی دیتابیس عملیاتی خالی مجاز است. فایل باید متعلق به 3Food POS و قابل اعتماد باشد. ادامه می‌دهید؟")) return;
+    if (!window.confirm("هشدار: بازیابی فقط روی دیتابیس عملیاتی خالی مجاز است. فایل باید متعلق به PersiaCoder POS و قابل اعتماد باشد. ادامه می‌دهید؟")) return;
     setRestoring(true);
     setNote("");
     try {
@@ -280,7 +280,7 @@ function SmsGatewaySettingsPanel() {
   const [form,setForm]=useState<SmsGatewayForm>({enabled:false,username:"",apiKey:"",sender:"",fromSupportOne:"",fromSupportTwo:"",inboxLocation:"",inboxFrom:""});
   const [hasApiKey,setHasApiKey]=useState(false);
   const [testPhone,setTestPhone]=useState("");
-  const [testText,setTestText]=useState("پیام آزمایشی اتصال سامانه فروشگاهی 3Food");
+  const [testText,setTestText]=useState("پیام آزمایشی اتصال سامانه فروشگاهی PersiaCoder");
   const [busy,setBusy]=useState(false);
   const [note,setNote]=useState("");
   const [connectionState,setConnectionState]=useState<"unknown"|"saved"|"connected"|"failed">("unknown");
@@ -317,7 +317,7 @@ function SmsGatewaySettingsPanel() {
     try{
       const report=await phpApi.getSmsDiagnostics();
       const lines=[
-        "3Food POS - SMS diagnostic report",
+        "PersiaCoder POS - SMS diagnostic report",
         "Generated: "+report.generatedAt,
         "Provider: "+report.provider,
         "Storage source: "+report.storageSource,

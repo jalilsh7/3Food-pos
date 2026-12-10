@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 PersiaCoder. All rights reserved in this original component. Product: PERSIACODER-POS | Component: PCPOS-APPEARANCE */
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { phpApi, type AppearanceSettings } from "@/lib/api/php-client";
 // eslint-disable-next-line react-refresh/only-export-components
@@ -21,7 +22,7 @@ function readableInk(hex:string){const value=safeColor(hex,"#174b3f").slice(1);c
 function applyAppearance(s:AppearanceSettings){
  const root=document.documentElement,dark=s.mode==="dark";
  const brand=(s.brandName||"صندوق فروشگاهی").trim()||"صندوق فروشگاهی";
- document.title=brand==="صندوق فروشگاهی"?"3Food POS":`${brand} | 3Food POS`;
+ document.title=brand==="صندوق فروشگاهی"?"PersiaCoder POS":`${brand} | PersiaCoder POS`;
  const icon=document.querySelector<HTMLLinkElement>('link[rel="icon"]');
  if(icon&&s.logoUrl){icon.removeAttribute("type");icon.href=s.logoUrl;}
  else if(icon){icon.type="image/svg+xml";icon.href="/icons/3food-pwa.svg";}

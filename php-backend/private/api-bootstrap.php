@@ -1,4 +1,7 @@
 <?php
+/** Copyright (c) 2026 PersiaCoder. All rights reserved in this original component.
+ * Product: PERSIACODER-POS | Component: PCPOS-API-BOOTSTRAP
+ */
 
 // Domain services are loaded here to preserve the existing shared API runtime.
 require_once __DIR__ . '/services/recipe-cost.php';
@@ -82,7 +85,7 @@ function db(array $config): PDO {
         $pdo->exec("SET time_zone = '+00:00'");
         return $pdo;
     } catch (Throwable $e) {
-        error_log('[3Food POS] Database connection failed: ' . $e->getMessage());
+        error_log('[PersiaCoder POS] Database connection failed: ' . $e->getMessage());
         json_response(['ok' => false, 'error' => 'database_unavailable', 'message' => 'اتصال به دیتابیس برقرار نشد'], 503);
     }
 }
@@ -219,7 +222,7 @@ function get_role_permissions(PDO $pdo, string $role): array {
         // Do not hide unrelated database failures.
         $driverCode=(int)($e->errorInfo[1]??0);
         if ($e->getCode()==='42S02'||$driverCode===1146) {
-            error_log('[3Food POS] app_role_permissions is missing; using safe role defaults until migration 013 is applied.');
+            error_log('[PersiaCoder POS] app_role_permissions is missing; using safe role defaults until migration 013 is applied.');
             return default_role_permissions($role);
         }
         throw $e;

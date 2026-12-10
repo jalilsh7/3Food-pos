@@ -42,7 +42,7 @@ if (preg_match('#^/products/([A-Za-z0-9_-]+)/stock$#D', $path, $stockMatch) && $
         json_response(['ok' => true, 'item' => $item]);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        error_log('[3Food POS] Product stock adjustment failed: ' . $e->getMessage());
+        error_log('[PersiaCoder POS] Product stock adjustment failed: ' . $e->getMessage());
         json_response(['ok' => false, 'error' => 'stock_adjustment_failed', 'message' => 'تغییر موجودی محصول ذخیره نشد'], 500);
     }
 }
@@ -89,7 +89,7 @@ if (preg_match('#^/ingredients/([A-Za-z0-9_-]+)/stock$#D', $path, $stockMatch) &
         json_response(['ok' => true, 'item' => $item]);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        error_log('[3Food POS] Ingredient stock adjustment failed: ' . $e->getMessage());
+        error_log('[PersiaCoder POS] Ingredient stock adjustment failed: ' . $e->getMessage());
         json_response(['ok' => false, 'error' => 'stock_adjustment_failed', 'message' => 'تغییر موجودی ذخیره نشد'], 500);
     }
 }

@@ -206,7 +206,7 @@ if ($method === 'POST' && $path === '/backup/restore') {
         json_response(['ok' => false, 'error' => 'invalid_backup_data', 'message' => 'ساختار یا یکی از رکوردهای فایل پشتیبان معتبر نیست'], 422);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        error_log('[3Food POS] Backup restore failed: ' . $e->getMessage());
+        error_log('[PersiaCoder POS] Backup restore failed: ' . $e->getMessage());
         json_response(['ok' => false, 'error' => 'backup_restore_failed', 'message' => 'بازیابی انجام نشد؛ هیچ بخشی از اطلاعات تغییر نکرد'], 500);
     }
 }
@@ -272,7 +272,7 @@ if ($method === 'POST' && $path === '/migration/import') {
         if ($e instanceof InvalidArgumentException) {
             json_response(['ok' => false, 'error' => 'invalid_import_record', 'message' => 'یکی از رکوردهای انتقال داده معتبر نیست'], 422);
         }
-        error_log('[3Food POS] Legacy import failed: ' . $e->getMessage());
+        error_log('[PersiaCoder POS] Legacy import failed: ' . $e->getMessage());
         json_response(['ok' => false, 'error' => 'import_failed', 'message' => 'انتقال داده انجام نشد'], 500);
     }
 }

@@ -1246,7 +1246,7 @@ button.bg-ink:hover {
 [data-theme="dark"] .dash-donut:before{background:var(--color-surface)}
 @media(max-width:640px){.dash-chart-card{padding:1rem;min-height:0}.dash-line-wrap{height:190px}.dash-payment-layout{grid-template-columns:1fr;justify-items:center}.dash-payment-layout>div:last-child{width:100%}.pos-dashboard-screen .dash-metric{min-height:125px}}
 
-/* ===== 3Food V2 luxury visual system — cohesive, theme-aware and lightweight ===== */
+/* ===== PersiaCoder V2 luxury visual system — cohesive, theme-aware and lightweight ===== */
 
 html { scroll-behavior: smooth; }
 body {
@@ -1910,7 +1910,7 @@ body::before {
   }
 }
 
-/* Refined compact navigation — aligned with the quiet, minimal 3Food surface system. */
+/* Refined compact navigation — aligned with the quiet, minimal PersiaCoder surface system. */
 @media (min-width: 1024px) {
   .pos-app .pos-nav { width: 76px; padding: 0 0.45rem 0.8rem; background: var(--color-surface); border-inline: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); box-shadow: 0 8px 24px rgb(22 44 36 / 0.035); }
   .pos-app .pos-nav-list { gap: 0.45rem; padding: 0.8rem 0 0.65rem; }

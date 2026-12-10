@@ -23,7 +23,7 @@ function downloadJsonBackup(backup: unknown) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = `3food-backup-before-delete-${new Date().toISOString().slice(0, 10)}.json`;
+  anchor.download = `persiacoder-pos-backup-before-delete-${new Date().toISOString().slice(0, 10)}.json`;
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();

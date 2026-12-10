@@ -184,7 +184,7 @@ if (preg_match('#^/suppliers/([A-Za-z0-9_-]+)/invoices$#D', $path, $invoiceMatch
         json_response(['ok'=>true,'item'=>$record,'supplier'=>$supplier]);
     } catch(Throwable $e) {
         if($pdo->inTransaction())$pdo->rollBack();
-        error_log('[3Food POS] Supplier invoice failed: '.$e->getMessage());
+        error_log('[PersiaCoder POS] Supplier invoice failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'supplier_invoice_failed','message'=>'ثبت فاکتور و ورود اقلام انجام نشد'],500);
     }
 }
@@ -263,7 +263,7 @@ if (preg_match('#^/suppliers/([A-Za-z0-9_-]+)/purchases$#D', $path, $supplierMat
         json_response(['ok'=>true,'item'=>$item,'supplier'=>$supplier]);
     } catch(Throwable $e) {
         if($pdo->inTransaction())$pdo->rollBack();
-        error_log('[3Food POS] Supplier transaction failed: '.$e->getMessage());
+        error_log('[PersiaCoder POS] Supplier transaction failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'supplier_transaction_failed','message'=>'ثبت خرید یا تسویه انجام نشد'],500);
     }
 }
@@ -620,7 +620,7 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
         if($productWrite){
             try { $priceSync=threefood_wc_push_authoritative_prices($pdo,$config,(int)$actor['id'],$id); }
             catch(Throwable $syncError) {
-                error_log('[3Food POS] Product saved but immediate WooCommerce price sync failed: '.$syncError->getMessage());
+                error_log('[PersiaCoder POS] Product saved but immediate WooCommerce price sync failed: '.$syncError->getMessage());
                 $priceSync=['source'=>'pos','updated'=>0,'failed'=>1,'items'=>[['posProductId'=>$id,'result'=>'failed','detail'=>$syncError->getMessage()]]];
             }
         }

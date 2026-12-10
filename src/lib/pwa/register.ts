@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 PersiaCoder. All rights reserved in this original component. Product: PERSIACODER-POS | Component: PCPOS-PWA */
 /**
  * Registers the same-origin PWA service worker in production builds only.
  * The service worker deliberately excludes API responses and private data.
@@ -13,7 +14,7 @@ export function registerPwaServiceWorker(): void {
   window.addEventListener("load", () => {
     void navigator.serviceWorker.register(serviceWorkerUrl, { scope: baseUrl }).catch((error: unknown) => {
       // Registration is an enhancement; it must never prevent POS startup.
-      if (import.meta.env.DEV) console.warn("3Food PWA service worker registration failed", error);
+      if (import.meta.env.DEV) console.warn("PersiaCoder PWA service worker registration failed", error);
     });
   }, { once: true });
 }

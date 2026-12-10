@@ -46,7 +46,7 @@ if ($method === 'POST' && $path === '/setup/manager') {
         json_response(['ok' => true, 'user' => ['id' => $userId, 'username' => $username, 'display_name' => $display, 'role' => 'manager'], 'csrf_token' => $_SESSION['csrf']], 201);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        error_log('[3Food POS] Initial manager setup failed: ' . $e->getMessage());
+        error_log('[PersiaCoder POS] Initial manager setup failed: ' . $e->getMessage());
         json_response(['ok' => false, 'error' => 'setup_failed', 'message' => 'ساخت حساب مدیر انجام نشد'], 500);
     }
 }
@@ -165,7 +165,7 @@ if ($path === '/role-permissions' && $method === 'POST') {
         foreach(role_permission_keys() as $permission)$insert->execute([$role,$permission,in_array($permission,$permissions,true)?1:0]);
         audit($pdo,(int)$actor['id'],'role_permissions_updated','role',$role,['permissions'=>$permissions]);
         $pdo->commit(); json_response(['ok'=>true,'role'=>$role,'permissions'=>get_role_permissions($pdo,$role)]);
-    } catch(Throwable $e) { if($pdo->inTransaction())$pdo->rollBack(); error_log('[3Food POS] Role permissions update failed: '.$e->getMessage()); json_response(['ok'=>false,'error'=>'permissions_save_failed','message'=>'ذخیره دسترسی‌ها انجام نشد'],500); }
+    } catch(Throwable $e) { if($pdo->inTransaction())$pdo->rollBack(); error_log('[PersiaCoder POS] Role permissions update failed: '.$e->getMessage()); json_response(['ok'=>false,'error'=>'permissions_save_failed','message'=>'ذخیره دسترسی‌ها انجام نشد'],500); }
 }
 
 if ($method === 'GET' && $path === '/users') {
@@ -194,7 +194,7 @@ if ($method === 'POST' && $path === '/users') {
         json_response(['ok' => true, 'user' => ['id' => $id, 'username' => $username, 'display_name' => $display, 'role' => $role, 'is_active' => 1]], 201);
     } catch (PDOException $e) {
         if ($e->getCode() === '23000') json_response(['ok' => false, 'error' => 'username_exists', 'message' => 'این نام کاربری قبلاً ثبت شده است'], 409);
-        error_log('[3Food POS] User creation failed: ' . $e->getMessage());
+        error_log('[PersiaCoder POS] User creation failed: ' . $e->getMessage());
         json_response(['ok' => false, 'error' => 'user_create_failed', 'message' => 'ساخت کاربر انجام نشد'], 500);
     }
 }
@@ -261,7 +261,7 @@ if (preg_match('#^/users/(\\d+)$#', $path, $match) && $method === 'PATCH') {
         json_response(['ok' => true]);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        error_log('[3Food POS] User update failed: ' . $e->getMessage());
+        error_log('[PersiaCoder POS] User update failed: ' . $e->getMessage());
         json_response(['ok' => false, 'error' => 'user_update_failed', 'message' => 'ویرایش کاربر انجام نشد'], 500);
     }
 }

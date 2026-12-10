@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "3Food POS",
-  "short_name": "3Food",
-  "description": "صندوق فروشگاهی 3Food",
+  "name": "PersiaCoder POS",
+  "short_name": "PersiaCoder",
+  "description": "صندوق فروشگاهی PersiaCoder POS",
   "lang": "fa",
   "dir": "rtl",
   "start_url": "/",

@@ -75,7 +75,7 @@ if ($method==='POST' && $path==='/terminals') {
         json_response(['ok'=>true,'terminal'=>['id'=>$id,'agentId'=>$agentId,'name'=>$name,'providerCode'=>$provider,'driverCode'=>$driver,'connectionType'=>$connection,'connectionMode'=>$connectionMode,'host'=>$connectionMode==='lan_ssp1126'?$host:null,'port'=>$connectionMode==='lan_ssp1126'?$port:null,'enabled'=>$enabled===1,'isDefault'=>$isDefault===1]],201);
     } catch(Throwable $e) {
         if($pdo->inTransaction())$pdo->rollBack();
-        error_log('[3Food POS] Terminal save failed: '.$e->getMessage());
+        error_log('[PersiaCoder POS] Terminal save failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'terminal_save_failed','message'=>'ذخیره کارتخوان انجام نشد'],500);
     }
 }
@@ -102,7 +102,7 @@ if (preg_match('#^/terminals/([A-Za-z0-9_-]{1,100})/disable$#D',$path,$m) && $me
         json_response(['ok'=>true]);
     } catch(Throwable $e) {
         if($pdo->inTransaction())$pdo->rollBack();
-        error_log('[3Food POS] Terminal disable failed: '.$e->getMessage());
+        error_log('[PersiaCoder POS] Terminal disable failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'terminal_disable_failed','message'=>'غیرفعال‌سازی کارتخوان انجام نشد'],500);
     }
 }
@@ -153,7 +153,7 @@ if ($method==='POST' && $path==='/terminal-payments') {
         json_response(['ok'=>true,'payment'=>['id'=>$paymentId,'status'=>'queued','amount'=>$amount]],201);
     } catch(Throwable $e) {
         if($pdo->inTransaction())$pdo->rollBack();
-        error_log('[3Food POS] Terminal payment queue failed: '.$e->getMessage());
+        error_log('[PersiaCoder POS] Terminal payment queue failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'terminal_payment_queue_failed','message'=>'درخواست پرداخت ایجاد نشد'],500);
     }
 }
@@ -193,7 +193,7 @@ if (preg_match('#^/terminal-payments/([a-f0-9-]{36})/attach-order$#iD',$path,$m)
         json_response(['ok'=>true,'order_id'=>$orderId]);
     } catch(Throwable $e) {
         if($pdo->inTransaction())$pdo->rollBack();
-        error_log('[3Food POS] Terminal payment linking failed: '.$e->getMessage());
+        error_log('[PersiaCoder POS] Terminal payment linking failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'terminal_payment_link_failed','message'=>'اتصال تراکنش به سفارش انجام نشد'],500);
     }
 }
@@ -231,7 +231,7 @@ if ($method==='GET' && $path==='/terminal-agent/next') {
         json_response(['ok'=>true,'agent'=>['id'=>$agent['id'],'name'=>$agent['name']],'payment'=>$payment?:null]);
     } catch(Throwable $e) {
         if($pdo->inTransaction())$pdo->rollBack();
-        error_log('[3Food POS] Terminal agent poll failed: '.$e->getMessage());
+        error_log('[PersiaCoder POS] Terminal agent poll failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'terminal_agent_poll_failed'],500);
     }
 }

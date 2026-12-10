@@ -1,4 +1,4 @@
-# راهنمای migrationهای PHP/MySQL در 3Food POS V2
+# راهنمای migrationهای PHP/MySQL در PersiaCoder POS V2
 
 این پوشه فقط migrationهای backend نسخه V2 را نگه می‌دارد. migrationهای مسیر `database/v3/migrations/` متعلق به محصول V3 هستند و نباید روی دیتابیس V2 اجرا شوند.
 

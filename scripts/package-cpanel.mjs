@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 PersiaCoder. All rights reserved in this original component. Product: PERSIACODER-POS | Component: PCPOS-CPANEL-PACKAGER */
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { deflateRawSync } from "node:zlib";
 import { dirname, resolve } from "node:path";
@@ -158,10 +159,11 @@ cpSync(resolve(root, "php-backend/migrations"), resolve(databaseRoot, "migration
   recursive: true,
 });
 cpSync(resolve(root, "php-backend/README-FA.md"), resolve(packageRoot, "README-FA.md"));
+cpSync(resolve(root, "COPYRIGHT.md"), resolve(packageRoot, "COPYRIGHT.md"));
 cpSync(resolve(root, "php-backend/cron/woocommerce-sync.php"), resolve(cronRoot, "woocommerce-sync.php"));
 
 const guide = [
-  "# بسته استقرار 3Food POS روی cPanel",
+  "# بسته استقرار PersiaCoder POS روی cPanel",
   "",
   "## ساختار بسته",
   "",
@@ -204,6 +206,8 @@ const guide = [
 writeFileSync(resolve(packageRoot, "DEPLOYMENT-FA.md"), guide, "utf8");
 
 const manifest = {
+  productName: "PersiaCoder POS",
+  productIdentifier: "PERSIACODER-POS",
   staticEntry: "public/index.html",
   apiEntry: "public/api/index.php",
   privateConfigTemplate: "private/config.example.php",
@@ -212,6 +216,7 @@ const manifest = {
   privateApiRoutes: "private/routes/",
   privateDomainServices: "private/services/",
   schema: "database/schema.sql",
+  copyrightNotice: "COPYRIGHT.md",
 };
 writeFileSync(resolve(packageRoot, "package-manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
 
@@ -258,6 +263,7 @@ const packagedFiles = [
   "database/migrations/009-payment-terminal-foundation.sql",
   "database/migrations/010-order-dispatched-status.sql",
   "DEPLOYMENT-FA.md",
+  "COPYRIGHT.md",
 ];
 for (const relativePath of packagedFiles) {
   if (!existsSync(resolve(packageRoot, relativePath))) {
@@ -268,12 +274,12 @@ if (existsSync(resolve(privateRoot, "config.php"))) {
   throw new Error("A real private config must never be included in the generated package.");
 }
 // Never overwrite the historical archive or a previously generated update.
-const archivePath = resolve(root, "3food-pos-v2-update.zip");
+const archivePath = resolve(root, "persiacoder-pos-v2-update.zip");
 if (existsSync(archivePath)) {
-  throw new Error("Refusing to overwrite existing 3food-pos-v2-update.zip; move it aside or choose a new output name.");
+  throw new Error("Refusing to overwrite existing persiacoder-pos-v2-update.zip; move it aside or choose a new output name.");
 }
 const archiveEntries = writeZip(packageRoot, archivePath);
 if (!existsSync(archivePath) || statSync(archivePath).size < 1024 || archiveEntries < 10) {
   throw new Error("cPanel ZIP archive was not created correctly.");
 }
-console.log("cPanel package created and validated at dist-cpanel/ and 3food-pos-v2-update.zip (" + archiveEntries + " files).");
+console.log("cPanel package created and validated at dist-cpanel/ and persiacoder-pos-v2-update.zip (" + archiveEntries + " files).");
