@@ -1,4 +1,6 @@
 /* PersiaCoder POS service worker.
+ * Copyright (c) 2026 PersiaCoder. All rights reserved in this original component.
+ * Product: PERSIACODER-POS | Component: PCPOS-SERVICE-WORKER
  * Only the application shell and versioned static assets are cached.
  * API responses, authenticated data, and user uploads are never cached.
  */
