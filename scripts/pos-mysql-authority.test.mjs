@@ -39,7 +39,7 @@ test("bulk sales cleanup deletes only orders without ledger dependencies", () =>
   assert.ok(bulkCleanup.includes("NOT EXISTS (SELECT 1 FROM pos_order_effects e WHERE e.order_id=o.id)"));
   assert.ok(bulkCleanup.includes("NOT EXISTS (SELECT 1 FROM pos_discount_redemptions d WHERE d.order_id=o.id)"));
   assert.ok(bulkCleanup.includes("NOT EXISTS (SELECT 1 FROM pos_terminal_payments t WHERE t.order_id=o.id)"));
-  assert.ok(bulkCleanup.includes("'skipped'=>$resource==='orders'?$blocked:0"));
+  assert.ok(bulkCleanup.includes("'skipped'=>$resource==='orders'&&$mode==='safe'?$blocked:0"));
   assert.ok(bulkCleanup.includes("if($remaining===0)"));
   assert.ok(dataManagementScreen.includes("safeCount === 0"));
   assert.ok(dataManagementScreen.includes("فاکتور دارای سابقه مالی/انبار/تخفیف/پرداخت حفظ می‌شود"));
