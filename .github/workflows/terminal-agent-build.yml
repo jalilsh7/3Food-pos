@@ -1,4 +1,5 @@
 name: Windows terminal agent
+# Package the retained vendor SDK setup guidance with every rebuild artifact.
 on:
   push:
     branches:
