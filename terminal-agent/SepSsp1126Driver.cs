@@ -8,9 +8,9 @@ public sealed class SepSsp1126Driver : ITerminalDriver {
         // The vendor TLB does not match the guessed signatures in the first bridge draft.
         // Fail closed until the exact SDK contract is verified against the installed assembly.
         return Task.FromResult(new TerminalResult {
-            Status = "unknown",
+            Status = "cancelled",
             ResponseCode = "SSP1126_SDK_API_NOT_VERIFIED",
-            ResponseMessage = "رابط SDK سامان‌کیش هنوز با امضاهای واقعی DLL تطبیق داده نشده است؛ فرمان خرید ارسال نشد."
+            ResponseMessage = "فرمان خرید ارسال نشد؛ درایور SDK هنوز تأیید نشده است. هیچ مبلغی از طریق این درخواست به کارتخوان ارسال نشده و پایانه برای درخواست بعدی قفل نمی‌ماند."
         });
     }
 }
