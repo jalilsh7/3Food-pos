@@ -144,7 +144,7 @@ if ($path === '/sms/settings' && $method === 'POST') {
         audit($pdo, (int)$actor['id'], 'sms_gateway_settings_updated', 'sms', null, ['enabled'=>$enabled,'username_set'=>$username!=='','api_key_set'=>$apiKey!=='','api_key_used_for_auth'=>$apiKey!=='']);
         json_response(['ok'=>true,'saved'=>true,'hasApiKey'=>$apiKey!=='']);
     } catch (Throwable $e) {
-        error_log('[3Food POS] SMS settings save failed: '.$e->getMessage());
+        error_log('[PersiaCoder POS] SMS settings save failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'sms_settings_save_failed','message'=>'ذخیره امن تنظیمات پیامک انجام نشد'],500);
     }
 }
@@ -289,7 +289,7 @@ if ($method === 'POST' && $path === '/sms/birthday-sync') {
         json_response(['ok' => true, 'received' => count($messages), 'processed' => $processed, 'duplicates' => $duplicates, 'birthdays_saved' => $updated, 'unmatched' => $unmatched, 'ignored' => $ignored]);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        error_log('[3Food POS] Birthday SMS inbox sync failed: ' . $e->getMessage());
+        error_log('[PersiaCoder POS] Birthday SMS inbox sync failed: ' . $e->getMessage());
         $unsupported = str_starts_with($e->getMessage(), 'sms_inbox_');
         json_response([
             'ok' => false,
@@ -454,7 +454,7 @@ if ($method === 'POST' && $path === '/sms/send') {
         audit($pdo, (int)$actor['id'], 'sms_sent', 'sms', null, ['to'=>$to,'ok'=>$accepted,'mode'=>$bodyId!==''?'shared_service':($standardTest?'standard_test':'standard'),'body_id'=>$bodyId!==''?$bodyId:null,'event'=>$event,'customer_id'=>in_array($event,$consentEvents,true)?$customerId:null]);
         json_response(['ok'=>true,'sent'=>$accepted,'detail'=>$accepted?'پذیرش درخواست ارسال توسط سرویس ثبت شد':('پاسخ سرویس: '.substr($rawValue,0,180)),'providerResponse'=>$rawValue,'effectiveText'=>$bodyId===''?$message:null,'httpStatus'=>$httpStatus,'providerEndpoint'=>$bodyId!==''?'BaseServiceNumber':'SmartSMS/Send','mode'=>$bodyId!==''?'shared_service':'standard','bodyId'=>$bodyId!==''?$bodyId:null,'variableCount'=>count($variables)]);
     } catch (Throwable $e) {
-        error_log('[3Food POS] SMS provider request failed: '.$e->getMessage());
+        error_log('[PersiaCoder POS] SMS provider request failed: '.$e->getMessage());
         json_response(['ok'=>false,'error'=>'sms_provider_unavailable','message'=>'ارتباط با سرویس پیامک برقرار نشد؛ وضعیت درخواست نامشخص است و ارسال مجدد خودکار انجام نشد'],502);
     }
 }
