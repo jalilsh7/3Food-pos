@@ -83,7 +83,7 @@ if ($path === '/data-management/bulk-clear' && $method === 'POST') {
                     $stockUpdate=$pdo->prepare("UPDATE pos_records SET payload=?,updated_by=? WHERE resource='ingredients' AND id=?");
                     $stockUpdate->execute([json_encode($record,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),(int)$actor['id'],$rid]);
                 }
-                $redemptionStmt=$pdo->prepare("SELECT discount_id,COUNT(*) AS uses_count FROM pos_discount_redemptions WHERE order_id IN ($marks) GROUP BY discount_id FOR UPDATE");
+                $redemptionStmt=$pdo->prepare("SELECT discount_id,COUNT(*) AS uses_count FROM pos_discount_redemptions WHERE order_id IN ($marks) AND reversed_at IS NULL GROUP BY discount_id FOR UPDATE");
                 $redemptionStmt->execute($orderIds);
                 foreach($redemptionStmt->fetchAll() as $redemption) {
                     $discountId=(string)$redemption['discount_id'];
