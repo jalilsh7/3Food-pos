@@ -61,7 +61,7 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 
 export function PageHeading({ title, description, icon }: { title: string; description?: string; icon?: ReactNode }) {
   return (
-    <header className="pos-page-heading min-w-0 text-right" dir="rtl">
+    <header className="pos-page-heading min-w-0 flex-1 text-right" dir="rtl">
       <span className="pos-page-heading-mark" aria-hidden="true">
         {icon ?? <span />}
       </span>
