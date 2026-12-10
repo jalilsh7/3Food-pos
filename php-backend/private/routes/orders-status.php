@@ -111,7 +111,7 @@ if (preg_match('#^/orders/(\d+)/status$#', $path, $m) && $method === 'PATCH') {
         json_response(['ok' => true, 'status' => $status]);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        error_log('[3Food POS] Order status update failed: ' . $e->getMessage());
+        error_log('[PersiaCoder POS] Order status update failed: ' . $e->getMessage());
         json_response(['ok' => false, 'error' => 'order_status_update_failed', 'message' => 'تغییر وضعیت سفارش انجام نشد'], 500);
     }
 }
