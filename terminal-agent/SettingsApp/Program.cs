@@ -122,29 +122,29 @@ internal sealed class SettingsForm : Form
         if (!Regex.IsMatch(token.Text.Trim(), "^[a-fA-F0-9]{64}$"))
             throw new InvalidOperationException("توکن باید دقیقاً ۶۴ کاراکتر هگزادسیمال باشد.");
         Directory.CreateDirectory(dataDirectory);
-        var protectedToken = Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(token.Text.Trim()), null, DataProtectionScope.CurrentUser));
+        var protectedToken = Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(token.Text.Trim().ToLowerInvariant()), null, DataProtectionScope.CurrentUser));
         var json = JsonSerializer.Serialize(new { api_base_url = uri.ToString(), token_protected = protectedToken }, new JsonSerializerOptions { WriteIndented = true });
         File.WriteAllText(configPath, json, new UTF8Encoding(false));
         Append("تنظیمات ذخیره شد؛ توکن با Windows DPAPI و در محدوده همین حساب ویندوز رمزگذاری شد.");
     }
 
-    private async void TestServer()
+    private void TestServer()
     {
         if (!Uri.TryCreate(server.Text.Trim(), UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
             throw new InvalidOperationException("آدرس HTTPS معتبر وارد کنید.");
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
-        using var response = await client.GetAsync(uri);
+        using var response = client.GetAsync(uri).GetAwaiter().GetResult();
         Append($"سرور قابل دسترسی است؛ TLS برقرار شد و پاسخ HTTP {(int)response.StatusCode} دریافت شد. این تست احراز هویت توکن یا API عامل را تأیید نمی‌کند.");
     }
 
-    private async void TestTerminal()
+    private void TestTerminal()
     {
         if (!IPAddress.TryParse(host.Text.Trim(), out var address) || !IsPrivate(address))
             throw new InvalidOperationException("برای کارتخوان فقط IP خصوصی شبکه وارد کنید.");
         using var client = new TcpClient(address.AddressFamily);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
         var watch = Stopwatch.StartNew();
-        await client.ConnectAsync(address, (int)port.Value, timeout.Token);
+        client.ConnectAsync(address, (int)port.Value, timeout.Token).GetAwaiter().GetResult();
         Append($"اتصال TCP برقرار شد ({watch.ElapsedMilliseconds} ms). این تست فقط باز بودن پورت را نشان می‌دهد و آزمون پروتکل/SDK یا پرداخت نیست.");
     }
 
