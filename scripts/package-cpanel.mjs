@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 PersiaCoder. All rights reserved in this original component. Product: PERSIACODER-POS | Component: PCPOS-CPANEL-PACKAGER */
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { deflateRawSync } from "node:zlib";
 import { dirname, resolve } from "node:path";
