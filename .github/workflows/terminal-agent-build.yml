@@ -8,7 +8,7 @@ on:
       - '.github/workflows/terminal-agent-build.yml'
   pull_request:
     branches:
-      - main
+      - feature/persiacoder-pos-rebrand
     paths:
       - 'terminal-agent/**'
       - '.github/workflows/terminal-agent-build.yml'
