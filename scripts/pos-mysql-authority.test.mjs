@@ -29,3 +29,18 @@ test("legacy data is only read by the explicit one-time migration helper", () =>
   assert.ok(app.includes("window.localStorage.getItem"));
   assert.ok(app.includes("window.localStorage.setItem"));
 });
+
+
+const bulkCleanup = readFileSync(new URL("../php-backend/private/routes/bulk-data-management.php", import.meta.url), "utf8");
+const dataManagementScreen = readFileSync(new URL("../src/features/pos/data-management-screen.tsx", import.meta.url), "utf8");
+
+test("bulk sales cleanup deletes only orders without ledger dependencies", () => {
+  assert.ok(bulkCleanup.includes("DELETE o FROM pos_orders o WHERE NOT EXISTS"));
+  assert.ok(bulkCleanup.includes("NOT EXISTS (SELECT 1 FROM pos_order_effects e WHERE e.order_id=o.id)"));
+  assert.ok(bulkCleanup.includes("NOT EXISTS (SELECT 1 FROM pos_discount_redemptions d WHERE d.order_id=o.id)"));
+  assert.ok(bulkCleanup.includes("NOT EXISTS (SELECT 1 FROM pos_terminal_payments t WHERE t.order_id=o.id)"));
+  assert.ok(bulkCleanup.includes("'skipped'=>$resource==='orders'?$blocked:0"));
+  assert.ok(bulkCleanup.includes("if($remaining===0)"));
+  assert.ok(dataManagementScreen.includes("safeCount === 0"));
+  assert.ok(dataManagementScreen.includes("فاکتور دارای سابقه مالی/انبار/تخفیف/پرداخت حفظ می‌شود"));
+});
