@@ -10,7 +10,12 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
-const string Version = "0.4.0";
+const string Version = "0.5.0";
+var logDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PersiaCoder", "TerminalAgent", "logs");
+Directory.CreateDirectory(logDirectory);
+var logWriter = new StreamWriter(new FileStream(Path.Combine(logDirectory, "agent.log"), FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
+Console.SetOut(logWriter);
+Console.SetError(logWriter);
 var configPath = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(AppContext.BaseDirectory, "terminal-agent.json");
 if (!File.Exists(configPath)) {
     Console.Error.WriteLine("terminal-agent.json was not found. Copy terminal-agent.example.json and set the token.");
