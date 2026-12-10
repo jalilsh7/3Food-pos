@@ -1,10 +1,11 @@
-/* 3Food POS service worker.
+/* PersiaCoder POS service worker.
  * Only the application shell and versioned static assets are cached.
  * API responses, authenticated data, and user uploads are never cached.
  */
 "use strict";
 
-const CACHE_PREFIX = "3food-pos-shell-";
+const CACHE_PREFIX = "persiacoder-pos-shell-";
+const LEGACY_CACHE_PREFIXES = ["3food-pos-shell-"];
 const CACHE_NAME = CACHE_PREFIX + "v1";
 const APP_SHELL = ["/"];
 
@@ -20,7 +21,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+        keys.filter((key) => (key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME) || LEGACY_CACHE_PREFIXES.some((prefix) => key.startsWith(prefix)))
           .map((key) => caches.delete(key))
       ))
       .then(() => self.clients.claim())
