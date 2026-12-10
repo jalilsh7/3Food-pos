@@ -151,7 +151,7 @@ if ($method==='POST' && $path==='/terminal-payments') {
             $pdo->rollBack();json_response(['ok'=>false,'error'=>'terminal_payment_already_queued','message'=>'برای این صندوق یک درخواست پرداخت در صف وجود دارد؛ همان درخواست را پیگیری یا لغو کنید'],409);
         }
         $paymentId=sprintf('%s-%s-%s-%s-%s',bin2hex(random_bytes(4)),bin2hex(random_bytes(2)),sprintf('%04x',(hexdec(bin2hex(random_bytes(2)))&0x0fff)|0x4000),sprintf('%04x',(hexdec(bin2hex(random_bytes(2)))&0x3fff)|0x8000),bin2hex(random_bytes(6)));
-        $insert=$pdo->prepare("INSERT INTO pos_terminal_payments (id,idempotency_key,terminal_id,amount,currency,status,created_by) VALUES (?,?,?,?,'IRT','queued',?)");
+        $insert=$pdo->prepare("INSERT INTO pos_terminal_payments (id,idempotency_key,terminal_id,amount,currency,status,created_by) VALUES (?,?,?,?,'IRR','queued',?)");
         $insert->execute([$paymentId,$key,$terminalId,$amount,(int)$actor['id']]);
         audit($pdo,(int)$actor['id'],'terminal_payment_queued','terminal_payment',$paymentId,['terminal_id'=>$terminalId,'amount'=>$amount]);
         $pdo->commit();
@@ -188,7 +188,7 @@ if (preg_match('#^/terminal-payments/([a-f0-9-]{36})/attach-order$#iD',$path,$m)
         if($payment['status']!=='approved'){$pdo->rollBack();json_response(['ok'=>false,'error'=>'payment_not_approved','message'=>'فقط تراکنش تأییدشده قابل اتصال به سفارش است'],409);}
         $orderStmt=$pdo->prepare('SELECT id,payment_method,totals,created_by FROM pos_orders WHERE id=? LIMIT 1');$orderStmt->execute([$orderId]);$order=$orderStmt->fetch();
         $totals=is_array($order)?json_decode((string)$order['totals'],true):null;
-        if(!is_array($order)||(string)$order['payment_method']!=='card'||(int)($totals['total']??-1)!==(int)$payment['amount']||(int)$order['created_by']!==(int)$payment['created_by']){
+        if(!is_array($order)||(string)$order['payment_method']!=='card'||((int)($totals['total']??-1)*10)!==(int)$payment['amount']||(int)$order['created_by']!==(int)$payment['created_by']){
             $pdo->rollBack();json_response(['ok'=>false,'error'=>'payment_order_mismatch','message'=>'مبلغ یا مالک سفارش با تراکنش کارتخوان مطابقت ندارد'],409);
         }
         if($payment['order_id']!==null&&(int)$payment['order_id']!==$orderId){$pdo->rollBack();json_response(['ok'=>false,'error'=>'payment_already_linked'],409);}
