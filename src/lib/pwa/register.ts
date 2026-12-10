@@ -13,7 +13,7 @@ export function registerPwaServiceWorker(): void {
   window.addEventListener("load", () => {
     void navigator.serviceWorker.register(serviceWorkerUrl, { scope: baseUrl }).catch((error: unknown) => {
       // Registration is an enhancement; it must never prevent POS startup.
-      if (import.meta.env.DEV) console.warn("3Food PWA service worker registration failed", error);
+      if (import.meta.env.DEV) console.warn("PersiaCoder PWA service worker registration failed", error);
     });
   }, { once: true });
 }
