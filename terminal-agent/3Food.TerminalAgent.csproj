@@ -9,6 +9,7 @@
     <Version>0.1.0</Version>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="ssp1126-bridge/**/*.cs" />
