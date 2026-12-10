@@ -26,7 +26,7 @@ client.DefaultRequestHeaders.Add("X-Terminal-Agent-Version", Version);
 var driversDirectory = Path.Combine(AppContext.BaseDirectory, "drivers");
 var drivers = LoadDrivers(driversDirectory);
 drivers["sep_ssp1126"] = new SepSsp1126Driver(driversDirectory);
-Console.WriteLine($"3Food POS terminal agent {Version}; loaded {drivers.Count} driver(s). Press Ctrl+C to stop.");
+Console.WriteLine($"PersiaCoder POS terminal agent {Version}; loaded {drivers.Count} driver(s). Press Ctrl+C to stop.");
 using var stop = new CancellationTokenSource();
 var localHealthTask = RunLocalHealthServerAsync(apiUri.GetLeftPart(UriPartial.Authority), stop.Token);
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
