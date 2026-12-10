@@ -49,6 +49,10 @@ internal sealed class SettingsForm : Form
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(18), ColumnCount = 2, RowCount = 10 };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int i = 0; i < 4; i++) root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        for (int i = 0; i < 4; i++) root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(root);
         AddHeader(root, "تنظیمات اتصال و کنترل عامل کارتخوان");
         AddField(root, "آدرس سرور POS", server);
@@ -88,12 +92,12 @@ internal sealed class SettingsForm : Form
 
     private static void AddField(TableLayoutPanel panel, string caption, Control control)
     {
-        int row = panel.RowCount == 10 ? panel.Controls.Count / 2 : panel.RowCount;
+        int row = (panel.Controls.Count + 1) / 2;
         var label = new Label { Text = caption, AutoSize = true, Anchor = AnchorStyles.Right, Padding = new Padding(0, 7, 0, 0) };
         control.Dock = DockStyle.Fill;
         control.Margin = new Padding(4, 4, 4, 8);
-        panel.Controls.Add(label);
-        panel.Controls.Add(control);
+        panel.Controls.Add(label, 0, row);
+        panel.Controls.Add(control, 1, row);
     }
 
     private static void AddButton(FlowLayoutPanel panel, string text, Action action)
