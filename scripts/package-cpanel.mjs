@@ -159,6 +159,7 @@ cpSync(resolve(root, "php-backend/migrations"), resolve(databaseRoot, "migration
   recursive: true,
 });
 cpSync(resolve(root, "php-backend/README-FA.md"), resolve(packageRoot, "README-FA.md"));
+cpSync(resolve(root, "COPYRIGHT.md"), resolve(packageRoot, "COPYRIGHT.md"));
 cpSync(resolve(root, "php-backend/cron/woocommerce-sync.php"), resolve(cronRoot, "woocommerce-sync.php"));
 
 const guide = [
@@ -213,6 +214,7 @@ const manifest = {
   privateApiRoutes: "private/routes/",
   privateDomainServices: "private/services/",
   schema: "database/schema.sql",
+  copyrightNotice: "COPYRIGHT.md",
 };
 writeFileSync(resolve(packageRoot, "package-manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
 
@@ -259,6 +261,7 @@ const packagedFiles = [
   "database/migrations/009-payment-terminal-foundation.sql",
   "database/migrations/010-order-dispatched-status.sql",
   "DEPLOYMENT-FA.md",
+  "COPYRIGHT.md",
 ];
 for (const relativePath of packagedFiles) {
   if (!existsSync(resolve(packageRoot, relativePath))) {
