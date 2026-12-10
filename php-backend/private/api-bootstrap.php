@@ -1,4 +1,7 @@
 <?php
+/** Copyright (c) 2026 PersiaCoder. All rights reserved in this original component.
+ * Product: PERSIACODER-POS | Component: PCPOS-API-BOOTSTRAP
+ */
 
 // Domain services are loaded here to preserve the existing shared API runtime.
 require_once __DIR__ . '/services/recipe-cost.php';
