@@ -120,11 +120,15 @@ export function DataManagementScreen() {
     if (bulkBusy) return;
     const selected = bulkSummary.find((item) => item.resource === bulkResource);
     if (!selected || selected.count + selected.archived === 0) return;
-    if (selected.blocked) {
-      setError(`پاک‌سازی سفارش‌ها فعلاً ممکن نیست؛ ${selected.blocked.toLocaleString("fa-IR")} سفارش دارای سابقه مالی، انبار یا پرداخت متصل است.`);
+    const safeCount = selected.resource === "orders" ? Math.max(0, selected.count - (selected.blocked ?? 0)) : selected.count;
+    if (selected.resource === "orders" && safeCount === 0) {
+      setError(`هیچ فاکتورِ بدون وابستگی برای حذف وجود ندارد؛ ${(selected.blocked ?? 0).toLocaleString("fa-IR")} فاکتور به‌دلیل سوابق مالی، انبار، تخفیف یا پرداخت حفظ می‌شوند.`);
       return;
     }
-    const phrase = window.prompt(`برای پاک‌سازی ${selected.label}، عبارت «پاک‌سازی» را دقیق وارد کنید. ابتدا نسخه پشتیبان کامل دانلود خواهد شد:`);
+    const warning = selected.resource === "orders" && (selected.blocked ?? 0) > 0
+      ? `؛ ${(selected.blocked ?? 0).toLocaleString("fa-IR")} فاکتور وابسته حذف نخواهد شد`
+      : "";
+    const phrase = window.prompt(`برای پاک‌سازی ${selected.label}، عبارت «پاک‌سازی» را دقیق وارد کنید. ${safeCount.toLocaleString("fa-IR")} رکورد قابل حذف است${warning}. ابتدا نسخه پشتیبان کامل دانلود خواهد شد:`);
     if (phrase !== "پاک‌سازی") return;
     setBulkBusy(true); setError("");
     try {
@@ -135,7 +139,7 @@ export function DataManagementScreen() {
       await refreshPos();
       await loadBulkSummary();
       await loadArchive();
-      window.alert(`${(result.deleted + result.archived_deleted).toLocaleString("fa-IR")} رکورد پاک‌سازی شد.`);
+      window.alert(`${(result.deleted + result.archived_deleted).toLocaleString("fa-IR")} رکورد پاک‌سازی شد.${result.skipped ? `\n${result.skipped.toLocaleString("fa-IR")} فاکتور به‌دلیل وابستگی مالی/انبار/پرداخت حفظ شد.` : ""}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "پاک‌سازی انجام نشد");
     } finally {
@@ -154,9 +158,9 @@ export function DataManagementScreen() {
         <select id="bulk-data-resource" value={bulkResource} onChange={(event) => setBulkResource(event.target.value as BulkResource)} disabled={bulkBusy} className="min-h-11 w-full rounded-xl border border-line bg-card px-3 text-sm">
           {bulkSummary.map((item) => <option key={item.resource} value={item.resource}>{item.label}</option>)}
         </select>
-        {(() => { const selected = bulkSummary.find((item) => item.resource === bulkResource); return selected ? <div className="rounded-xl bg-surface p-3 text-sm"><p>رکوردهای فعال: <strong>{selected.count.toLocaleString("fa-IR")}</strong></p><p>رکوردهای آرشیو: <strong>{selected.archived.toLocaleString("fa-IR")}</strong></p>{selected.blocked ? <p className="mt-1 text-xs text-warn">قابل پاک‌سازی نیست: {selected.blocked.toLocaleString("fa-IR")} مورد دارای وابستگی مالی/انبار/پرداخت است.</p> : null}</div> : <p className="text-xs text-muted">در حال دریافت آمار...</p>; })()}
-        <Btn tone="chili" disabled={bulkBusy || !bulkSummary.find((item) => item.resource === bulkResource) || !!bulkSummary.find((item) => item.resource === bulkResource)?.blocked || !((bulkSummary.find((item) => item.resource === bulkResource)?.count ?? 0) + (bulkSummary.find((item) => item.resource === bulkResource)?.archived ?? 0))} onClick={() => void clearSelectedResource()}><Trash2 size={15}/> {bulkBusy ? "در حال پاک‌سازی..." : "پاک‌سازی کامل این گروه"}</Btn>
-        <p className="text-[11px] text-muted">سوابق ممیزی، کاربران، تنظیمات امنیتی و سوابق مالیِ دارای وابستگی حذف نمی‌شوند. برای سفارش‌های دارای دفتر مالی/انبار یا تراکنش کارتخوان، پاک‌سازی مسدود است.</p>
+        {(() => { const selected = bulkSummary.find((item) => item.resource === bulkResource); return selected ? <div className="rounded-xl bg-surface p-3 text-sm"><p>رکوردهای فعال: <strong>{selected.count.toLocaleString("fa-IR")}</strong></p><p>رکوردهای آرشیو: <strong>{selected.archived.toLocaleString("fa-IR")}</strong></p>{selected.blocked ? <p className="mt-1 text-xs text-warn">{Math.max(0, selected.count - selected.blocked).toLocaleString("fa-IR")} فاکتور بدون وابستگی قابل پاک‌سازی است؛ {selected.blocked.toLocaleString("fa-IR")} فاکتور دارای سابقه مالی/انبار/تخفیف/پرداخت حفظ می‌شود.</p> : null}</div> : <p className="text-xs text-muted">در حال دریافت آمار...</p>; })()}
+        <Btn tone="chili" disabled={bulkBusy || !bulkSummary.find((item) => item.resource === bulkResource) || ((bulkResource === "orders" ? Math.max(0, (bulkSummary.find((item) => item.resource === bulkResource)?.count ?? 0) - (bulkSummary.find((item) => item.resource === bulkResource)?.blocked ?? 0)) : (bulkSummary.find((item) => item.resource === bulkResource)?.count ?? 0)) + (bulkSummary.find((item) => item.resource === bulkResource)?.archived ?? 0) === 0)} onClick={() => void clearSelectedResource()}><Trash2 size={15}/> {bulkBusy ? "در حال پاک‌سازی..." : "پاک‌سازی کامل این گروه"}</Btn>
+        <p className="text-[11px] text-muted">سوابق ممیزی، کاربران، تنظیمات امنیتی و سوابق مالیِ دارای وابستگی حذف نمی‌شوند. فاکتورهای دارای سابقه مالی/انبار/تخفیف یا پرداخت کارتخوان حفظ می‌شوند؛ سایر فاکتورها پاک می‌شوند.</p>
       </Card>
       <Card className="border-warn/30">
         <p className="text-sm font-semibold">حذف دائمی با احتیاط</p>
