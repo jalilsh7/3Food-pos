@@ -44,3 +44,16 @@ test("bulk sales cleanup deletes only orders without ledger dependencies", () =>
   assert.ok(dataManagementScreen.includes("safeCount === 0"));
   assert.ok(dataManagementScreen.includes("فاکتور دارای سابقه مالی/انبار/تخفیف/پرداخت حفظ می‌شود"));
 });
+
+
+test("full sales cleanup reverses internal ledgers and makes terminal payment handling explicit", () => {
+  assert.ok(bulkCleanup.includes("full_preserve_payments"));
+  assert.ok(bulkCleanup.includes("full_delete_payments"));
+  assert.ok(bulkCleanup.includes("Loyalty points from a selected order have already been spent"));
+  assert.ok(bulkCleanup.includes("SET order_id=NULL"));
+  assert.ok(bulkCleanup.includes("DELETE FROM pos_terminal_payments WHERE order_id IN"));
+  assert.ok(bulkCleanup.includes("effects_reversed"));
+  assert.ok(dataManagementScreen.includes("پاک‌سازی کامل سوابق داخلی"));
+  assert.ok(dataManagementScreen.includes("پاک‌سازی کامل همراه با پرداخت‌ها"));
+  assert.ok(dataManagementScreen.includes("orderCleanupMode"));
+});
