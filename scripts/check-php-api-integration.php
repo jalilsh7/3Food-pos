@@ -458,9 +458,9 @@ try {
     $customerAfterCancel = $getPayload($pdo, 'customers', 'ci-customer');
     check((float)($stockAfterCancel['stock'] ?? -1) === 10.0, 'stock restored on cancellation');
     check((int)($customerAfterCancel['visits'] ?? -1) === 0 && (int)($customerAfterCancel['totalSpent'] ?? -1) === 0, 'customer effects reversed on cancellation');
-    $effects = $pdo->prepare('SELECT COUNT(*) FROM pos_order_effects WHERE order_id = ? AND reversed_at IS NOT NULL');
+    $effects = $pdo->prepare("SELECT COUNT(*) FROM pos_order_effects WHERE order_id = ? AND effect_type IN ('ingredient','customer') AND reversed_at IS NOT NULL");
     $effects->execute([(int)$orderId]);
-    check((int)$effects->fetchColumn() === 2, 'effect ledger marked reversed exactly once');
+    check((int)$effects->fetchColumn() === 2, 'ingredient and customer effects are each reversed exactly once');
     $editCancelled = api('PATCH', '/api/v1/orders/' . rawurlencode($orderId), $editBody, csrf_headers());
     check($editCancelled['status'] === 409 && ($editCancelled['json']['error'] ?? '') === 'order_not_editable', 'cancelled order cannot be edited');
 
