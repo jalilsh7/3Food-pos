@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - fix/sql-order-alerts-pending-payment-tiles
     paths:
       - "src/**"
       - "php-backend/**"
