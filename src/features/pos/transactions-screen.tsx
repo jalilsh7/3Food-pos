@@ -47,7 +47,7 @@ export function TransactionsScreen({ role }: { role: Role }) {
     catch(e) { setError(e instanceof Error?e.message:"دریافت تراکنش‌ها ناموفق بود"); }
     finally { setBusy(false); }
   },[]);
-  useEffect(()=>{void load();const timer=window.setInterval(()=>void load(),15000);return()=>window.clearInterval(timer);},[load]);
+  useEffect(()=>{const initial=window.setTimeout(()=>void load(),0);const timer=window.setInterval(()=>void load(),15000);return()=>{window.clearTimeout(initial);window.clearInterval(timer);};},[load]);
   async function reconcile(item:LedgerPayment,decision:"complete"|"cancel") {
     const note=(notes[item.id]??"").trim();
     if(note.length<4){window.alert("برای ثبت اقدام مدیریتی، توضیح حداقل چهارحرفی وارد کنید.");return;}
