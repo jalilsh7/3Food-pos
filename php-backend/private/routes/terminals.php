@@ -222,6 +222,9 @@ if (preg_match('#^/terminal-payments/([a-f0-9-]{36})/attach-order$#iD',$path,$m)
 
 if ($method==='GET' && $path==='/terminal-payments') {
     $actor=require_role($pdo,['manager']);
+    // A worker that has not reported back within two minutes is no longer treated as actively processing.
+    // The result becomes UNKNOWN and requires manager verification; it is never auto-retried.
+    $pdo->exec("UPDATE pos_terminal_payments SET status='unknown',completed_at=UTC_TIMESTAMP() WHERE status='processing' AND requested_at < (UTC_TIMESTAMP() - INTERVAL 120 SECOND)");
     $rows=$pdo->query("SELECT p.id,p.terminal_id,p.order_id,p.amount,p.currency,p.status,p.external_transaction_id,p.trace_number,p.retrieval_reference_number,p.response_code,p.response_message,p.requested_at,p.completed_at,t.name AS terminal_name,u.display_name AS operator_name FROM pos_terminal_payments p JOIN pos_payment_terminals t ON t.id=p.terminal_id LEFT JOIN app_users u ON u.id=p.created_by ORDER BY p.requested_at DESC LIMIT 300")->fetchAll();
     foreach($rows as &$row){$row['amount']=(int)$row['amount'];$row['order_id']=$row['order_id']===null?null:(int)$row['order_id'];}unset($row);
     $pendingOrders=$pdo->query("SELECT o.id,o.order_number,CAST(JSON_UNQUOTE(JSON_EXTRACT(o.totals,'$.total')) AS UNSIGNED) AS amount,o.created_at,u.display_name AS operator_name FROM pos_orders o LEFT JOIN app_users u ON u.id=o.created_by WHERE o.archived_at IS NULL AND o.payment_method='card' AND o.payment_status='pending' AND NOT EXISTS (SELECT 1 FROM pos_terminal_payments p WHERE p.order_id=o.id) ORDER BY o.created_at DESC LIMIT 100")->fetchAll();
