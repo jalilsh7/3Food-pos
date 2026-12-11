@@ -10,7 +10,11 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
     $inventorySettingsStmt->execute();
     $inventorySettingsRaw = $inventorySettingsStmt->fetchColumn();
     $inventorySettings = is_string($inventorySettingsRaw) ? json_decode($inventorySettingsRaw, true) : [];
-    $inventoryMode = in_array(($inventorySettings['inventoryMode'] ?? 'deduct'), ['deduct','manual','sales_only'], true) ? $inventorySettings['inventoryMode'] : 'deduct';
+    if (!is_array($inventorySettings)) $inventorySettings = [];
+    $inventoryModeCandidate = (string)($inventorySettings['inventoryMode'] ?? 'deduct');
+    $inventoryMode = in_array($inventoryModeCandidate, ['deduct','manual','sales_only'], true)
+        ? $inventoryModeCandidate
+        : 'deduct';
     $editOrderStmt = $pdo->prepare('SELECT * FROM pos_orders WHERE id = ? FOR UPDATE');
     $editOrderStmt->execute([$id]);
     $existingOrder = $editOrderStmt->fetch();
@@ -369,7 +373,10 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
             $discountUpdate->execute([json_encode($lockedDiscount, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $discountRecordId]);
         }
 
-        $shortagePolicy = in_array(($inventorySettings['stockPolicy'] ?? 'warn_and_allow'), ['block','warn_and_allow','allow_negative'], true) ? $inventorySettings['stockPolicy'] : 'warn_and_allow';
+        $shortagePolicyCandidate = (string)($inventorySettings['stockPolicy'] ?? 'warn_and_allow');
+        $shortagePolicy = in_array($shortagePolicyCandidate, ['block','warn_and_allow','allow_negative'], true)
+            ? $shortagePolicyCandidate
+            : 'warn_and_allow';
 
         $ingredientStockResult = apply_ingredient_stock_effects(
             $pdo,
