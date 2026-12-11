@@ -51,7 +51,7 @@ if ($method === 'GET' && $path === '/bootstrap') {
         }, $q->fetchAll());
     }
     $orders=in_array('orders',$permissions,true)
-        ? $pdo->query('SELECT id, order_number, status, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, points_used, points_earned, discount_code, items, totals, note, created_at, updated_at FROM pos_orders WHERE archived_at IS NULL ORDER BY id DESC')->fetchAll()
+        ? $pdo->query('SELECT id, order_number, status, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, payment_status, points_used, points_earned, discount_code, items, totals, note, created_at, updated_at FROM pos_orders WHERE archived_at IS NULL ORDER BY id DESC')->fetchAll()
         : [];
     foreach ($orders as &$order) {
         $order['id'] = (string)$order['id'];
@@ -62,12 +62,13 @@ if ($method === 'GET' && $path === '/bootstrap') {
         $order['customerPhone'] = $order['customer_phone'] ?? $order['guest_phone'] ?? '';
         $order['customerName'] = $order['customer_name'] ?: ($order['guest_name'] ?? 'مشتری');
         $order['payment'] = $order['payment_method'] ?? 'cash';
+        $order['paymentStatus'] = $order['payment_status'] ?? (($order['payment_method']??'cash')==='card'?'paid':'not_required');
         $order['pointsUsed'] = (int)($order['points_used'] ?? 0);
         $order['pointsEarned'] = (int)($order['points_earned'] ?? 0);
         $order['discountCode'] = $order['discount_code'] ?? '';
         $order['items'] = json_decode((string)$order['items'], true) ?: [];
         $order['totals'] = json_decode((string)$order['totals'], true) ?: [];
-        unset($order['order_number'], $order['customer_id'], $order['customer_name'], $order['customer_phone'], $order['guest_name'], $order['guest_phone'], $order['payment_method'], $order['points_used'], $order['points_earned'], $order['discount_code']);
+        unset($order['order_number'], $order['customer_id'], $order['customer_name'], $order['customer_phone'], $order['guest_name'], $order['guest_phone'], $order['payment_method'], $order['payment_status'], $order['points_used'], $order['points_earned'], $order['discount_code']);
         // Kitchen staff need preparation details, not customer contact data or
         // cashier/manager notes that may contain private instructions.
         if ($user['role'] === 'kitchen') {
