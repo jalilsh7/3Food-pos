@@ -58,3 +58,11 @@ test("full sales cleanup reverses internal ledgers and makes terminal payment ha
   assert.ok(dataManagementScreen.includes("پاک‌سازی کامل همراه با پرداخت‌ها"));
   assert.ok(dataManagementScreen.includes("orderCleanupMode"));
 });
+
+
+test("bulk cleanup uses a normal confirmation and does not require typing a phrase", () => {
+  assert.ok(dataManagementScreen.includes("window.confirm(`آیا از پاک‌سازی"));
+  assert.ok(!dataManagementScreen.includes('phrase !== "پاک‌سازی"'));
+  assert.ok(dataManagementScreen.includes("phpApi.clearBulkData(bulkResource, orderCleanupMode)"));
+  assert.ok(!bulkCleanup.includes("($body['phrase']??'')!=='پاک‌سازی'"));
+});
