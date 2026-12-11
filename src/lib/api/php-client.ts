@@ -25,7 +25,8 @@ export type AppearanceSettings={brandName:string;primary:string;secondary:string
 export type TerminalAgent = {id:string;name:string;enabled:boolean|number;agent_version?:string|null;last_seen_at?:string|null;created_at?:string};
 export type PaymentTerminal = {id:string;agent_id?:string;agentId?:string;local_terminal_key?:string;name:string;provider_code?:string;providerCode?:string;model_name?:string|null;modelName?:string|null;driver_code?:string;driverCode?:string;connection_type?:"lan"|"wifi";connectionType?:"lan"|"wifi";connection_mode?:"lan_ssp1126"|"central_pcpos";connectionMode?:"lan_ssp1126"|"central_pcpos";host?:string|null;port?:number|null;enabled:boolean;is_default?:boolean;isDefault?:boolean;last_seen_at?:string|null;agent_name?:string;agent_enabled?:boolean};
 export type TerminalPaymentStatus = "queued"|"processing"|"approved"|"declined"|"cancelled"|"unknown"|"expired";
-export type TerminalPayment = {id:string;terminal_id?:string;terminal_name?:string;order_id?:number|null;amount:number;currency:string;status:TerminalPaymentStatus;external_transaction_id?:string|null;trace_number?:string|null;retrieval_reference_number?:string|null;response_code?:string|null;response_message?:string|null;requested_at?:string;completed_at?:string|null;operator_name?:string};
+export type TerminalPayment = {id:string;terminal_id?:string;terminal_name?:string;order_id?:number|null;order_number?:number|null;amount:number;currency:string;status:TerminalPaymentStatus;external_transaction_id?:string|null;trace_number?:string|null;retrieval_reference_number?:string|null;response_code?:string|null;response_message?:string|null;requested_at?:string;completed_at?:string|null;operator_name?:string};
+export type PendingOrderPayment = {id:string;order_number:number;amount:number;created_at:string;operator_name?:string};
 
 export type ManagedUser = ApiUser & {
   is_active: number | boolean;
@@ -111,7 +112,7 @@ export const phpApi = {
   disableTerminal:(id:string)=>request<ApiEnvelope<Record<string,never>>>(`/terminals/${encodeURIComponent(id)}/disable`,{method:"POST",csrf:true,body:{}}),
   createTerminalPayment:(input:{terminalId:string;amount:number;idempotencyKey:string;orderId?:number})=>request<ApiEnvelope<{payment:{id:string;status:TerminalPaymentStatus;amount:number}}>>("/terminal-payments",{method:"POST",csrf:true,body:input}),
   getTerminalPayment:(id:string)=>request<ApiEnvelope<{payment:TerminalPayment}>>(`/terminal-payments/${encodeURIComponent(id)}`),
-  listPendingTerminalPayments:()=>request<ApiEnvelope<{items:TerminalPayment[]}>>("/terminal-payments/pending"),
+  listPendingTerminalPayments:()=>request<ApiEnvelope<{items:TerminalPayment[];pending_orders:PendingOrderPayment[]}>>("/terminal-payments/pending"),
   listTerminalPayments:()=>request<ApiEnvelope<{items:TerminalPayment[];pending_orders:Array<{id:string;order_number:number;amount:number;created_at:string;operator_name?:string}>}>>("/terminal-payments"),
   reconcileTerminalPayment:(id:string,decision:"complete"|"cancel",note:string)=>request<ApiEnvelope<{status:TerminalPaymentStatus}>>(`/terminal-payments/${encodeURIComponent(id)}/reconcile`,{method:"POST",csrf:true,body:{decision,note}}),
   reconcilePendingOrderPayment:(id:string,decision:"complete"|"cancel",note:string)=>request<ApiEnvelope<{payment_status:string}>>(`/orders/${encodeURIComponent(id)}/payment-reconcile`,{method:"POST",csrf:true,body:{decision,note}}),
