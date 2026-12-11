@@ -252,7 +252,9 @@ internal sealed class SettingsForm : Form
                     ? value.GetString() ?? "" : "";
                 var sdkStatus = Read("status");
                 Append($"نتیجه بررسی SDK: {sdkStatus} | نسخه: {Read("sdkVersion")} | نوع Factory: {Read("factoryType")}");
-                Append($"ConnectionTest موجود: {root.TryGetProperty("connectionTestFound", out var connection) && connection.ValueKind == JsonValueKind.True} | PcStarterPurchase موجود: {root.TryGetProperty("pcStarterPurchaseFound", out var purchase) && purchase.ValueKind == JsonValueKind.True}");
+                Append($"IPcPosFactory1 موجود: {root.TryGetProperty("contractFound", out var contract) && contract.ValueKind == JsonValueKind.True} | ConnectionTest: {root.TryGetProperty("connectionTestFound", out var connection) && connection.ValueKind == JsonValueKind.True} | PcStarterPurchase: {root.TryGetProperty("pcStarterPurchaseFound", out var purchase) && purchase.ValueKind == JsonValueKind.True}");
+                if (root.TryGetProperty("contractMethods", out var methods) && methods.ValueKind == JsonValueKind.Array)
+                    foreach (var method in methods.EnumerateArray()) Append("امضای SDK: " + method.GetString());
                 Append(Read("message"));
                 if (root.TryGetProperty("missingFiles", out var missing) && missing.ValueKind == JsonValueKind.Array)
                     Append("فایل‌های مفقود: " + string.Join(", ", missing.EnumerateArray().Select(x => x.GetString())));
