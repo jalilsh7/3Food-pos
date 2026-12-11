@@ -532,9 +532,6 @@ function PosScreen({ role }: { role: Role }) {
   const [pay, setPay] = useState<Order["payment"]>("cash");
   const [terminalOptions,setTerminalOptions]=useState<PaymentTerminal[]>([]);
   const [selectedTerminalId,setSelectedTerminalId]=useState("");
-  const pendingTerminalPayment=useRef<{id:string;amount:number;terminalId:string}|null>(null);
-  // Retain the request key before network I/O so a lost response can be replayed safely.
-  const pendingTerminalRequest=useRef<{key:string;amount:number;terminalId:string}|null>(null);
   const [msg, setMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const pendingIdempotencyKey = useRef<string | null>(null);
