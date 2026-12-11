@@ -43,7 +43,7 @@ public sealed class SepSsp1126Driver : ITerminalDriver {
             await process.StandardInput.WriteLineAsync(request);
             process.StandardInput.Close();
             var stdoutTask = process.StandardOutput.ReadToEndAsync();
-            var stderrTask = process.StandardError.ReadToEndAsync();
+            var stderrTask = ReadBridgeProgressAsync(process.StandardError);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(PaymentTimeout);
             try { await process.WaitForExitAsync(timeout.Token); }
@@ -53,7 +53,7 @@ public sealed class SepSsp1126Driver : ITerminalDriver {
             }
 
             var stdout = await stdoutTask;
-            _ = await stderrTask; // SDK diagnostics are not copied to POS logs.
+            await stderrTask;
             if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(stdout))
                 return Unknown("SSP1126_BRIDGE_FAILED", "پل SDK بدون نتیجه معتبر خاتمه یافت؛ وضعیت پرداخت باید بررسی شود.");
 
@@ -95,6 +95,8 @@ public sealed class SepSsp1126Driver : ITerminalDriver {
             return Unknown("SSP1126_DRIVER_ERROR", "خطا در اجرای SDK سامان‌کیش: " + Safe(ex.Message));
         }
     }
+
+    private static async Task ReadBridgeProgressAsync(StreamReader reader) { while (true) { var line = await reader.ReadLineAsync(); if (line == null) break; Console.WriteLine("DIAGNOSTIC " + line); } }
 
     private static string? GetString(JsonElement root, string name) =>
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
