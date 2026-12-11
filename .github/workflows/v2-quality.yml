@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - feature/terminal-agent-rebuild
+      - feature/data-cleanup-confirm-fix-current
     paths:
       - "src/**"
       - "php-backend/**"
