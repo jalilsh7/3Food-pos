@@ -14,6 +14,9 @@ internal static class Program {
         var output = Console.Out;
         Console.SetOut(TextWriter.Null);
         try {
+            if (args.Length == 1 && String.Equals(args[0], "inspect", StringComparison.OrdinalIgnoreCase)) {
+                return InspectSdk(output);
+            }
             if (args.Length != 1 || !String.Equals(args[0], "pay", StringComparison.OrdinalIgnoreCase)) {
                 Write(output, Unknown("INVALID_COMMAND", "فرمان پل SDK معتبر نیست."));
                 return 2;
@@ -127,6 +130,58 @@ internal static class Program {
         } catch (Exception ex) {
             Write(output, Unknown("SSP1126_SDK_EXCEPTION", Safe(ex.GetBaseException().Message)));
             return 0;
+        }
+    }
+
+    private static int InspectSdk(TextWriter output) {
+        try {
+            var baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            var sdkPath = Path.Combine(baseDir, "SSP1126.PcPos.dll");
+            var loggerPath = Path.Combine(baseDir, "Sep.Logger.dll");
+            var tlbPath = Path.Combine(baseDir, "SSP1126.PcPos.tlb");
+            var missing = new[] { sdkPath, loggerPath, tlbPath }.Where(p => !File.Exists(p)).ToArray();
+            if (missing.Length > 0) {
+                Write(output, new Dictionary<string, object> {
+                    { "status", "failed" }, { "code", "SDK_FILES_MISSING" },
+                    { "baseDirectory", baseDir }, { "missingFiles", missing.Select(Path.GetFileName).ToArray() },
+                    { "message", "یک یا چند فایل رسمی SDK در پوشه drivers پیدا نشد." }
+                });
+                return 3;
+            }
+
+            AppDomain.CurrentDomain.AssemblyResolve += ResolveDependency;
+            var assembly = Assembly.LoadFrom(sdkPath);
+            var factoryType = assembly.GetType("SSP1126.PcPos.BaseClasses.PcPosFactory", false);
+            if (factoryType == null) {
+                Write(output, new Dictionary<string, object> {
+                    { "status", "failed" }, { "code", "FACTORY_TYPE_MISSING" },
+                    { "sdkVersion", assembly.GetName().Version.ToString() },
+                    { "message", "نوع PcPosFactory در DLL رسمی پیدا نشد." }
+                });
+                return 4;
+            }
+
+            var connection = factoryType.GetMethod("ConnectionTest", Type.EmptyTypes);
+            var purchase = factoryType.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                .FirstOrDefault(m => m.Name == "PcStarterPurchase" && m.GetParameters().Length == 10);
+            Write(output, new Dictionary<string, object> {
+                { "status", connection != null && purchase != null ? "ok" : "failed" },
+                { "sdkVersion", assembly.GetName().Version.ToString() },
+                { "factoryType", factoryType.FullName },
+                { "connectionTestFound", connection != null },
+                { "connectionTestReturnType", connection == null ? null : connection.ReturnType.FullName },
+                { "pcStarterPurchaseFound", purchase != null },
+                { "pcStarterPurchaseParameters", purchase == null ? 0 : purchase.GetParameters().Length },
+                { "sdkDirectory", baseDir },
+                { "message", "فایل‌ها و امضای متدها بررسی شدند؛ هیچ اتصال یا تراکنش مالی اجرا نشد." }
+            });
+            return connection != null && purchase != null ? 0 : 5;
+        } catch (Exception ex) {
+            Write(output, new Dictionary<string, object> {
+                { "status", "failed" }, { "code", "SDK_INSPECTION_EXCEPTION" },
+                { "message", Safe(ex.GetBaseException().Message) }
+            });
+            return 6;
         }
     }
 
