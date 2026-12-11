@@ -123,7 +123,7 @@ export function DataManagementScreen() {
     if (!selected || selected.count + selected.archived === 0) return;
     const safeCount = selected.resource === "orders" ? Math.max(0, selected.count - (selected.blocked ?? 0)) : selected.count;
     const fullMode = selected.resource === "orders" && orderCleanupMode !== "safe";
-    const expectedCount = fullMode ? selected.count : safeCount;
+    const expectedCount = (fullMode ? selected.count : safeCount) + selected.archived;
     if (selected.resource === "orders" && safeCount === 0 && !fullMode) {
       setError(`هیچ فاکتورِ بدون وابستگی برای حذف وجود ندارد؛ ${(selected.blocked ?? 0).toLocaleString("fa-IR")} فاکتور به‌دلیل سوابق مالی، انبار، تخفیف یا پرداخت حفظ می‌شوند.`);
       return;
@@ -131,20 +131,42 @@ export function DataManagementScreen() {
     const warning = selected.resource === "orders" && (selected.blocked ?? 0) > 0
       ? `؛ ${(selected.blocked ?? 0).toLocaleString("fa-IR")} فاکتور وابسته حذف نخواهد شد`
       : "";
-    const phrase = window.prompt(`برای پاک‌سازی ${selected.label}، عبارت «پاک‌سازی» را دقیق وارد کنید. ${expectedCount.toLocaleString("fa-IR")} رکورد قابل حذف است${fullMode ? (orderCleanupMode === "full_delete_payments" ? "؛ سوابق پرداخت کارتخوان مرتبط نیز حذف می‌شوند" : "؛ سوابق پرداخت کارتخوان حفظ می‌شوند") : warning}. ابتدا نسخه پشتیبان کامل دانلود خواهد شد:`);
-    if (phrase !== "پاک‌سازی") return;
-    setBulkBusy(true); setError("");
+    const paymentNote = fullMode
+      ? (orderCleanupMode === "full_delete_payments" ? "؛ سوابق پرداخت کارتخوان مرتبط نیز حذف می‌شوند" : "؛ سوابق پرداخت کارتخوان حفظ می‌شوند")
+      : warning;
+    if (!window.confirm(`آیا از پاک‌سازی ${selected.label} مطمئن هستید؟ ${expectedCount.toLocaleString("fa-IR")} رکورد برای حذف در نظر گرفته شده است${paymentNote}. ابتدا نسخه پشتیبان دانلود و سپس پاک‌سازی اجرا می‌شود. این عملیات قابل بازگشت نیست.`)) return;
+
+    setBulkBusy(true);
+    setError("");
     try {
       const backup = await phpApi.exportBackup();
       downloadJsonBackup(backup.backup);
-      if (!window.confirm("نسخه پشتیبان دانلود شد و در محل امن نگهداری می‌شود؟ عملیات پاک‌سازی قابل بازگشت نیست.")) return;
-      const result = await phpApi.clearBulkData(bulkResource, phrase, orderCleanupMode);
-      await refreshPos();
-      await loadBulkSummary();
-      await loadArchive();
-      window.alert(`${(result.deleted + result.archived_deleted).toLocaleString("fa-IR")} رکورد پاک‌سازی شد.${result.skipped ? `\n${result.skipped.toLocaleString("fa-IR")} فاکتور به‌دلیل وابستگی حفظ شد.` : ""}${result.terminal_payments_affected ? `\n${result.terminal_payments_affected.toLocaleString("fa-IR")} سابقه پرداخت کارتخوان ${orderCleanupMode === "full_delete_payments" ? "حذف" : "از فاکتور جدا و حفظ"} شد.` : ""}`);
+      const result = await phpApi.clearBulkData(bulkResource, orderCleanupMode);
+      const removed = result.deleted + result.archived_deleted;
+      const skippedMessage = result.skipped
+        ? `\\n${result.skipped.toLocaleString("fa-IR")} فاکتور به‌دلیل وابستگی حفظ شد.`
+        : "";
+      const paymentMessage = result.terminal_payments_affected
+        ? `\\n${result.terminal_payments_affected.toLocaleString("fa-IR")} سابقه پرداخت کارتخوان ${orderCleanupMode === "full_delete_payments" ? "حذف" : "از فاکتور جدا و حفظ"} شد.`
+        : "";
+
+      if (removed === 0) {
+        window.alert(result.skipped
+          ? `هیچ رکوردی حذف نشد؛ ${result.skipped.toLocaleString("fa-IR")} فاکتور به‌دلیل وابستگی حفظ شدند.`
+          : "درخواست اجرا شد، اما هیچ رکوردی برای حذف پیدا نشد. آمار گروه را دوباره بررسی کنید.");
+      } else {
+        window.alert(`${removed.toLocaleString("fa-IR")} رکورد با موفقیت پاک‌سازی شد.${skippedMessage}${paymentMessage}`);
+      }
+
+      try {
+        await refreshPos();
+        await loadBulkSummary();
+        await loadArchive();
+      } catch {
+        setError("پاک‌سازی در سرور انجام شد، اما تازه‌سازی اطلاعات صفحه کامل نشد. صفحه را دوباره بارگذاری کنید.");
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "پاک‌سازی انجام نشد");
+      setError(e instanceof Error ? e.message : "پاک‌سازی انجام نشد؛ هیچ تغییری تأیید نشده است.");
     } finally {
       setBulkBusy(false);
     }
