@@ -373,10 +373,8 @@ if (preg_match('#^/orders/(\d+)$#', $path, $editMatch) && $method === 'PATCH') {
             $discountUpdate->execute([json_encode($lockedDiscount, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $discountRecordId]);
         }
 
-        $shortagePolicyCandidate = (string)($inventorySettings['stockPolicy'] ?? 'warn_and_allow');
-        $shortagePolicy = in_array($shortagePolicyCandidate, ['block','warn_and_allow','allow_negative'], true)
-            ? $shortagePolicyCandidate
-            : 'warn_and_allow';
+        // Order edits follow the same warning-only shortage behavior as checkout.
+        $shortagePolicy = 'warn_and_allow';
 
         $ingredientStockResult = apply_ingredient_stock_effects(
             $pdo,
