@@ -363,7 +363,9 @@ try {
     check($legacyBlockEdit['status'] === 201, 'legacy block setting is accepted for backward compatibility');
     $stockPolicyReadBack = api('GET', '/api/v1/records/settings');
     $stockPolicyMain = array_values(array_filter($stockPolicyReadBack['json']['items'] ?? [], fn($item) => ($item['id'] ?? '') === 'main'))[0] ?? [];
-    check(($stockPolicyMain['stockPolicy'] ?? '') === 'warn_and_allow', 'legacy stock block setting is normalized to warn and allow');
+    check(($stockPolicyMain['stockPolicy'] ?? '') === 'block', 'configured block stock policy is preserved on readback');
+    $stockPolicyWarn = api('POST', '/api/v1/records/settings', ['item' => ['id' => 'main', 'stockPolicy' => 'warn_and_allow']], csrf_headers());
+    check($stockPolicyWarn['status'] === 201, 'manager can switch to warn and allow stock policy before permitting a shortage edit');
     $overStockEditBody = $editBody;
     $overStockEditBody['items'][0]['qty'] = 6;
     $overStockEditBody['totals'] = ['subtotal' => 6000, 'tierDiscount' => 0, 'codeDiscount' => 0, 'pointsDiscount' => 0, 'tax' => 0, 'total' => 6000];
@@ -372,8 +374,6 @@ try {
     $stockAfterOverStockEdit = api('GET', '/api/v1/records/ingredients');
     $stockAfterOverStockEditItem = array_values(array_filter($stockAfterOverStockEdit['json']['items'] ?? [], fn($item) => ($item['id'] ?? '') === 'ci-ingredient'))[0] ?? [];
     check((float)($stockAfterOverStockEditItem['stock'] ?? 0) === -2.0, 'overstock edit reverses the original order effect once; actual=' . json_encode($stockAfterOverStockEditItem));
-    $stockPolicyWarn = api('POST', '/api/v1/records/settings', ['item' => ['id' => 'main', 'stockPolicy' => 'warn_and_allow']], csrf_headers());
-    check($stockPolicyWarn['status'] === 201, 'manager can configure warn and allow stock policy');
     $edited = api('PATCH', '/api/v1/orders/' . rawurlencode($orderId), $editBody, csrf_headers());
     check($edited['status'] === 200 && ($edited['json']['order']['id'] ?? '') === $orderId, 'manager edits existing order without changing its identity');
     $stockAfterFirstReplacement = api('GET', '/api/v1/records/ingredients');
