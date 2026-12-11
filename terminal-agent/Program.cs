@@ -10,7 +10,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
-const string Version = "0.6.1";
+const string Version = "0.6.2";
 var logDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PersiaCoder", "TerminalAgent", "logs");
 Directory.CreateDirectory(logDirectory);
 var logWriter = new StreamWriter(new FileStream(Path.Combine(logDirectory, "agent.log"), FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
