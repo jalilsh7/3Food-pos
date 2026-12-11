@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -98,16 +99,56 @@ internal static class Program {
                     parameters[9].ParameterType != typeof(long))
                     throw new InvalidOperationException("PcStarterPurchase parameter types do not match the supplied TLB.");
 
-                var result = purchase.Invoke(factory, new object[] {
-                    amountRial.ToString(CultureInfo.InvariantCulture), "", "", "",
-                    "", "", "", -1, "", -1L
-                });
-                if (result == null) {
-                    Write(output, Unknown("SSP1126_EMPTY_PURCHASE_RESULT", "SDK نتیجه خرید را برنگرداند؛ وضعیت تراکنش نامشخص است."));
-                    return 0;
+                Report("PURCHASE_METHOD", "متد انتخاب‌شده=" + DescribeMethod(purchase) +
+                    "؛ نوع بازگشتی تعریف‌شده=" + purchase.ReturnType.FullName + ".");
+                Report("PURCHASE_ARGUMENTS", "۱۰ پارامتر مطابق امضای DLL؛ mainAmount=" +
+                    amountRial.ToString(CultureInfo.InvariantCulture) +
+                    "؛ amounts/additionalData/referenceData/ValidTerminalID/PurchaseID/ReserveData/Amount_Iban خالی؛ ReserveFlag=-1؛ totalAmount=-1.");
+
+                object result = null;
+                var purchaseClock = Stopwatch.StartNew();
+                try {
+                    result = purchase.Invoke(factory, new object[] {
+                        amountRial.ToString(CultureInfo.InvariantCulture), "", "", "",
+                        "", "", "", -1, "", -1L
+                    });
+                    purchaseClock.Stop();
+                    Report("PURCHASE_RETURNED", "فراخوانی متد برگشت؛ مدت=" +
+                        purchaseClock.ElapsedMilliseconds + "ms؛ خروجی=" +
+                        (result == null ? "NULL" : result.GetType().AssemblyQualifiedName) + ".");
+                } catch (TargetInvocationException tie) {
+                    purchaseClock.Stop();
+                    var inner = tie.InnerException ?? tie;
+                    Report("PURCHASE_THROWN", "متد SDK exception داد؛ مدت=" +
+                        purchaseClock.ElapsedMilliseconds + "ms؛ نوع=" +
+                        inner.GetType().FullName + "؛ پیام=" + Safe(inner.Message));
+                    throw;
+                } catch (Exception invokeError) {
+                    purchaseClock.Stop();
+                    Report("PURCHASE_INVOKE_ERROR", "خطای Reflection؛ مدت=" +
+                        purchaseClock.ElapsedMilliseconds + "ms؛ نوع=" +
+                        invokeError.GetType().FullName + "؛ پیام=" + Safe(invokeError.Message));
+                    throw;
                 }
 
-                Report("PURCHASE_RETURNED", "PcStarterPurchase پاسخ برگرداند.");
+                if (result == null) {
+                    var returnContract = purchase.ReturnType;
+                    var returnProperties = returnContract.GetProperties()
+                        .Select(p => p.Name + ":" + p.PropertyType.FullName).ToArray();
+                    Report("PURCHASE_NULL_DIAG", "SDK مقدار null برگرداند؛ نوع قراردادی=" +
+                        returnContract.FullName + "؛ propertyهای قرارداد=" +
+                        String.Join(";", returnProperties) + ".");
+                    Write(output, new Dictionary<string, object> {
+                        { "status", "unknown" },
+                        { "responseCode", "SSP1126_EMPTY_PURCHASE_RESULT" },
+                        { "responseMessage", "متد PcStarterPurchase بدون exception برگشت اما خروجی آن null بود؛ هیچ تأیید پرداختی دریافت نشد." },
+                        { "diagnosticStage", "PURCHASE_RETURNED_NULL" },
+                        { "method", DescribeMethod(purchase) },
+                        { "elapsedMs", purchaseClock.ElapsedMilliseconds },
+                        { "sdkVersion", assembly.GetName().Version.ToString() }
+                    });
+                    return 0;
+                }
                 var responseCode = ReadProperty(result, "ResponseCode");
                 var message = FirstNonEmpty(ReadProperty(result, "ResponseDescriptionFromPos"),
                                              ReadProperty(result, "ResponseDescription"));
@@ -213,6 +254,11 @@ internal static class Program {
         }
     }
 
+    private static string DescribeMethod(MethodInfo method) {
+        return method.DeclaringType.FullName + "." + method.Name + "(" +
+            String.Join(", ", method.GetParameters().Select(p =>
+                p.ParameterType.FullName + " " + p.Name)) + ") -> " + method.ReturnType.FullName;
+    }
     private static Assembly ResolveDependency(object sender, ResolveEventArgs args) {
         var file = new AssemblyName(args.Name).Name + ".dll";
         var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, file);
