@@ -86,31 +86,29 @@ internal static class Program {
                 }
 
                 Report("PURCHASE_INVOKE_START", "فراخوانی PcStarterPurchase؛ مبلغ ریالی=" + amountRial.ToString(CultureInfo.InvariantCulture) + ".");
-                // PC-started purchase: cashier knows the amount before card presentation.
-                // PurchaseID is deliberately empty: ordinary purchase, not identified purchase (DE63).
-                // TLB: mainAmount, amounts, additionalData, referenceData, ValidTerminalID,
-                // PurchaseID, ReserveData, ReserveFlag, Amount_Iban, totalAmount.
-                var purchase = contract.GetMethods()
-                    .FirstOrDefault(m => m.Name == "PcStarterPurchase" && m.GetParameters().Length == 10);
-                if (purchase == null) throw new MissingMethodException("IPcPosFactory1.PcStarterPurchase with the supplied TLB signature was not found.");
-                var parameters = purchase.GetParameters();
-                if (parameters[0].ParameterType != typeof(string) || parameters[1].ParameterType != typeof(string) ||
-                    parameters[2].ParameterType != typeof(string) || parameters[3].ParameterType != typeof(string) ||
-                    parameters[9].ParameterType != typeof(long))
-                    throw new InvalidOperationException("PcStarterPurchase parameter types do not match the supplied TLB.");
+                // The SDK inspection report shows two distinct surfaces:
+                // PcPosFactory exposes the four-argument managed method returning PosResult,
+                // while IPcPosFactory1 exposes a ten-argument interop contract returning IPosResult.
+                // The previous bridge invoked the latter and received NULL immediately.
+                // Invoke the concrete managed API documented by reflection instead.
+                var purchase = factoryType.GetMethod("PcStarterPurchase", new[] {
+                    typeof(string), typeof(string), typeof(string), typeof(string)
+                });
+                if (purchase == null)
+                    throw new MissingMethodException("PcPosFactory.PcStarterPurchase(string,string,string,string) was not found.");
 
-                Report("PURCHASE_METHOD", "متد انتخاب‌شده=" + DescribeMethod(purchase) +
-                    "؛ نوع بازگشتی تعریف‌شده=" + purchase.ReturnType.FullName + ".");
-                Report("PURCHASE_ARGUMENTS", "۱۰ پارامتر مطابق امضای DLL؛ mainAmount=" +
+                Report("PURCHASE_METHOD", "متد مستقیم کلاس انتخاب شد=" + DescribeMethod(purchase) +
+                    "؛ نوع بازگشتی=" + purchase.ReturnType.FullName + ".");
+                Report("PURCHASE_ARGUMENTS", "۴ پارامتر متد managed؛ mainAmount=" +
                     amountRial.ToString(CultureInfo.InvariantCulture) +
-                    "؛ amounts/additionalData/referenceData/ValidTerminalID/PurchaseID/ReserveData/Amount_Iban خالی؛ ReserveFlag=-1؛ totalAmount=-1.");
+                    "؛ amounts/additionalData/referenceData خالی ارسال می‌شوند.");
 
                 object result = null;
                 var purchaseClock = Stopwatch.StartNew();
                 try {
                     result = purchase.Invoke(factory, new object[] {
                         amountRial.ToString(CultureInfo.InvariantCulture),
-                        null, null, null, null, null, null, -1, null, -1L
+                        String.Empty, String.Empty, String.Empty
                     });
                     purchaseClock.Stop();
                     Report("PURCHASE_RETURNED", "فراخوانی متد برگشت؛ مدت=" +
