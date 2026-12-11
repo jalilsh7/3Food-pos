@@ -211,12 +211,12 @@ export function GrillApp() {
           </button>
         </div>
       </header>
-      <PosWorkspace allowed={allowed} initialView={viewFallback?.id ?? "orders"} role={user.role} sessionError={sessionError} />
+      <PosWorkspace allowed={allowed} initialView={viewFallback?.id ?? "orders"} role={user.role} sessionError={sessionError} clearSessionError={() => setSessionError("")} />
     </div>
   );
 }
 
-function PosWorkspace({ allowed, initialView, role, sessionError }: { allowed: typeof NAV; initialView: View; role: Role; sessionError: string }) {
+function PosWorkspace({ allowed, initialView, role, sessionError, clearSessionError }: { allowed: typeof NAV; initialView: View; role: Role; sessionError: string; clearSessionError: () => void }) {
   const [view, setView] = useState<View>(initialView);
   const [showAllNav, setShowAllNav] = useState(false);
   const current = allowed.some((n) => n.id === view) ? view : allowed[0]?.id ?? "orders";
@@ -257,8 +257,8 @@ function PosWorkspace({ allowed, initialView, role, sessionError }: { allowed: t
         </div>
       </nav>
       <main className="pos-main min-w-0">
-        {sessionError ? <div role="status" className="mb-3 rounded-xl border border-warn/30 bg-warn/10 p-3 text-sm text-warn">{sessionError} — اطلاعات تازه از سرور دریافت نشده؛ عملیات ثبت تا برقراری ارتباط با MySQL انجام نمی‌شود.</div> : null}
-        {current === "pos" ? <PosScreen role={role} /> : null}
+        {sessionError ? <div role="status" className="mb-3 rounded-xl border border-warn/30 bg-warn/10 p-3 text-sm text-warn">{sessionError} — دریافت آخرین اطلاعات از سرور ناموفق بود؛ پس از برقراری ارتباط دوباره تلاش کنید.</div> : null}
+        {current === "pos" ? <PosScreen role={role} clearSessionError={clearSessionError} /> : null}
         {current === "orders" ? <OrdersScreen role={role} /> : null}
         {current === "menu" ? <MenuScreen /> : null}
         {current === "stock" ? <StockScreen /> : null}
@@ -331,7 +331,7 @@ async function postSms(phone: string, text: string, event: string, bodyId: strin
   return log.ok;
 }
 
-function PosScreen({ role }: { role: Role }) {
+function PosScreen({ role, clearSessionError }: { role: Role; clearSessionError: () => void }) {
   const categories = usePos((s) => s.categories);
   const products = usePos((s) => s.products);
   const ingredients = usePos((s) => s.ingredients);
@@ -534,6 +534,9 @@ function PosScreen({ role }: { role: Role }) {
         payment: pay,
         ...(terminalPaymentId ? { terminalPaymentId } : {}),
       });
+      // A successful order response proves the backend/database path is working;
+      // clear any stale bootstrap warning that may have been shown earlier.
+      clearSessionError();
       const localResult = placeOrder({
         lines: cart,
         customer: checkoutCustomer,
@@ -652,8 +655,7 @@ function PosScreen({ role }: { role: Role }) {
             {(["cash", "card"] as const).map((p) => (
               <button key={p} onClick={() => setPay(p)} className={`flex-1 rounded-xl py-3 text-sm ${pay === p ? "bg-ink text-bg" : "border border-line"}`}>{p === "cash" ? "نقد" : "کارتخوان"}</button>
             ))}
-            <button type="button" disabled title="پس از اتصال درگاه بانکی فعال می‌شود" className="flex-1 cursor-not-allowed rounded-xl border border-line py-3 text-sm opacity-50">آنلاین (به‌زودی)</button>
-            {pay==="card"?<div className="mt-2 w-full"><Field label="کارتخوان"><select className={inputCls} value={selectedTerminalId} onChange={e=>setSelectedTerminalId(e.target.value)}><option value="">انتخاب کارتخوان آنلاین</option>{terminalOptions.map(t=><option key={t.id} value={t.id}>{t.name} · {t.provider_code??"شرکت نامشخص"}</option>)}</select></Field><p className="mt-1 text-xs text-muted">مبلغ نهایی سفارش ({money(q.total)}) پس از تأیید به کارتخوان ارسال می‌شود.</p></div>:null}
+            {pay==="card"?<div className="mt-2 w-full">{terminalOptions.length>1?<Field label="کارتخوان"><select className={inputCls} value={selectedTerminalId} onChange={e=>setSelectedTerminalId(e.target.value)}>{terminalOptions.map(t=><option key={t.id} value={t.id}>{t.name} · {t.provider_code??"شرکت نامشخص"}</option>)}</select></Field>:terminalOptions.length===1?<p className="rounded-lg bg-surface px-3 py-2 text-sm text-muted">کارتخوان انتخاب‌شده: {terminalOptions[0].name}</p>:null}<p className="mt-1 text-xs text-muted">مبلغ نهایی سفارش ({money(q.total)}) پس از تأیید به کارتخوان ارسال می‌شود.</p></div>:null}
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={shouldSendInvoiceSms} onChange={e=>setSendInvoiceSms(e.target.checked)}/>ارسال پیامک ریز فاکتور برای مشتری</label>
           <p className="flex justify-between text-sm"><span>جمع</span><span>{money(q.subtotal)}</span></p>
