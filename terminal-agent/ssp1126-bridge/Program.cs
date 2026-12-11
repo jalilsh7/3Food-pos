@@ -221,28 +221,69 @@ internal static class Program {
                 return 4;
             }
 
-            var contract = factoryType.GetInterfaces().FirstOrDefault(i => i.Name == "IPcPosFactory1");
+            var interfaces = factoryType.GetInterfaces();
+            var contract = interfaces.FirstOrDefault(i => i.Name == "IPcPosFactory1");
             var connection = contract == null ? null : contract.GetMethod("ConnectionTest", Type.EmptyTypes);
             var purchase = contract == null ? null : contract.GetMethods()
                 .FirstOrDefault(m => m.Name == "PcStarterPurchase" && m.GetParameters().Length == 10);
-            var methods = contract == null ? new string[0] : contract.GetMethods()
-                .Where(m => m.Name == "SetLan" || m.Name == "Initialization" || m.Name == "ConnectionTest" || m.Name == "PcStarterPurchase")
-                .Select(m => m.Name + "(" + String.Join(", ", m.GetParameters().Select(p => p.ParameterType.FullName + " " + p.Name)) + ") -> " + m.ReturnType.FullName)
-                .ToArray();
+
+            var allContractMethods = interfaces.SelectMany(i => i.GetMethods())
+                .GroupBy(DescribeMethod).Select(g => g.Key).OrderBy(s => s).ToArray();
+            var factoryMethods = factoryType.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .Select(DescribeMethod).OrderBy(s => s).ToArray();
+            var factoryProperties = DescribeProperties(factoryType);
+            var factoryEvents = DescribeEvents(factoryType);
+
+            var resultType = purchase == null ? null : purchase.ReturnType;
+            var resultInterfaces = resultType == null ? new Type[0] : resultType.GetInterfaces();
+            var resultProperties = resultType == null ? new string[0] : DescribeProperties(resultType);
+            var resultMethods = resultType == null ? new string[0] :
+                resultType.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                    .Select(DescribeMethod).OrderBy(s => s).ToArray();
+            var resultEvents = resultType == null ? new string[0] : DescribeEvents(resultType);
+
+            // Include SDK-defined event/delegate contracts that may carry an asynchronous response.
+            var sdkTypes = assembly.GetTypes();
+            var eventContracts = sdkTypes
+                .Where(t => t.Name.IndexOf("event", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            t.Name.IndexOf("response", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            t.Name.IndexOf("result", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            typeof(Delegate).IsAssignableFrom(t))
+                .Select(t => t.FullName + " | " + (typeof(Delegate).IsAssignableFrom(t)
+                    ? "delegate " + DescribeDelegate(t)
+                    : "properties=[" + String.Join("; ", DescribeProperties(t)) + "]"))
+                .OrderBy(s => s).ToArray();
+
+            var enumTypes = sdkTypes.Where(t => t.IsEnum)
+                .Select(t => t.FullName + " = " + String.Join(", ", Enum.GetNames(t)))
+                .OrderBy(s => s).ToArray();
+
             Write(output, new Dictionary<string, object> {
                 { "status", contract != null && connection != null && purchase != null ? "ok" : "failed" },
                 { "sdkVersion", assembly.GetName().Version.ToString() },
                 { "factoryType", factoryType.FullName },
-                { "implementedInterfaces", factoryType.GetInterfaces().Select(i => i.FullName).ToArray() },
+                { "implementedInterfaces", interfaces.Select(i => i.FullName).ToArray() },
                 { "contractFound", contract != null },
-                { "contractMethods", methods },
+                { "contractMethods", contract == null ? new string[0] : contract.GetMethods()
+                    .Select(DescribeMethod).OrderBy(s => s).ToArray() },
+                { "allInterfaceMethods", allContractMethods },
+                { "factoryMethods", factoryMethods },
+                { "factoryProperties", factoryProperties },
+                { "factoryEvents", factoryEvents },
                 { "connectionTestFound", connection != null },
                 { "connectionTestReturnType", connection == null ? null : connection.ReturnType.FullName },
                 { "pcStarterPurchaseFound", purchase != null },
                 { "pcStarterPurchaseParameters", purchase == null ? 0 : purchase.GetParameters().Length },
-                { "pcStarterPurchaseSignature", purchase == null ? null : methods.FirstOrDefault(m => m.StartsWith("PcStarterPurchase(")) },
+                { "pcStarterPurchaseSignature", purchase == null ? null : DescribeMethod(purchase) },
+                { "purchaseReturnType", resultType == null ? null : resultType.FullName },
+                { "purchaseReturnInterfaces", resultInterfaces.Select(i => i.FullName).ToArray() },
+                { "purchaseResultProperties", resultProperties },
+                { "purchaseResultMethods", resultMethods },
+                { "purchaseResultEvents", resultEvents },
+                { "sdkResponseAndDelegateContracts", eventContracts },
+                { "sdkEnums", enumTypes },
                 { "sdkDirectory", baseDir },
-                { "message", "رابط رسمی SDK و امضای متدها بررسی شدند؛ هیچ اتصال یا تراکنش مالی اجرا نشد." }
+                { "message", "ساختار DLL، قراردادهای نتیجه و رویدادها بررسی شدند؛ هیچ اتصال یا تراکنش مالی اجرا نشد." }
             });
             return contract != null && connection != null && purchase != null ? 0 : 5;
         } catch (Exception ex) {
@@ -254,6 +295,21 @@ internal static class Program {
         }
     }
 
+    private static string[] DescribeProperties(Type type) {
+        return type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static)
+            .Select(p => p.Name + " : " + p.PropertyType.FullName +
+                " [get=" + (p.GetGetMethod(true) != null) + ", set=" + (p.GetSetMethod(true) != null) + "]")
+            .OrderBy(s => s).ToArray();
+    }
+    private static string[] DescribeEvents(Type type) {
+        return type.GetEvents(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static)
+            .Select(e => e.Name + " : " + (e.EventHandlerType == null ? "(unknown)" : e.EventHandlerType.FullName))
+            .OrderBy(s => s).ToArray();
+    }
+    private static string DescribeDelegate(Type type) {
+        var invoke = type.GetMethod("Invoke");
+        return invoke == null ? type.FullName : DescribeMethod(invoke);
+    }
     private static string DescribeMethod(MethodInfo method) {
         return method.DeclaringType.FullName + "." + method.Name + "(" +
             String.Join(", ", method.GetParameters().Select(p =>
