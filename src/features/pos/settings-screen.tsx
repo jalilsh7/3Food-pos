@@ -192,8 +192,6 @@ export function SettingsScreen({ userId, saveRecord }: { userId: number | string
                   <Field label="رفتار هنگام کمبود مواد اولیه">
                     <select className={inputCls} value={settings.stockPolicy ?? "warn_and_allow"} onChange={(e) => { const value = e.target.value as "block" | "warn_and_allow" | "allow_negative"; patchSettings({ stockPolicy: value }); const current = usePos.getState().settings; void saveRecord("settings", { id: "main", ...current, stockPolicy: value, smsUser: "", smsKey: "", smsFrom: "" }, () => {}); }}>
                       <option value="warn_and_allow">هشدار بده و فروش را ادامه بده</option>
-                      <option value="block">در صورت کمبود، فروش را متوقف کن</option>
-                      <option value="allow_negative">بدون هشدار؛ ثبت موجودی منفی</option>
                     </select>
                   </Field>
                 ) : <p className="rounded-lg bg-surface p-3 text-xs text-muted">در این حالت، موجودی محصول و مواد اولیه با ثبت فروش تغییر نمی‌کند؛ آمار فروش و گزارش‌های مالی همچنان ثبت می‌شوند.</p>}
