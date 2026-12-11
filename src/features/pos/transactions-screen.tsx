@@ -68,7 +68,7 @@ export function TransactionsScreen({ role }: { role: Role }) {
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${statusTone[item.status]??"bg-surface"}`}>{statusLabel[item.status]??item.status}</span>
       </div>
       <div className="grid gap-2 text-xs text-muted sm:grid-cols-3">
-        <p>اپراتور: {item.operator_name||"—"}</p><p>زمان درخواست: {dateFa(item.requested_at)}</p><p>پایان: {dateFa(item.completed_at)}</p>
+        <p>اپراتور: {item.operator_name||"—"}</p><p>زمان درخواست: {dateFa(item.requested_at)}</p><p>پایان: {dateFa(item.completed_at ?? undefined)}</p>
         <p>شماره سفارش: {item.order_id??"متصل نشده"}</p><p>کد پاسخ: {item.response_code||"—"}</p><p>شماره پیگیری: {item.trace_number||item.retrieval_reference_number||"—"}</p>
       </div>
       {item.response_message?<p className="rounded-lg bg-surface p-2 text-xs text-muted">پیام: {item.response_message}</p>:null}
