@@ -39,9 +39,9 @@ if ($method === 'GET' && $path === '/bootstrap') {
                 if (!in_array('settings', $permissions, true) && !in_array('pos', $permissions, true)) {
                     $value = array_intersect_key($value, array_flip(['id','shopName','paperWidth','orderDelayMinutes']));
                 }
-                // Preserve inventory mode and shortage policy; old installations default to automatic deduction.
+                // Preserve inventory mode; all legacy stock policies normalize to warning-only checkout.
                 if (!in_array(($value['inventoryMode'] ?? 'deduct'), ['deduct', 'manual', 'sales_only'], true)) $value['inventoryMode'] = 'deduct';
-                if (!in_array(($value['stockPolicy'] ?? 'warn_and_allow'), ['block', 'warn_and_allow', 'allow_negative'], true)) $value['stockPolicy'] = 'warn_and_allow';
+                $value['stockPolicy'] = 'warn_and_allow';
             }
             // Cashiers need current stock for checkout warnings, but never ingredient cost data.
             if ($resource === 'ingredients' && $user['role'] === 'cashier') {
@@ -285,7 +285,15 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
             $v = json_decode((string)$row['payload'], true);
             if (!is_array($v)) continue;
             // Keep SMS gateway credentials server-side, even for manager reads.
-            if ($resource === 'settings') unset($v['smsUser'], $v['smsKey'], $v['smsFrom']);
+            if ($resource === 'settings') {
+                unset($v['smsUser'], $v['smsKey'], $v['smsFrom']);
+                // Legacy installations may store obsolete stock policies. The POS
+                // always warns and permits checkout rather than blocking a sale.
+                $v['stockPolicy'] = 'warn_and_allow';
+                if (!in_array(($v['inventoryMode'] ?? 'deduct'), ['deduct','manual','sales_only'], true)) {
+                    $v['inventoryMode'] = 'deduct';
+                }
+            }
             $rows[] = $v;
         }
         json_response(['ok' => true, 'items' => $rows]);
@@ -310,14 +318,15 @@ if (preg_match('#^/records/([a-z_]+)$#', $path, $m)) {
         // or echoed back through the generic settings-record endpoint.
         if ($resource === 'settings') {
             unset($item['smsUser'], $item['smsKey'], $item['smsFrom']);
-            $allowedStockPolicies = ['block', 'warn_and_allow', 'allow_negative'];
+            $legacyStockPolicies = ['block', 'warn_and_allow', 'allow_negative'];
             if (array_key_exists('stockPolicy', $item) &&
-                (!is_string($item['stockPolicy']) || !in_array($item['stockPolicy'], $allowedStockPolicies, true))) {
+                (!is_string($item['stockPolicy']) || !in_array($item['stockPolicy'], $legacyStockPolicies, true))) {
                 json_response(['ok' => false, 'error' => 'invalid_stock_policy', 'message' => 'سیاست موجودی انتخاب‌شده معتبر نیست'], 422);
             }
-            // Keep inventory mode configurable while retaining safe legacy defaults.
+            // Normalize all legacy stock policies to the supported safe behavior:
+            // warn the operator, but never block checkout solely for low/zero stock.
+            $item['stockPolicy'] = 'warn_and_allow';
             if (!in_array(($item['inventoryMode'] ?? 'deduct'), ['deduct', 'manual', 'sales_only'], true)) $item['inventoryMode'] = 'deduct';
-            if (!in_array(($item['stockPolicy'] ?? 'warn_and_allow'), ['block', 'warn_and_allow', 'allow_negative'], true)) $item['stockPolicy'] = 'warn_and_allow';
             if (array_key_exists('taxPercent', $item)) {
                 if (!is_numeric($item['taxPercent']) || !is_finite((float)$item['taxPercent']) ||
                     (float)$item['taxPercent'] < 0 || (float)$item['taxPercent'] > 100) {
