@@ -34,7 +34,7 @@
 
 ## ساختار و نصب آزمایشی
 1. در cPanel دیتابیس MySQL و کاربر اختصاصی بسازید و دسترسی کامل را فقط به همان دیتابیس بدهید.
-2. `schema.sql` را در phpMyAdmin وارد کنید. اگر دیتابیس را قبلاً با نسخه قدیمی‌تر ساخته‌اید، فایل‌های `migrations/002-session-version.sql`، `migrations/003-order-idempotency.sql`، `migrations/004-order-effects-ledger.sql`، `migrations/005-order-discount-code.sql`، `migrations/006-discount-redemptions-ledger.sql` و در پایان `migrations/007-order-payment-and-guest-details.sql`، `migrations/008-global-appearance-settings.sql`، `migrations/009-payment-terminal-foundation.sql` و برای نصب‌های دارای کارتخوان `migrations/015-terminal-payments-use-rial.sql` را به‌ترتیب و هرکدام فقط یک‌بار اجرا کنید.
+2. `schema.sql` را در phpMyAdmin وارد کنید. اگر دیتابیس را قبلاً با نسخه قدیمی‌تر ساخته‌اید، فایل‌های `migrations/002-session-version.sql`، `migrations/003-order-idempotency.sql`، `migrations/004-order-effects-ledger.sql`، `migrations/005-order-discount-code.sql`، `migrations/006-discount-redemptions-ledger.sql` و در پایان `migrations/007-order-payment-and-guest-details.sql`، `migrations/008-global-appearance-settings.sql`، `migrations/009-payment-terminal-foundation.sql` و برای نصب‌های دارای کارتخوان `migrations/015-terminal-payments-use-rial.sql` و `migrations/016-order-payment-status.sql` را به‌ترتیب و هرکدام فقط یک‌بار اجرا کنید.
 3. `private/config.example.php` را به `private/config.php` کپی کنید و اطلاعات دیتابیس را وارد کنید.
 4. برای `app_key` و `setup_token` دو مقدار تصادفی مستقل با حداقل 64 نویسه hex تولید کنید. از قرار دادن آن‌ها در پوشه عمومی یا JavaScript خودداری کنید.
 5. برای پیامک، فقط در `private/config.php` مقدار `sms.provider` را `national_payamak` و مقادیر `username`، `password` و `sender` را تنظیم کنید. این اطلاعات را در تنظیمات مرورگر یا فایل‌های Git قرار ندهید.
@@ -66,6 +66,7 @@
 | GET/POST/DELETE | `/api/v1/records/{resource}` | براساس نقش | داده‌های دسته، محصول، مواد، مشتری، تخفیف، هزینه، تنظیمات، قالب پیامک و لاگ پیامک |
 | POST | `/api/v1/products/{id}/stock` | مدیر + CSRF | افزایش/کاهش اتمیک موجودی محصول با قفل ردیف و ثبت audit |
 | POST | `/api/v1/orders` | مدیر/صندوق‌دار + CSRF | ثبت سفارش با شماره ترتیبی اتمیک، کنترل قیمت و کلید idempotency برای جلوگیری از سفارش تکراری در retry |
+| POST | `/api/v1/orders/{id}/payment-reconcile` | مدیر + CSRF | تعیین‌تکلیف دستی پرداخت سفارش کارتی که هنوز درخواست کارتخوان ندارد؛ با توضیح و ثبت audit |
 | PATCH | `/api/v1/orders/{id}/status` | مدیر/آشپز + CSRF | تغییر وضعیت سفارش |
 | POST | `/api/v1/sms/send` | مدیر/صندوق‌دار + CSRF | ارسال پیامک با اعتبارنامه خصوصی سرور |
 | GET/POST | `/api/v1/terminal-agents` | مدیر | فهرست عامل‌های محلی و ساخت عامل با توکن یک‌بارنمایش؛ فقط hash توکن ذخیره می‌شود |
@@ -74,10 +75,14 @@
 | GET | `/api/v1/terminals/available` | مدیر/صندوق‌دار | فقط کارتخوان‌های آنلاین با درایور پیکربندی‌شده |
 | POST | `/api/v1/terminals/{id}/disable` | مدیر + CSRF | غیرفعال‌سازی کارتخوان |
 | POST | `/api/v1/terminal-payments` | مدیر/صندوق‌دار + CSRF | ایجاد درخواست پرداخت با مبلغ و idempotency |
+| GET | `/api/v1/terminal-payments` | مدیر | فهرست تراکنش‌ها و سفارش‌های کارتِ در انتظار بدون درخواست کارتخوان |
+| POST | `/api/v1/terminal-payments/{id}/reconcile` | مدیر + CSRF | تکمیل/لغو دستی تراکنش پس از بررسی رسید یا گردش حساب |
 | GET | `/api/v1/terminal-payments/{id}` | مدیر/صندوق‌دار | مشاهده وضعیت تراکنش خود یا همه تراکنش‌ها توسط مدیر |
 | GET | `/api/v1/terminal-payments/pending` | مدیر/صندوق‌دار | بازیابی تراکنش‌های باز و پرداخت‌های تأییدشده‌ای که هنوز به سفارش متصل نشده‌اند |
 | GET | `/api/v1/terminal-agent/next` | عامل محلی با توکن | heartbeat و دریافت درخواست پرداخت صف‌شده |
 | POST | `/api/v1/terminal-agent/payments/{id}/result` | عامل محلی با توکن | ثبت نتیجه پالایش‌شده تراکنش و شماره پیگیری/مرجع |
+
+**چرخه پرداخت کارتخوان در V2:** سفارش ابتدا در MySQL ثبت می‌شود و `payment_status=pending` می‌گیرد؛ سپس درخواست کارتخوان در پس‌زمینه ایجاد می‌شود و صفحه فروش منتظر پاسخ دستگاه نمی‌ماند. پاسخ عامل محلی وضعیت پرداخت را به‌روزرسانی می‌کند. اگر عامل/دستگاه در دسترس نباشد، سفارش باقی می‌ماند و در صفحه «تراکنش‌ها» برای مدیر نمایش داده می‌شود. نتیجه `unknown` هرگز خودکار دوباره ارسال نمی‌شود؛ مدیر پس از بررسی رسید یا گردش حساب می‌تواند تراکنش یا سفارش بدون درخواست را با توضیح ثبت‌شده تکمیل یا لغو کند. وضعیت پرداخت از وضعیت آماده‌سازی/تحویل سفارش مستقل است.
 
 نقش‌ها: `manager`, `cashier`, `kitchen`.
 
