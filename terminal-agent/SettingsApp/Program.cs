@@ -48,12 +48,12 @@ internal sealed class SettingsForm : Form
         agentPath = Path.Combine(AppContext.BaseDirectory, "3Food.TerminalAgent.exe");
         bridgePath = Path.Combine(AppContext.BaseDirectory, "drivers", "Ssp1126Bridge.exe");
 
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(18), ColumnCount = 2, RowCount = 12 };
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(18), ColumnCount = 2, RowCount = 13 };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         for (int i = 0; i < 5; i++) root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        for (int i = 0; i < 5; i++) root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int i = 0; i < 6; i++) root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(root);
         AddHeader(root, "تنظیمات اتصال و کنترل عامل کارتخوان");
@@ -70,20 +70,20 @@ internal sealed class SettingsForm : Form
         AddButton(actions, "تست TCP کارتخوان", TestTerminal);
         AddButton(actions, "بررسی فایل‌های SDK", InspectSdk);
         AddButton(actions, "ارسال مبلغ تستی به کارتخوان", SendTestPurchase);
-        root.Controls.Add(actions, 6, 6); root.SetColumnSpan(actions, 2);
+        root.Controls.Add(actions, 0, 7); root.SetColumnSpan(actions, 2);
 
         var agentActions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, FlowDirection = FlowDirection.RightToLeft };
         AddButton(agentActions, "شروع عامل در پس‌زمینه", StartAgent);
         AddButton(agentActions, "توقف عامل", StopAgent);
         AddButton(agentActions, "بررسی وضعیت عامل", CheckAgent);
         AddButton(agentActions, "نمایش گزارش Agent", ShowAgentLog);
-        root.Controls.Add(agentActions, 6, 7); root.SetColumnSpan(agentActions, 2);
-        root.Controls.Add(status, 6, 8); root.SetColumnSpan(status, 2);
+        root.Controls.Add(agentActions, 0, 8); root.SetColumnSpan(agentActions, 2);
+        root.Controls.Add(status, 0, 9); root.SetColumnSpan(status, 2);
         var logLabel = new Label { Text = "گزارش آخرین بررسی‌ها", AutoSize = true, Anchor = AnchorStyles.Right };
-        root.Controls.Add(logLabel, 6, 9); root.SetColumnSpan(logLabel, 2);
+        root.Controls.Add(logLabel, 0, 10); root.SetColumnSpan(logLabel, 2);
         output.Dock = DockStyle.Fill;
         output.MinimumSize = new Size(0, 180);
-        root.Controls.Add(output, 6, 10); root.SetColumnSpan(output, 2);
+        root.Controls.Add(output, 0, 11); root.SetColumnSpan(output, 2);
         LoadSettings();
         Append("رابط تنظیمات مستقل از فرایند Agent است؛ بستن این پنجره عامل را متوقف نمی‌کند.");
         CheckAgent();
