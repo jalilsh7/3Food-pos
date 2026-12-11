@@ -108,8 +108,10 @@ jobs:
           done
           curl -fsS http://127.0.0.1:8099/api/v1/health >/dev/null
           if ! php scripts/check-php-api-integration.php; then
-            echo "PHP API integration failed; server log follows:"
+            echo "PHP API integration failed; PHP server log follows:"
             cat /tmp/3food-pos-api.log || true
+            echo "Private application error log follows:"
+            cat php-backend/private/error.log || true
             exit 1
           fi
       - name: TypeScript
