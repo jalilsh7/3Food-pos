@@ -1,13 +1,15 @@
 name: Windows terminal agent
+# Package the retained vendor SDK setup guidance with every rebuild artifact.
 on:
   push:
     branches:
-      - main
-      - feature/3food-pos-next-release-v2
+      - feature/terminal-agent-rebuild
     paths:
       - 'terminal-agent/**'
       - '.github/workflows/terminal-agent-build.yml'
   pull_request:
+    branches:
+      - feature/persiacoder-pos-rebrand
     paths:
       - 'terminal-agent/**'
       - '.github/workflows/terminal-agent-build.yml'
@@ -21,14 +23,60 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Publish self-contained Windows agent
-        run: dotnet publish terminal-agent/3Food.TerminalAgent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/3Food-TerminalAgent-win-x64
-      - name: Build .NET Framework 4 bridge for SEP SDK
-        run: dotnet build terminal-agent/ssp1126-bridge/Ssp1126Bridge.csproj -c Release -o artifacts/3Food-TerminalAgent-win-x64/drivers
-      - name: Upload Windows agent
+      - name: Publish background agent
+        run: dotnet publish terminal-agent/3Food.TerminalAgent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/PersiaCoder-Terminal-Agent
+      - name: Publish Persian settings application
+        run: dotnet publish terminal-agent/SettingsApp/PersiaCoder.TerminalAgent.Settings.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/PersiaCoder-Terminal-Agent
+      - name: Build x86 .NET Framework SDK inspection bridge
+        run: dotnet build terminal-agent/ssp1126-bridge/Ssp1126Bridge.csproj -c Release -o artifacts/PersiaCoder-Terminal-Agent/drivers
+      - name: Add package documentation and manifest
+        shell: pwsh
+        run: |
+          Copy-Item terminal-agent/README-FA.md artifacts/PersiaCoder-Terminal-Agent/README-FA.md
+          $manifest = @'
+          {
+            "product": "PersiaCoder POS",
+            "component": "Windows Terminal Agent",
+            "architecture": "x64",
+            "agent": "3Food.TerminalAgent.exe",
+            "settings": "PersiaCoder.TerminalAgent.Settings.exe",
+            "sdkBridge": "drivers/Ssp1126Bridge.exe",
+            "vendorSdkIncluded": false,
+            "vendorSdkNote": "Place the official x86 SSP1126.PcPos.dll and Sep.Logger.dll in drivers. The integration build is included; physical-terminal verification is still required."
+          }
+          '@
+          Set-Content -Path artifacts/PersiaCoder-Terminal-Agent/package-manifest.json -Value $manifest -Encoding utf8
+          $exampleConfig = @'
+          {
+            "api_base_url": "https://pos.3food.ir/",
+            "token_protected": ""
+          }
+          '@
+          Set-Content -Path artifacts/PersiaCoder-Terminal-Agent/terminal-agent.example.json -Value $exampleConfig -Encoding utf8
+          Compress-Archive -Path artifacts/PersiaCoder-Terminal-Agent/* -DestinationPath artifacts/PersiaCoder-Terminal-Agent-win-x64.zip -Force
+      - name: Package compact SSP1126 bridge update
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts/Ssp1126Bridge-patch | Out-Null
+          Copy-Item artifacts/PersiaCoder-Terminal-Agent/drivers/Ssp1126Bridge.exe artifacts/Ssp1126Bridge-patch/Ssp1126Bridge.exe
+          @'
+          اصلاح پل SEP SSP1126
+          فایل Ssp1126Bridge.exe را در پوشه drivers نسخه فعلی جایگزین کنید.
+          فایل‌های SSP1126.PcPos.dll و Sep.Logger.dll موجود خودتان را حذف یا جابه‌جا نکنید.
+          قبل از جایگزینی، Agent و برنامه تنظیمات را ببندید و از فایل قبلی یک کپی نگه دارید.
+          '@ | Set-Content artifacts/Ssp1126Bridge-patch/راهنمای-نصب.txt -Encoding utf8
+          Compress-Archive -Path artifacts/Ssp1126Bridge-patch/* -DestinationPath artifacts/Ssp1126Bridge-patch.zip -Force
+      - name: Upload compact bridge patch
         uses: actions/upload-artifact@v6
         with:
-          name: 3food-terminal-agent-win-x64
-          path: artifacts/3Food-TerminalAgent-win-x64/
+          name: ssp1126-bridge-patch
+          path: artifacts/Ssp1126Bridge-patch.zip
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload complete Windows package
+        uses: actions/upload-artifact@v6
+        with:
+          name: persiacoder-terminal-agent-win-x64
+          path: artifacts/PersiaCoder-Terminal-Agent-win-x64.zip
           if-no-files-found: error
           retention-days: 14

@@ -86,6 +86,7 @@ export type Order = {
   tax: number;
   total: number;
   payment: "cash" | "card" | "online";
+  paymentStatus?: "not_required" | "pending" | "paid" | "failed" | "cancelled";
   customerId: string | null;
   customerName: string;
   customerPhone: string;

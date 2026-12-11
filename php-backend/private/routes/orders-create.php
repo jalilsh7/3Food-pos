@@ -147,7 +147,7 @@ if ($method === 'POST' && $path === '/orders') {
         json_response(['ok' => false, 'error' => 'online_payment_unavailable', 'message' => 'پرداخت آنلاین تا اتصال و تأیید واقعی درگاه فعال نیست؛ از پرداخت نقدی یا کارتخوان استفاده کنید'], 409);
     }
     if (!in_array($payment, ['cash','card'], true) || utf8_length($guestName ?? '') > 160 || strlen($guestPhone ?? '') > 30 ||
-        ($payment === 'card' && !valid_uuid($terminalPaymentId)) || ($payment !== 'card' && $terminalPaymentId !== '')) {
+        ($payment === 'card' && $terminalPaymentId !== '' && !valid_uuid($terminalPaymentId)) || ($payment !== 'card' && $terminalPaymentId !== '')) {
         json_response(['ok' => false, 'error' => 'invalid_order_details', 'message' => 'اطلاعات مشتری یا روش پرداخت معتبر نیست'], 422);
     }
     $discountCode = strtoupper(trim((string)($body['discountCode'] ?? '')));
@@ -258,14 +258,18 @@ if ($method === 'POST' && $path === '/orders') {
         $inventorySettingsStmt->execute();
         $inventorySettingsRaw = $inventorySettingsStmt->fetchColumn();
         $inventorySettings = is_string($inventorySettingsRaw) ? json_decode($inventorySettingsRaw, true) : [];
-        $inventoryMode = in_array(($inventorySettings['inventoryMode'] ?? 'deduct'), ['deduct','manual','sales_only'], true) ? $inventorySettings['inventoryMode'] : 'deduct';
+        if (!is_array($inventorySettings)) $inventorySettings = [];
+        $inventoryModeCandidate = (string)($inventorySettings['inventoryMode'] ?? 'deduct');
+        $inventoryMode = in_array($inventoryModeCandidate, ['deduct','manual','sales_only'], true)
+            ? $inventoryModeCandidate
+            : 'deduct';
 
-        if($payment==='card'){
-            $terminalPaymentLock=$pdo->prepare("SELECT id FROM pos_terminal_payments WHERE id=? AND created_by=? AND amount=? AND status='approved' AND order_id IS NULL FOR UPDATE");
+        if($payment==='card' && $terminalPaymentId!==''){
+            $terminalPaymentLock=$pdo->prepare("SELECT id FROM pos_terminal_payments WHERE id=? AND created_by=? AND amount=? AND status IN ('queued','processing','unknown','approved') AND order_id IS NULL FOR UPDATE");
             $terminalPaymentLock->execute([$terminalPaymentId,(int)$actor['id'],(int)$totals['total']]);
             if(!$terminalPaymentLock->fetchColumn()){
                 $pdo->rollBack();
-                json_response(['ok'=>false,'error'=>'terminal_payment_not_approved','message'=>'برای ثبت پرداخت کارتی، تأیید معتبر کارتخوان با همین مبلغ الزامی است'],409);
+                json_response(['ok'=>false,'error'=>'terminal_payment_not_available','message'=>'تراکنش با مبلغ سفارش مطابقت ندارد یا قبلاً به سفارش دیگری متصل شده است'],409);
             }
         }
         // Lock product rows in a stable order and ensure price, recipe and options did not change after quoting.
@@ -327,7 +331,9 @@ if ($method === 'POST' && $path === '/orders') {
             $discountUpdate->execute([json_encode($lockedDiscount, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $discountRecordId]);
         }
 
-        $shortagePolicy = in_array(($inventorySettings['stockPolicy'] ?? 'warn_and_allow'), ['block','warn_and_allow','allow_negative'], true) ? $inventorySettings['stockPolicy'] : 'warn_and_allow';
+        // Legacy settings are normalized to warning-only checkout; low or zero
+        // stock must not block a committed sale.
+        $shortagePolicy = 'warn_and_allow';
 
         $ingredientStockResult = apply_ingredient_stock_effects(
             $pdo,
@@ -407,7 +413,7 @@ if ($method === 'POST' && $path === '/orders') {
         if ($counter === false) throw new RuntimeException('Order counter missing');
         $orderNumber = (int)$counter + 1;
         $pdo->prepare("UPDATE pos_counters SET counter_value = ? WHERE counter_key = 'order_number'")->execute([$orderNumber]);
-        $stmt = $pdo->prepare('INSERT INTO pos_orders (order_number, status, idempotency_key, request_hash, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, points_used, points_earned, discount_code, items, totals, note, created_by) VALUES (?, \'new\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $stmt = $pdo->prepare('INSERT INTO pos_orders (order_number, status, idempotency_key, request_hash, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, payment_status, points_used, points_earned, discount_code, items, totals, note, created_by) VALUES (?, \'new\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $stmt->execute([
             $orderNumber,
             $idempotencyKey,
@@ -418,6 +424,7 @@ if ($method === 'POST' && $path === '/orders') {
             $guestName,
             $guestPhone,
             $payment,
+            $payment==='card'?'pending':'not_required',
             $pointsToSpend,
             $pointsEarned,
             $discountCode !== '' ? $discountCode : null,
@@ -427,10 +434,10 @@ if ($method === 'POST' && $path === '/orders') {
             (int)$actor['id'],
         ]);
         $id = (int)$pdo->lastInsertId();
-        if($payment==='card'){
+        if($payment==='card' && $terminalPaymentId!==''){
             $linkPayment=$pdo->prepare('UPDATE pos_terminal_payments SET order_id=? WHERE id=? AND order_id IS NULL');
             $linkPayment->execute([$id,$terminalPaymentId]);
-            if($linkPayment->rowCount()!==1) throw new RuntimeException('Approved terminal payment could not be linked to the order');
+            if($linkPayment->rowCount()!==1) throw new RuntimeException('Terminal payment could not be linked to the order');
         }
         if ($discountCode !== '' && $discountRecordId !== null) {
             $redemptionInsert = $pdo->prepare('INSERT INTO pos_discount_redemptions (order_id, discount_id, code, customer_id) VALUES (?, ?, ?, ?)');
@@ -470,5 +477,34 @@ if ($method === 'POST' && $path === '/orders') {
         }
         error_log('[PersiaCoder POS] Order creation failed: ' . $e->getMessage());
         json_response(['ok' => false, 'error' => 'order_create_failed', 'message' => 'ثبت سفارش انجام نشد'], 500);
+    }
+}
+
+
+if (preg_match('#^/orders/([0-9]+)/payment-reconcile$#D',$path,$m) && $method==='POST') {
+    $actor=require_role($pdo,['manager']);require_csrf();$body=request_json();
+    $decision=(string)($body['decision']??'');$note=trim((string)($body['note']??''));
+    if(!in_array($decision,['complete','cancel'],true)||$note===''||utf8_length($note)>500)
+        json_response(['ok'=>false,'error'=>'invalid_payment_reconciliation','message'=>'نوع تعیین‌تکلیف و توضیحات الزامی است'],422);
+    try {
+        $pdo->beginTransaction();
+        $stmt=$pdo->prepare("SELECT id,payment_status,payment_method FROM pos_orders WHERE id=? FOR UPDATE");
+        $stmt->execute([(int)$m[1]]);$order=$stmt->fetch();
+        if(!is_array($order)||$order['payment_method']!=='card'||$order['payment_status']!=='pending'){
+            $pdo->rollBack();json_response(['ok'=>false,'error'=>'order_payment_not_pending','message'=>'این سفارش پرداخت در انتظار ندارد'],409);
+        }
+        $linked=$pdo->prepare('SELECT id FROM pos_terminal_payments WHERE order_id=? LIMIT 1 FOR UPDATE');$linked->execute([(int)$m[1]]);
+        if($linked->fetchColumn()){
+            $pdo->rollBack();json_response(['ok'=>false,'error'=>'order_has_terminal_transaction','message'=>'این سفارش تراکنش کارتخوان دارد؛ از همان تراکنش تعیین‌تکلیف کنید'],409);
+        }
+        $next=$decision==='complete'?'paid':'cancelled';
+        $pdo->prepare('UPDATE pos_orders SET payment_status=? WHERE id=?')->execute([$next,(int)$m[1]]);
+        audit($pdo,(int)$actor['id'],'order_payment_manually_'.$decision,'order',(string)$m[1],['note'=>$note,'previous_status'=>'pending','new_status'=>$next]);
+        $pdo->commit();
+        json_response(['ok'=>true,'payment_status'=>$next]);
+    } catch(Throwable $e) {
+        if($pdo->inTransaction())$pdo->rollBack();
+        error_log('[PersiaCoder POS] Manual order payment reconciliation failed: '.$e->getMessage());
+        json_response(['ok'=>false,'error'=>'order_payment_reconciliation_failed','message'=>'تعیین‌تکلیف پرداخت سفارش انجام نشد'],500);
     }
 }

@@ -109,9 +109,12 @@ export const phpApi = {
   listAvailableTerminals:()=>request<ApiEnvelope<{items:PaymentTerminal[]}>>("/terminals/available"),
   saveTerminal:(terminal:{id:string;agentId:string;localTerminalKey:string;name:string;providerCode:string;modelName?:string;driverCode:string;connectionType:"lan"|"wifi";connectionMode:"lan_ssp1126"|"central_pcpos";host?:string;port?:number;enabled:boolean;isDefault:boolean})=>request<ApiEnvelope<{terminal:PaymentTerminal}>>("/terminals",{method:"POST",csrf:true,body:terminal}),
   disableTerminal:(id:string)=>request<ApiEnvelope<Record<string,never>>>(`/terminals/${encodeURIComponent(id)}/disable`,{method:"POST",csrf:true,body:{}}),
-  createTerminalPayment:(input:{terminalId:string;amount:number;idempotencyKey:string})=>request<ApiEnvelope<{payment:{id:string;status:TerminalPaymentStatus;amount:number}}>>("/terminal-payments",{method:"POST",csrf:true,body:input}),
+  createTerminalPayment:(input:{terminalId:string;amount:number;idempotencyKey:string;orderId?:number})=>request<ApiEnvelope<{payment:{id:string;status:TerminalPaymentStatus;amount:number}}>>("/terminal-payments",{method:"POST",csrf:true,body:input}),
   getTerminalPayment:(id:string)=>request<ApiEnvelope<{payment:TerminalPayment}>>(`/terminal-payments/${encodeURIComponent(id)}`),
   listPendingTerminalPayments:()=>request<ApiEnvelope<{items:TerminalPayment[]}>>("/terminal-payments/pending"),
+  listTerminalPayments:()=>request<ApiEnvelope<{items:Array<TerminalPayment & {operator_name?:string}>;pending_orders:Array<{id:string;order_number:number;amount:number;created_at:string;operator_name?:string}>}>>("/terminal-payments?limit=200"),
+  reconcilePendingOrderPayment:(id:string,decision:"complete"|"cancel",note:string)=>request<ApiEnvelope<{payment_status:string}>>(`/orders/${encodeURIComponent(id)}/payment-reconcile`,{method:"POST",csrf:true,body:{decision,note}}),
+  reconcileTerminalPayment:(id:string,decision:"complete"|"cancel",note:string)=>request<ApiEnvelope<{status:TerminalPaymentStatus}>>(`/terminal-payments/${encodeURIComponent(id)}/reconcile`,{method:"POST",csrf:true,body:{decision,note}}),
   cancelTerminalPayment:(id:string)=>request<ApiEnvelope<{status:TerminalPaymentStatus}>>(`/terminal-payments/${encodeURIComponent(id)}/cancel`,{method:"POST",csrf:true,body:{}}),
   attachTerminalPayment:(id:string,orderId:number)=>request<ApiEnvelope<{order_id:number}>>(`/terminal-payments/${encodeURIComponent(id)}/attach-order`,{method:"POST",csrf:true,body:{orderId}}),
 

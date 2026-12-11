@@ -175,7 +175,9 @@ function threefood_wc_sync_run(PDO $pdo, array $config, int $actorId, ?string $m
 function threefood_wc_push_authoritative_prices(PDO $pdo, array $config, int $actorId, ?string $posProductId = null): array {
     $settingsRaw=$pdo->query("SELECT payload FROM pos_records WHERE resource='system_meta' AND id='woocommerce_sync_settings' LIMIT 1")->fetchColumn();
     $settings=is_string($settingsRaw)?json_decode($settingsRaw,true):[];
-    $priceSource=is_array($settings)&&in_array(($settings['priceSource']??'pos'),['pos','woocommerce'],true)?$settings['priceSource']:'pos';
+    if(!is_array($settings))$settings=[];
+    $priceSourceCandidate=(string)($settings['priceSource']??'pos');
+    $priceSource=in_array($priceSourceCandidate,['pos','woocommerce'],true)?$priceSourceCandidate:'pos';
     $cfg=threefood_wc_read($pdo,(string)($config['app_key']??''));
     if(empty($cfg['url'])||empty($cfg['key'])||empty($cfg['secret'])) return ['source'=>$priceSource,'updated'=>0,'failed'=>0,'skipped'=>true,'items'=>[]];
     $links=threefood_wc_links_read($pdo); $updated=0; $failed=0; $items=[];

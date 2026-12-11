@@ -118,6 +118,7 @@ CREATE TABLE IF NOT EXISTS pos_orders (
   guest_name VARCHAR(160) NULL,
   guest_phone VARCHAR(30) NULL,
   payment_method ENUM('cash','card','online') NOT NULL DEFAULT 'cash',
+  payment_status ENUM('not_required','pending','paid','failed','cancelled') NOT NULL DEFAULT 'not_required',
   points_used BIGINT UNSIGNED NOT NULL DEFAULT 0,
   points_earned BIGINT UNSIGNED NOT NULL DEFAULT 0,
   discount_code VARCHAR(64) NULL,

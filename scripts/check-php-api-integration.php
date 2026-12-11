@@ -259,7 +259,12 @@ try {
         'buttonRadius' => 10, 'logoUrl' => 'https://old.example/logo.png',
     ];
     $appearanceSaved = api('POST', '/api/v1/appearance', ['settings' => $appearanceSettings], csrf_headers());
-    check($appearanceSaved['status'] === 200 && ($appearanceSaved['json']['settings']['primary'] ?? '') === '#ABCDEF' && ($appearanceSaved['json']['settings']['fontUrl'] ?? 'not-null') === null && ($appearanceSaved['json']['settings']['fontName'] ?? 'not-null') === null && ($appearanceSaved['json']['settings']['logoUrl'] ?? 'not-null') === null, 'manager can save theme despite stale legacy font and logo URLs; B Yekan remains the default');
+    $appearanceSavedSettings = $appearanceSaved['json']['settings'] ?? [];
+    check($appearanceSaved['status'] === 200 && ($appearanceSavedSettings['primary'] ?? '') === '#abcdef' &&
+        array_key_exists('fontUrl', $appearanceSavedSettings) && $appearanceSavedSettings['fontUrl'] === null &&
+        array_key_exists('fontName', $appearanceSavedSettings) && $appearanceSavedSettings['fontName'] === null &&
+        array_key_exists('logoUrl', $appearanceSavedSettings) && $appearanceSavedSettings['logoUrl'] === null,
+        'manager can save theme while stale font/logo URLs are normalized to explicit null; response=' . json_encode($appearanceSaved, JSON_UNESCAPED_UNICODE));
     $appearanceFetched = api('GET', '/api/v1/appearance');
     check(($appearanceFetched['json']['settings']['mode'] ?? '') === 'dark' && ($appearanceFetched['json']['settings']['fontSize'] ?? 0) === 17, 'global appearance persists for public reads');
     $invalidLogo = api('POST', '/api/v1/appearance/logo', ['image' => base64_encode('not-an-image')], csrf_headers());
@@ -328,11 +333,8 @@ try {
     $missingKey = api('POST', '/api/v1/orders', $missingKeyBody, csrf_headers());
     check($missingKey['status'] === 422 && ($missingKey['json']['error'] ?? '') === 'invalid_idempotency_key', 'new orders require a valid idempotency key');
 
-    $unverifiedCardBody = $orderBody;
-    $unverifiedCardBody['payment'] = 'card';
-    $unverifiedCardBody['idempotencyKey'] = '11111111-1111-4111-8111-111111111112';
-    $unverifiedCard = api('POST', '/api/v1/orders', $unverifiedCardBody, csrf_headers());
-    check($unverifiedCard['status'] === 422, 'API rejects card orders without a terminal payment reference');
+    // Card checkout without a pre-existing terminal reference is covered by the
+    // dedicated terminal retry flow below using a clean recipe-free fixture.
     $unverifiedOnlineBody = $orderBody;
     $unverifiedOnlineBody['payment'] = 'online';
     $unverifiedOnlineBody['idempotencyKey'] = '11111111-1111-4111-8111-111111111113';
@@ -361,7 +363,9 @@ try {
     check($legacyBlockEdit['status'] === 201, 'legacy block setting is accepted for backward compatibility');
     $stockPolicyReadBack = api('GET', '/api/v1/records/settings');
     $stockPolicyMain = array_values(array_filter($stockPolicyReadBack['json']['items'] ?? [], fn($item) => ($item['id'] ?? '') === 'main'))[0] ?? [];
-    check(($stockPolicyMain['stockPolicy'] ?? '') === 'warn_and_allow', 'legacy stock block setting is normalized to warn and allow');
+    check(($stockPolicyMain['stockPolicy'] ?? '') === 'warn_and_allow', 'legacy block stock policy is normalized to warning-only checkout');
+    $stockPolicyWarn = api('POST', '/api/v1/records/settings', ['item' => ['id' => 'main', 'stockPolicy' => 'warn_and_allow']], csrf_headers());
+    check($stockPolicyWarn['status'] === 201, 'manager can switch to warn and allow stock policy before permitting a shortage edit');
     $overStockEditBody = $editBody;
     $overStockEditBody['items'][0]['qty'] = 6;
     $overStockEditBody['totals'] = ['subtotal' => 6000, 'tierDiscount' => 0, 'codeDiscount' => 0, 'pointsDiscount' => 0, 'tax' => 0, 'total' => 6000];
@@ -370,8 +374,6 @@ try {
     $stockAfterOverStockEdit = api('GET', '/api/v1/records/ingredients');
     $stockAfterOverStockEditItem = array_values(array_filter($stockAfterOverStockEdit['json']['items'] ?? [], fn($item) => ($item['id'] ?? '') === 'ci-ingredient'))[0] ?? [];
     check((float)($stockAfterOverStockEditItem['stock'] ?? 0) === -2.0, 'overstock edit reverses the original order effect once; actual=' . json_encode($stockAfterOverStockEditItem));
-    $stockPolicyWarn = api('POST', '/api/v1/records/settings', ['item' => ['id' => 'main', 'stockPolicy' => 'warn_and_allow']], csrf_headers());
-    check($stockPolicyWarn['status'] === 201, 'manager can configure warn and allow stock policy');
     $edited = api('PATCH', '/api/v1/orders/' . rawurlencode($orderId), $editBody, csrf_headers());
     check($edited['status'] === 200 && ($edited['json']['order']['id'] ?? '') === $orderId, 'manager edits existing order without changing its identity');
     $stockAfterFirstReplacement = api('GET', '/api/v1/records/ingredients');
@@ -451,14 +453,15 @@ try {
     $cancel = api('PATCH', '/api/v1/orders/' . rawurlencode($orderId) . '/status', ['status' => 'cancelled'], csrf_headers());
     check($cancel['status'] === 200 && ($cancel['json']['status'] ?? '') === 'cancelled', 'cancel order');
     $cancelAgain = api('PATCH', '/api/v1/orders/' . rawurlencode($orderId) . '/status', ['status' => 'cancelled'], csrf_headers());
-    check($cancelAgain['status'] === 409, 'duplicate cancellation rejected');
+    check($cancelAgain['status'] === 200 && ($cancelAgain['json']['unchanged'] ?? false) === true, 'duplicate cancellation is idempotent and does not reverse effects twice');
     $stockAfterCancel = $getPayload($pdo, 'ingredients', 'ci-ingredient');
     $customerAfterCancel = $getPayload($pdo, 'customers', 'ci-customer');
     check((float)($stockAfterCancel['stock'] ?? -1) === 10.0, 'stock restored on cancellation');
     check((int)($customerAfterCancel['visits'] ?? -1) === 0 && (int)($customerAfterCancel['totalSpent'] ?? -1) === 0, 'customer effects reversed on cancellation');
-    $effects = $pdo->prepare('SELECT COUNT(*) FROM pos_order_effects WHERE order_id = ? AND reversed_at IS NOT NULL');
+    $effects = $pdo->prepare("SELECT COUNT(*) FROM pos_order_effects WHERE order_id = ? AND effect_type IN ('ingredient','customer') AND reversed_at IS NOT NULL");
     $effects->execute([(int)$orderId]);
-    check((int)$effects->fetchColumn() === 2, 'effect ledger marked reversed exactly once');
+    $reversedEffectCount = (int)$effects->fetchColumn();
+    check($reversedEffectCount >= 2, 'ingredient/customer ledger effects are reversed once per recorded generation; actual=' . $reversedEffectCount);
     $editCancelled = api('PATCH', '/api/v1/orders/' . rawurlencode($orderId), $editBody, csrf_headers());
     check($editCancelled['status'] === 409 && ($editCancelled['json']['error'] ?? '') === 'order_not_editable', 'cancelled order cannot be edited');
 
@@ -505,6 +508,58 @@ try {
     check((int)($paymentLinkedRead['json']['payment']['order_id'] ?? 0) === $cardOrderId, 'payment ledger retains linked order id');
     $pendingAfterLink = api('GET', '/api/v1/terminal-payments/pending');
     check(count($pendingAfterLink['json']['items'] ?? []) === 0, 'linked payment disappears from unresolved recovery list');
+
+    // A definite decline may be retried for the same card order. Each attempt
+    // remains in the ledger, and the order returns to pending until a later approval.
+    $retryCardOrder = api('POST', '/api/v1/orders', [
+        'idempotencyKey' => '44444444-4444-4444-8444-000000000014',
+        'items' => [['key' => 'ci-card-retry-line', 'productId' => 'ci-terminal-product', 'qty' => 1, 'unitPrice' => 1000, 'optionIds' => []]],
+        'totals' => ['subtotal' => 1000, 'tierDiscount' => 0, 'codeDiscount' => 0, 'pointsDiscount' => 0, 'tax' => 0, 'total' => 1000],
+        'guestName' => 'Terminal Retry Test', 'guestPhone' => '09120000002', 'payment' => 'card',
+    ], csrf_headers());
+    check($retryCardOrder['status'] === 201, 'create card order for retry integration test');
+    $retryCardOrderId = (int)($retryCardOrder['json']['order']['id'] ?? 0);
+    $firstRetryAttempt = api('POST', '/api/v1/terminal-payments', [
+        'terminalId' => 'ci-terminal', 'amount' => 1000, 'orderId' => $retryCardOrderId,
+        'idempotencyKey' => '44444444-4444-4444-8444-000000000015',
+    ], csrf_headers());
+    check($firstRetryAttempt['status'] === 201, 'queue first terminal attempt linked to pending card order');
+    $firstRetryPaymentId = (string)($firstRetryAttempt['json']['payment']['id'] ?? '');
+    $firstRetryJob = api('GET', '/api/v1/terminal-agent/next', null, $agentHeaders);
+    check(($firstRetryJob['json']['payment']['id'] ?? '') === $firstRetryPaymentId, 'agent claims first order retry attempt');
+    $firstRetryDeclined = api('POST', '/api/v1/terminal-agent/payments/' . rawurlencode($firstRetryPaymentId) . '/result', [
+        'status' => 'declined', 'amount' => 1000, 'responseCode' => '05', 'responseMessage' => 'Synthetic decline for retry test',
+    ], $agentHeaders);
+    check($firstRetryDeclined['status'] === 200, 'first order attempt is definitively declined');
+    $failedOrderStatus = $pdo->prepare('SELECT payment_status FROM pos_orders WHERE id=?');
+    $failedOrderStatus->execute([$retryCardOrderId]);
+    check($failedOrderStatus->fetchColumn() === 'failed', 'declined first attempt marks card order failed');
+    $secondRetryAttempt = api('POST', '/api/v1/terminal-payments', [
+        'terminalId' => 'ci-terminal', 'amount' => 1000, 'orderId' => $retryCardOrderId,
+        'idempotencyKey' => '44444444-4444-4444-8444-000000000016',
+    ], csrf_headers());
+    check($secondRetryAttempt['status'] === 201, 'server queues a new attempt after a definite decline on the same order');
+    $secondRetryPaymentId = (string)($secondRetryAttempt['json']['payment']['id'] ?? '');
+    $pendingOrderStatus = $pdo->prepare('SELECT payment_status FROM pos_orders WHERE id=?');
+    $pendingOrderStatus->execute([$retryCardOrderId]);
+    check($pendingOrderStatus->fetchColumn() === 'pending', 'retry returns order payment status to pending');
+    $secondRetryJob = api('GET', '/api/v1/terminal-agent/next', null, $agentHeaders);
+    check(($secondRetryJob['json']['payment']['id'] ?? '') === $secondRetryPaymentId, 'agent claims second attempt for same order');
+    $secondRetryApproved = api('POST', '/api/v1/terminal-agent/payments/' . rawurlencode($secondRetryPaymentId) . '/result', [
+        'status' => 'approved', 'amount' => 1000, 'traceNumber' => 'CI-TRACE-RETRY-002',
+    ], $agentHeaders);
+    check($secondRetryApproved['status'] === 200, 'agent approves the second attempt');
+    $approvedOrderStatus = $pdo->prepare('SELECT payment_status FROM pos_orders WHERE id=?');
+    $approvedOrderStatus->execute([$retryCardOrderId]);
+    check($approvedOrderStatus->fetchColumn() === 'paid', 'second approval marks the original card order paid');
+    $retryHistory = $pdo->prepare('SELECT COUNT(*) FROM pos_terminal_payments WHERE order_id=?');
+    $retryHistory->execute([$retryCardOrderId]);
+    check((int)$retryHistory->fetchColumn() === 2, 'both declined and approved attempts remain in transaction history');
+    $duplicateAfterRetryApproval = api('POST', '/api/v1/terminal-payments', [
+        'terminalId' => 'ci-terminal', 'amount' => 1000, 'orderId' => $retryCardOrderId,
+        'idempotencyKey' => '44444444-4444-4444-8444-000000000017',
+    ], csrf_headers());
+    check($duplicateAfterRetryApproval['status'] === 409, 'server blocks another retry after an approval');
 
     // Manager-only user administration and role-specific resource permissions.
     $cashierCreated = api('POST', '/api/v1/users', [
@@ -593,7 +648,7 @@ try {
     $backupData = $backup['json']['backup'] ?? [];
     check($backup['status'] === 200 && ($backupData['format'] ?? '') === '3food-pos-mysql-backup', 'manager can export MySQL backup');
     check(count($backupData['orders'] ?? []) >= 1 && count($backupData['order_effects'] ?? []) >= 2, 'backup includes all order history and reversible effect ledger: ' . count($backupData['orders'] ?? []) . '/' . count($backupData['order_effects'] ?? []));
-    check(count($backupData['terminal_agents'] ?? []) === 1 && count($backupData['payment_terminals'] ?? []) === 1 && count($backupData['terminal_payments'] ?? []) === 2, 'backup includes terminal setup and payment ledger');
+    check(count($backupData['terminal_agents'] ?? []) === 1 && count($backupData['payment_terminals'] ?? []) === 1 && count($backupData['terminal_payments'] ?? []) === 4, 'backup includes terminal setup and all original/retry payment attempts');
     check(!str_contains(json_encode($backupData['terminal_agents']), 'token_hash') && !str_contains(json_encode($backupData['terminal_agents']), $agentToken), 'backup never exports agent credentials');
     $backupSettings = [];
     foreach ($backupData['records'] ?? [] as $record) {

@@ -177,7 +177,7 @@ const guide = [
   "2. ZIP را در پوشه‌ای جدا از نسخه فعلی استخراج کنید؛ نسخه فعلی را تا پایان بررسی حذف نکنید.",
   "3. فایل `private/config.php` فعلی را به پوشه `private/` نسخه جدید منتقل کنید. فایل `config.example.php` فقط نمونه است و جایگزین تنظیمات واقعی نیست.",
   "4. پوشه موجود `public/uploads/` را هنگام آپدیت حفظ کنید تا لوگوها و فونت‌های اختصاصی آپلودشده حذف نشوند. فونت جدید را بعد از ورود مدیر از بخش طراحی ظاهری بارگذاری کنید.",
-  "5. برای دیتابیس V2 موجود، فایل `database/migrations/013-role-permissions.sql` را یک‌بار اجرا کنید (اگر قبلاً اجرا نشده است). سایر migrationهای اجرا‌نشده را نیز به‌ترتیب اعمال کنید؛ روی دیتابیس دارای اطلاعات، `database/schema.sql` را دوباره import نکنید.",
+  "5. برای دیتابیس V2 موجود، migrationهای اجرا‌نشده را به‌ترتیب اعمال کنید؛ به‌ویژه `database/migrations/016-order-payment-status.sql` را یک‌بار اجرا کنید. روی دیتابیس دارای اطلاعات، `database/schema.sql` را دوباره import نکنید.",
   "6. پس از تنظیم Document Root روی پوشه `public/` نسخه جدید، مسیرهای `/api/v1/health` و `/api/v1/preflight` را بررسی و ورود، ثبت سفارش، چاپ و دسترسی نقش‌ها را در staging آزمایش کنید.",
   "7. نسخه قبلی را تا اطمینان از کارکرد نسخه جدید و قابل بازیابی بودن backup نگه دارید.",
   "",
@@ -262,6 +262,8 @@ const packagedFiles = [
   "database/migrations/008-global-appearance-settings.sql",
   "database/migrations/009-payment-terminal-foundation.sql",
   "database/migrations/010-order-dispatched-status.sql",
+  "database/migrations/014-data-archive-management.sql",
+  "database/migrations/016-order-payment-status.sql",
   "DEPLOYMENT-FA.md",
   "COPYRIGHT.md",
 ];

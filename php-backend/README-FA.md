@@ -34,7 +34,7 @@
 
 ## ساختار و نصب آزمایشی
 1. در cPanel دیتابیس MySQL و کاربر اختصاصی بسازید و دسترسی کامل را فقط به همان دیتابیس بدهید.
-2. `schema.sql` را در phpMyAdmin وارد کنید. اگر دیتابیس را قبلاً با نسخه قدیمی‌تر ساخته‌اید، فایل‌های `migrations/002-session-version.sql`، `migrations/003-order-idempotency.sql`، `migrations/004-order-effects-ledger.sql`، `migrations/005-order-discount-code.sql`، `migrations/006-discount-redemptions-ledger.sql` و در پایان `migrations/007-order-payment-and-guest-details.sql`، `migrations/008-global-appearance-settings.sql` و `migrations/009-payment-terminal-foundation.sql` را به‌ترتیب و هرکدام فقط یک‌بار اجرا کنید.
+2. `schema.sql` را در phpMyAdmin وارد کنید. اگر دیتابیس را قبلاً با نسخه قدیمی‌تر ساخته‌اید، فایل‌های `migrations/002-session-version.sql`، `migrations/003-order-idempotency.sql`، `migrations/004-order-effects-ledger.sql`، `migrations/005-order-discount-code.sql`، `migrations/006-discount-redemptions-ledger.sql` و در پایان `migrations/007-order-payment-and-guest-details.sql`، `migrations/008-global-appearance-settings.sql` و `migrations/009-payment-terminal-foundation.sql` و `migrations/016-order-payment-status.sql` را به‌ترتیب و هرکدام فقط یک‌بار اجرا کنید.
 3. `private/config.example.php` را به `private/config.php` کپی کنید و اطلاعات دیتابیس را وارد کنید.
 4. برای `app_key` و `setup_token` دو مقدار تصادفی مستقل با حداقل 64 نویسه hex تولید کنید. از قرار دادن آن‌ها در پوشه عمومی یا JavaScript خودداری کنید.
 5. برای پیامک، فقط در `private/config.php` مقدار `sms.provider` را `national_payamak` و مقادیر `username`، `password` و `sender` را تنظیم کنید. این اطلاعات را در تنظیمات مرورگر یا فایل‌های Git قرار ندهید.
@@ -132,8 +132,10 @@ php -l public/api/index.php
 
 ### چرخه امن پرداخت کارتخوان
 
-- ثبت سفارش با روش `card` فقط وقتی مجاز است که `terminalPaymentId` به یک تراکنش `approved`، متعلق به همان کاربر و دقیقاً هم‌مبلغ سفارش اشاره کند؛ قفل و اتصال تراکنش به سفارش در همان تراکنش MySQL انجام می‌شود.
-- برای جلوگیری از برداشت تکراری، وجود تراکنش در حال پردازش، نامشخص یا تأییدشده اما متصل‌نشده، پرداخت جدید روی همان کارتخوان را مسدود می‌کند؛ POS پس از refresh تراکنش باز خود را بازیابی می‌کند.
+- سفارش کارتخوان ابتدا با `payment_status=pending` ثبت می‌شود و صندوق برای پاسخ دستگاه یا بانک منتظر نمی‌ماند؛ درخواست پرداخت پس از ثبت سفارش به‌صورت پس‌زمینه در صف قرار می‌گیرد و به همان سفارش متصل می‌شود.
+- پاسخ `approved`، `declined` یا `cancelled` وضعیت پرداخت سفارش را مستقل از وضعیت آماده‌سازی به‌روزرسانی می‌کند. تراکنش نامشخص هرگز خودکار دوباره ارسال نمی‌شود.
+- اگر کارتخوان به‌علت تراکنش قبلی نامشخص، آفلاین یا در صف مشغول باشد، سفارش همچنان ثبت می‌شود و در بخش تراکنش‌ها با وضعیت انتظار پرداخت نمایش داده می‌شود؛ مدیر می‌تواند پس از بررسی رسید و گردش حساب، آن را با توضیح اجباری تکمیل یا لغو کند. همه اقدامات دستی در audit ثبت می‌شوند.
+- برای جلوگیری از برداشت تکراری، وجود تراکنش در حال پردازش یا نامشخص، ارسال درخواست جدید روی همان کارتخوان را متوقف می‌کند؛ اما دیگر صفحه فروش را متوقف نمی‌کند.
 - عامل محلی با header اختصاصی `X-Terminal-Agent-Token` احراز هویت می‌شود. توکن خام فقط هنگام ساخت نمایش داده می‌شود و در MySQL فقط SHA-256 آن نگهداری می‌شود.
 - اگر عامل محلی بیش از ۹۰ ثانیه heartbeat نداشته باشد، دستگاه برای پرداخت در دسترس محسوب نمی‌شود.
 - در بازیابی پشتیبان، تنظیمات کارتخوان و دفتر تراکنش حفظ می‌شوند اما عامل‌ها و کارتخوان‌ها عمداً غیرفعال می‌شوند و باید دوباره جفت‌سازی/فعال شوند؛ هیچ توکن عامل در backup صادر نمی‌شود.

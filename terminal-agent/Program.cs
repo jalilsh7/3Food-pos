@@ -6,9 +6,21 @@ using System.Net.Http.Json;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 
-const string Version = "0.4.0";
+const string Version = "0.6.2";
+var logDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PersiaCoder", "TerminalAgent", "logs");
+Directory.CreateDirectory(logDirectory);
+var logWriter = new StreamWriter(new FileStream(Path.Combine(logDirectory, "agent.log"), FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
+Console.SetOut(logWriter);
+Console.SetError(logWriter);
+using var singleInstance = new Semaphore(1, 1, @"Local\PersiaCoder.TerminalAgent", out var isFirstInstance);
+if (!isFirstInstance) {
+    Console.WriteLine("A PersiaCoder Terminal Agent instance is already running for this Windows session.");
+    return 0;
+}
 var configPath = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(AppContext.BaseDirectory, "terminal-agent.json");
 if (!File.Exists(configPath)) {
     Console.Error.WriteLine("terminal-agent.json was not found. Copy terminal-agent.example.json and set the token.");
@@ -17,17 +29,32 @@ if (!File.Exists(configPath)) {
 AgentConfig? config;
 try { config = JsonSerializer.Deserialize<AgentConfig>(await File.ReadAllTextAsync(configPath)); }
 catch (Exception ex) { Console.Error.WriteLine("Invalid configuration: " + Safe(ex.Message)); return 2; }
-if (config is null || !Uri.TryCreate(config.ApiBaseUrl, UriKind.Absolute, out var apiUri) ||
-    apiUri.Scheme != Uri.UriSchemeHttps || !Regex.IsMatch(config.Token, "^[a-f0-9]{64}$")) {
+if (config is null) {
+    Console.Error.WriteLine("Configuration is missing.");
+    return 2;
+}
+string token;
+try {
+    token = !string.IsNullOrWhiteSpace(config.ProtectedToken)
+        ? Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(config.ProtectedToken), null, DataProtectionScope.CurrentUser))
+        : config.Token; // Legacy plaintext configuration remains supported for migration only.
+} catch (Exception ex) {
+    Console.Error.WriteLine("Could not decrypt the saved token for this Windows user: " + Safe(ex.Message));
+    return 2;
+}
+if (!Uri.TryCreate(config.ApiBaseUrl, UriKind.Absolute, out var apiUri) ||
+    apiUri.Scheme != Uri.UriSchemeHttps || !Regex.IsMatch(token, "^[a-f0-9]{64}$")) {
     Console.Error.WriteLine("A valid HTTPS API URL and 64-character token are required.");
     return 2;
 }
 using var client = new HttpClient { BaseAddress = new Uri(apiUri.ToString().TrimEnd('/') + "/"), Timeout = TimeSpan.FromSeconds(20) };
-client.DefaultRequestHeaders.Add("X-Terminal-Agent-Token", config.Token);
+client.DefaultRequestHeaders.Add("X-Terminal-Agent-Token", token);
 client.DefaultRequestHeaders.Add("X-Terminal-Agent-Version", Version);
 var driversDirectory = Path.Combine(AppContext.BaseDirectory, "drivers");
 var drivers = LoadDrivers(driversDirectory);
-drivers["sep_ssp1126"] = new SepSsp1126Driver(driversDirectory);
+var amountMultiplier = config.TerminalAmountMultiplier is 1 or 10 ? config.TerminalAmountMultiplier : 10;
+drivers["sep_ssp1126"] = new SepSsp1126Driver(driversDirectory, amountMultiplier);
+Console.WriteLine($"SEP amount multiplier: x{amountMultiplier}.");
 Console.WriteLine($"PersiaCoder POS terminal agent {Version}; loaded {drivers.Count} driver(s). Press Ctrl+C to stop.");
 using var stop = new CancellationTokenSource();
 var localHealthTask = RunLocalHealthServerAsync(apiUri.GetLeftPart(UriPartial.Authority), stop.Token);

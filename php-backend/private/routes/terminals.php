@@ -109,8 +109,8 @@ if (preg_match('#^/terminals/([A-Za-z0-9_-]{1,100})/disable$#D',$path,$m) && $me
 if ($method==='POST' && $path==='/terminal-payments') {
     $actor=require_role($pdo,['manager','cashier']); require_csrf(); $body=request_json();
     $terminalId=trim((string)($body['terminalId']??''));$amount=filter_var($body['amount']??null,FILTER_VALIDATE_INT);
-    $key=strtolower(trim((string)($body['idempotencyKey']??'')));
-    if(!preg_match('/^[A-Za-z0-9_-]{1,100}$/D',$terminalId)||$amount===false||$amount<1||$amount>100000000000||!valid_uuid($key))
+    $key=strtolower(trim((string)($body['idempotencyKey']??'')));$orderId=isset($body['orderId'])?filter_var($body['orderId'],FILTER_VALIDATE_INT):null;
+    if(!preg_match('/^[A-Za-z0-9_-]{1,100}$/D',$terminalId)||$amount===false||$amount<1||$amount>100000000000||!valid_uuid($key)||($orderId!==null&&($orderId===false||$orderId<1)))
         json_response(['ok'=>false,'error'=>'invalid_terminal_payment','message'=>'مبلغ یا شناسه پرداخت معتبر نیست'],422);
     $existing=$pdo->prepare('SELECT id,terminal_id,amount,status,created_by FROM pos_terminal_payments WHERE idempotency_key=? LIMIT 1');$existing->execute([$key]);$old=$existing->fetch();
     if(is_array($old)){
@@ -124,6 +124,33 @@ if ($method==='POST' && $path==='/terminal-payments') {
         $device->execute([$terminalId]);$terminal=$device->fetch();
         if(!is_array($terminal)||(int)$terminal['enabled']!==1||(int)$terminal['agent_enabled']!==1){
             $pdo->rollBack();json_response(['ok'=>false,'error'=>'terminal_unavailable','message'=>'کارتخوان فعال یا متصل نیست'],409);
+        }
+        if($orderId!==null){
+            $orderLock=$pdo->prepare("SELECT id,created_by,payment_method,payment_status,status AS order_status,totals FROM pos_orders WHERE id=? FOR UPDATE");
+            $orderLock->execute([$orderId]);$order=$orderLock->fetch();
+            $orderTotals=is_array($order)?json_decode((string)$order['totals'],true):null;
+            if(!is_array($order)||(int)$order['created_by']!==(int)$actor['id']||$order['payment_method']!=='card'||
+               !in_array((string)$order['payment_status'],['pending','failed','cancelled'],true)||
+               (string)$order['order_status']==='cancelled'||(int)($orderTotals['total']??-1)!==$amount){
+                $pdo->rollBack();json_response(['ok'=>false,'error'=>'terminal_payment_order_mismatch','message'=>'سفارش با مبلغ یا وضعیت پرداخت قابل اتصال به این تراکنش نیست'],409);
+            }
+            // Keep every attempt in the ledger. A new attempt for the same order is
+            // allowed only after every prior attempt has a definite no-charge result.
+            // Unknown/processing/queued/approved attempts must never be charged again.
+            $existingOrderPayments=$pdo->prepare('SELECT id,status,amount,created_by FROM pos_terminal_payments WHERE order_id=? ORDER BY requested_at DESC FOR UPDATE');
+            $existingOrderPayments->execute([$orderId]);
+            $previousAttempts=$existingOrderPayments->fetchAll();
+            foreach($previousAttempts as $previousAttempt){
+                if(!in_array((string)$previousAttempt['status'],['declined','cancelled'],true)||
+                   (int)$previousAttempt['amount']!==$amount||
+                   (int)$previousAttempt['created_by']!==(int)$actor['id']){
+                    $pdo->rollBack();
+                    json_response(['ok'=>false,'error'=>'terminal_payment_retry_not_safe','message'=>'برای این سفارش تراکنش فعال یا با نتیجه نامشخص وجود دارد؛ ابتدا همان تراکنش را تعیین‌تکلیف کنید'],409);
+                }
+            }
+            if($order['payment_status']!=='pending'&&count($previousAttempts)===0){
+                $pdo->rollBack();json_response(['ok'=>false,'error'=>'terminal_payment_retry_history_missing','message'=>'سابقه تلاش ناموفق برای ارسال مجدد این سفارش پیدا نشد'],409);
+            }
         }
         if($terminal['connection_mode']==='central_pcpos'){
             $pdo->rollBack();json_response(['ok'=>false,'error'=>'central_pcpos_not_implemented','message'=>'مسیر Central PC-POS در تنظیمات ثبت شده، اما تا دریافت مستندات رسمی و پیاده‌سازی و تأیید درایور، پرداخت واقعی از این مسیر فعال نیست'],409);
@@ -146,9 +173,14 @@ if ($method==='POST' && $path==='/terminal-payments') {
             $pdo->rollBack();json_response(['ok'=>false,'error'=>'terminal_payment_already_queued','message'=>'برای این صندوق یک درخواست پرداخت در صف وجود دارد؛ همان درخواست را پیگیری یا لغو کنید'],409);
         }
         $paymentId=sprintf('%s-%s-%s-%s-%s',bin2hex(random_bytes(4)),bin2hex(random_bytes(2)),sprintf('%04x',(hexdec(bin2hex(random_bytes(2)))&0x0fff)|0x4000),sprintf('%04x',(hexdec(bin2hex(random_bytes(2)))&0x3fff)|0x8000),bin2hex(random_bytes(6)));
-        $insert=$pdo->prepare("INSERT INTO pos_terminal_payments (id,idempotency_key,terminal_id,amount,currency,status,created_by) VALUES (?,?,?,?,'IRT','queued',?)");
-        $insert->execute([$paymentId,$key,$terminalId,$amount,(int)$actor['id']]);
-        audit($pdo,(int)$actor['id'],'terminal_payment_queued','terminal_payment',$paymentId,['terminal_id'=>$terminalId,'amount'=>$amount]);
+        $insert=$pdo->prepare("INSERT INTO pos_terminal_payments (id,idempotency_key,terminal_id,order_id,amount,currency,status,created_by) VALUES (?,?,?,?,?,'IRT','queued',?)");
+        $insert->execute([$paymentId,$key,$terminalId,$orderId,$amount,(int)$actor['id']]);
+        if($orderId!==null){
+            // A retry starts a fresh pending attempt; the previous declined/cancelled
+            // payment rows remain untouched as immutable history.
+            $pdo->prepare("UPDATE pos_orders SET payment_status='pending' WHERE id=?")->execute([$orderId]);
+        }
+        audit($pdo,(int)$actor['id'],$orderId!==null&&count($previousAttempts)>0?'terminal_payment_retried':'terminal_payment_queued','terminal_payment',$paymentId,['terminal_id'=>$terminalId,'amount'=>$amount,'order_id'=>$orderId]);
         $pdo->commit();
         json_response(['ok'=>true,'payment'=>['id'=>$paymentId,'status'=>'queued','amount'=>$amount]],201);
     } catch(Throwable $e) {
@@ -199,6 +231,44 @@ if (preg_match('#^/terminal-payments/([a-f0-9-]{36})/attach-order$#iD',$path,$m)
 }
 
 
+if ($method==='GET' && $path==='/terminal-payments') {
+    $actor=require_role($pdo,['manager']);
+    $limit=max(1,min(200,(int)($_GET['limit']??100)));
+    $stmt=$pdo->prepare("SELECT p.id,p.terminal_id,p.order_id,p.amount,p.currency,p.status,p.external_transaction_id,p.trace_number,p.retrieval_reference_number,p.response_code,p.response_message,p.requested_at,p.completed_at,t.name AS terminal_name,u.display_name AS operator_name FROM pos_terminal_payments p JOIN pos_payment_terminals t ON t.id=p.terminal_id JOIN app_users u ON u.id=p.created_by ORDER BY p.requested_at DESC LIMIT ".$limit);
+    $stmt->execute();$rows=$stmt->fetchAll();
+    foreach($rows as &$row){$row['amount']=(int)$row['amount'];$row['order_id']=$row['order_id']===null?null:(int)$row['order_id'];}unset($row);
+    $pendingOrders=$pdo->query("SELECT o.id,o.order_number,o.totals,o.created_at,u.display_name AS operator_name FROM pos_orders o JOIN app_users u ON u.id=o.created_by WHERE o.payment_method='card' AND o.payment_status='pending' AND NOT EXISTS (SELECT 1 FROM pos_terminal_payments p WHERE p.order_id=o.id) ORDER BY o.created_at DESC LIMIT 100")->fetchAll();
+    foreach($pendingOrders as &$order){$totals=json_decode((string)$order['totals'],true);$order['amount']=(int)($totals['total']??0);$order['order_number']=(int)$order['order_number'];}unset($order);
+    json_response(['ok'=>true,'items'=>$rows,'pending_orders'=>$pendingOrders]);
+}
+if (preg_match('#^/terminal-payments/([a-f0-9-]{36})/reconcile$#iD',$path,$m) && $method==='POST') {
+    $actor=require_role($pdo,['manager']);require_csrf();$body=request_json();
+    $decision=(string)($body['decision']??'');$note=trim((string)($body['note']??''));
+    if(!in_array($decision,['complete','cancel'],true)||$note===''||utf8_length($note)>500)
+        json_response(['ok'=>false,'error'=>'invalid_reconciliation','message'=>'نوع تعیین‌تکلیف و توضیحات الزامی است'],422);
+    try {
+        $pdo->beginTransaction();
+        $lock=$pdo->prepare('SELECT id,status,order_id,amount FROM pos_terminal_payments WHERE id=? FOR UPDATE');
+        $lock->execute([$m[1]]);$payment=$lock->fetch();
+        if(!is_array($payment)){$pdo->rollBack();json_response(['ok'=>false,'error'=>'terminal_payment_not_found','message'=>'تراکنش پیدا نشد'],404);}
+        $allowed=$decision==='complete'?['unknown','expired']:['queued','unknown','expired'];
+        if(!in_array((string)$payment['status'],$allowed,true)){
+            $pdo->rollBack();json_response(['ok'=>false,'error'=>'terminal_payment_not_reconcilable','message'=>'این وضعیت با اقدام دستی قابل تغییر نیست؛ ابتدا نتیجه واقعی کارتخوان را بررسی کنید'],409);
+        }
+        $next=$decision==='complete'?'approved':'cancelled';
+        $code=$decision==='complete'?'MANUAL_APPROVED':'MANUAL_CANCELLED';
+        $update=$pdo->prepare('UPDATE pos_terminal_payments SET status=?,response_code=?,response_message=?,completed_at=UTC_TIMESTAMP() WHERE id=?');
+        if($payment['order_id']!==null){$orderStatus=$next==='approved'?'paid':'cancelled';$pdo->prepare('UPDATE pos_orders SET payment_status=? WHERE id=?')->execute([$orderStatus,(int)$payment['order_id']]);}
+        $update->execute([$next,$code,substr($note,0,240),$m[1]]);
+        audit($pdo,(int)$actor['id'],'terminal_payment_manually_'.$decision,'terminal_payment',$m[1],['previous_status'=>$payment['status'],'new_status'=>$next,'note'=>$note,'amount'=>(int)$payment['amount'],'order_id'=>$payment['order_id']]);
+        $pdo->commit();
+        json_response(['ok'=>true,'status'=>$next]);
+    } catch(Throwable $e) {
+        if($pdo->inTransaction())$pdo->rollBack();
+        error_log('[PersiaCoder POS] Manual payment reconciliation failed: '.$e->getMessage());
+        json_response(['ok'=>false,'error'=>'terminal_payment_reconciliation_failed','message'=>'تعیین‌تکلیف تراکنش انجام نشد'],500);
+    }
+}
 if ($method==='GET' && $path==='/terminal-payments/pending') {
     $actor=require_role($pdo,['manager','cashier']);
     $stmt=$pdo->prepare("SELECT p.id,p.terminal_id,p.amount,p.currency,p.status,p.requested_at,p.completed_at,t.name AS terminal_name FROM pos_terminal_payments p JOIN pos_payment_terminals t ON t.id=p.terminal_id WHERE p.created_by=? AND (p.status IN ('queued','processing','unknown') OR (p.status='approved' AND p.order_id IS NULL)) ORDER BY p.requested_at DESC LIMIT 10");
@@ -240,7 +310,7 @@ if (preg_match('#^/terminal-agent/payments/([a-f0-9-]{36})/result$#iD',$path,$m)
     $status=(string)($body['status']??'');$amount=filter_var($body['amount']??null,FILTER_VALIDATE_INT);
     if(!in_array($status,['approved','declined','cancelled','unknown'],true)||$amount===false||$amount<1)
         json_response(['ok'=>false,'error'=>'invalid_terminal_result'],422);
-    $stmt=$pdo->prepare('SELECT p.id,p.amount,p.status,t.agent_id FROM pos_terminal_payments p JOIN pos_payment_terminals t ON t.id=p.terminal_id WHERE p.id=? LIMIT 1');
+    $stmt=$pdo->prepare('SELECT p.id,p.amount,p.status,p.order_id,t.agent_id FROM pos_terminal_payments p JOIN pos_payment_terminals t ON t.id=p.terminal_id WHERE p.id=? LIMIT 1');
     $stmt->execute([$m[1]]);$payment=$stmt->fetch();
     if(!is_array($payment)||(string)$payment['agent_id']!==(string)$agent['id']) json_response(['ok'=>false,'error'=>'terminal_payment_not_found'],404);
     if((int)$payment['amount']!==$amount) json_response(['ok'=>false,'error'=>'terminal_amount_mismatch'],409);
@@ -266,6 +336,7 @@ if (preg_match('#^/terminal-agent/payments/([a-f0-9-]{36})/result$#iD',$path,$m)
             json_response(['ok'=>true,'status'=>$status,'replayed'=>true]);
         json_response(['ok'=>false,'error'=>'terminal_payment_already_final','message'=>'وضعیت تراکنش هم‌زمان توسط درخواست دیگری تعیین شده است'],409);
     }
+    if($payment['order_id']!==null){$orderPaymentStatus=$status==='approved'?'paid':($status==='declined'?'failed':($status==='cancelled'?'cancelled':'pending'));$pdo->prepare('UPDATE pos_orders SET payment_status=? WHERE id=?')->execute([$orderPaymentStatus,(int)$payment['order_id']]);}
     audit($pdo,null,'terminal_payment_result','terminal_payment',$m[1],['status'=>$status,'trace_present'=>$trace!=='','rrn_present'=>$rrn!=='']);
     json_response(['ok'=>true,'status'=>$status]);
 }
