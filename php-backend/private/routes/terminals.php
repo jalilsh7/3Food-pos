@@ -260,11 +260,30 @@ if (preg_match('#^/terminal-payments/([a-f0-9-]{36})/reconcile$#iD',$path,$m) &&
 
 if ($method==='GET' && $path==='/terminal-payments/pending') {
     $actor=require_role($pdo,['manager','cashier']);
-    $stmt=$pdo->prepare("SELECT p.id,p.terminal_id,p.amount,p.currency,p.status,p.requested_at,p.completed_at,t.name AS terminal_name FROM pos_terminal_payments p JOIN pos_payment_terminals t ON t.id=p.terminal_id WHERE p.created_by=? AND (p.status IN ('queued','processing','unknown') OR (p.status='approved' AND p.order_id IS NULL)) ORDER BY p.requested_at DESC LIMIT 10");
-    $stmt->execute([(int)$actor['id']]);
+    $actorId=(int)$actor['id'];
+    // A worker that has not reported back within two minutes is unresolved,
+    // not silently treated as a failed payment. Never retry it automatically.
+    $stale=$pdo->prepare("UPDATE pos_terminal_payments SET status='unknown',completed_at=UTC_TIMESTAMP() WHERE created_by=? AND status='processing' AND requested_at < (UTC_TIMESTAMP() - INTERVAL 120 SECOND)");
+    $stale->execute([$actorId]);
+    $stmt=$pdo->prepare("SELECT p.id,p.order_id,o.order_number,p.terminal_id,p.amount,p.currency,p.status,p.requested_at,p.completed_at,t.name AS terminal_name FROM pos_terminal_payments p JOIN pos_payment_terminals t ON t.id=p.terminal_id LEFT JOIN pos_orders o ON o.id=p.order_id WHERE p.created_by=? AND (p.status IN ('queued','processing','unknown','expired') OR (p.status='approved' AND p.order_id IS NULL)) ORDER BY p.requested_at DESC LIMIT 20");
+    $stmt->execute([$actorId]);
     $rows=$stmt->fetchAll();
-    foreach($rows as &$row)$row['amount']=(int)$row['amount'];unset($row);
-    json_response(['ok'=>true,'items'=>$rows]);
+    foreach($rows as &$row){
+        $row['amount']=(int)$row['amount'];
+        $row['order_id']=$row['order_id']===null?null:(int)$row['order_id'];
+        $row['order_number']=$row['order_number']===null?null:(int)$row['order_number'];
+    }unset($row);
+    // Include card orders for which no terminal request was ever created.
+    // These are also unresolved payments and must remain visible to the cashier.
+    $pendingOrdersStmt=$pdo->prepare("SELECT o.id,o.order_number,CAST(JSON_UNQUOTE(JSON_EXTRACT(o.totals,'$.total')) AS UNSIGNED) AS amount,o.created_at,u.display_name AS operator_name FROM pos_orders o LEFT JOIN app_users u ON u.id=o.created_by WHERE o.archived_at IS NULL AND o.payment_method='card' AND o.payment_status='pending' AND o.created_by=? AND NOT EXISTS (SELECT 1 FROM pos_terminal_payments p WHERE p.order_id=o.id) ORDER BY o.created_at DESC LIMIT 50");
+    $pendingOrdersStmt->execute([$actorId]);
+    $pendingOrders=$pendingOrdersStmt->fetchAll();
+    foreach($pendingOrders as &$order){
+        $order['id']=(string)$order['id'];
+        $order['order_number']=(int)$order['order_number'];
+        $order['amount']=(int)$order['amount'];
+    }unset($order);
+    json_response(['ok'=>true,'items'=>$rows,'pending_orders'=>$pendingOrders]);
 }
 if (preg_match('#^/terminal-payments/([a-f0-9-]{36})/cancel$#iD',$path,$m) && $method==='POST') {
     $actor=require_role($pdo,['manager','cashier']);require_csrf();
