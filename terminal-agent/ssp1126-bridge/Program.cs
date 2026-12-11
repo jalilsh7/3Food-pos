@@ -6,6 +6,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Threading;
+using System.Linq.Expressions;
 using System.Web.Script.Serialization;
 
 internal static class Program {
@@ -85,35 +87,88 @@ internal static class Program {
                     return 0;
                 }
 
-                Report("PURCHASE_INVOKE_START", "فراخوانی PcStarterPurchase؛ مبلغ ریالی=" + amountRial.ToString(CultureInfo.InvariantCulture) + ".");
-                // The SDK inspection report shows two distinct surfaces:
-                // PcPosFactory exposes the four-argument managed method returning PosResult,
-                // while IPcPosFactory1 exposes a ten-argument interop contract returning IPosResult.
-                // The previous bridge invoked the latter and received NULL immediately.
-                // Invoke the concrete managed API documented by reflection instead.
-                var purchase = factoryType.GetMethod("PcStarterPurchase", new[] {
-                    typeof(string), typeof(string), typeof(string), typeof(string)
-                });
+                Report("PURCHASE_INVOKE_START", "فراخوانی PcStarterPurchase از قرارداد IPcPosFactory1؛ مبلغ ریالی=" + amountRial.ToString(CultureInfo.InvariantCulture) + ".");
+                // PcPosFactory implements IPcPosFactory1. The ten-parameter method is
+                // the only purchase method exposed by the actual factory contract.
+                var purchase = contract.GetMethods().FirstOrDefault(m =>
+                    m.Name == "PcStarterPurchase" && m.GetParameters().Length == 10);
                 if (purchase == null)
-                    throw new MissingMethodException("PcPosFactory.PcStarterPurchase(string,string,string,string) was not found.");
+                    throw new MissingMethodException("IPcPosFactory1.PcStarterPurchase(10 parameters) was not found.");
 
-                Report("PURCHASE_METHOD", "متد مستقیم کلاس انتخاب شد=" + DescribeMethod(purchase) +
-                    "؛ نوع بازگشتی=" + purchase.ReturnType.FullName + ".");
-                Report("PURCHASE_ARGUMENTS", "۴ پارامتر متد managed؛ mainAmount=" +
-                    amountRial.ToString(CultureInfo.InvariantCulture) +
-                    "؛ amounts/additionalData/referenceData خالی ارسال می‌شوند.");
+                var resultCapture = new SdkResultCapture();
+                var resultEvent = contract.GetEvent("PosResultReceived");
+                Delegate resultHandler = null;
+                if (resultEvent != null && resultEvent.EventHandlerType != null) {
+                    resultHandler = CreateResultHandler(resultEvent.EventHandlerType, resultCapture);
+                    resultEvent.AddEventHandler(factory, resultHandler);
+                    Report("RESULT_EVENT_SUBSCRIBED", "رویداد PosResultReceived متصل شد.");
+                } else {
+                    Report("RESULT_EVENT_UNAVAILABLE", "رویداد PosResultReceived در قرارداد SDK پیدا نشد.");
+                }
 
                 object result = null;
                 var purchaseClock = Stopwatch.StartNew();
                 try {
-                    result = purchase.Invoke(factory, new object[] {
+                    // Preserve the vendor defaults explicitly. PurchaseID remains empty:
+                    // this is the documented PC-started purchase flow, not a DE63 request.
+                    var purchaseArgs = new object[] {
                         amountRial.ToString(CultureInfo.InvariantCulture),
-                        String.Empty, String.Empty, String.Empty
-                    });
-                    purchaseClock.Stop();
-                    Report("PURCHASE_RETURNED", "فراخوانی متد برگشت؛ مدت=" +
+                        String.Empty, String.Empty, String.Empty,
+                        String.Empty, String.Empty, String.Empty,
+                        -1, String.Empty, -1L
+                    };
+                    Report("PURCHASE_ARGUMENTS", "۱۰ پارامتر IPcPosFactory1؛ mainAmount=" +
+                        amountRial.ToString(CultureInfo.InvariantCulture) +
+                        " ریال؛ PurchaseID خالی؛ ReserveFlag=-1؛ totalAmount=-1.");
+                    result = purchase.Invoke(factory, purchaseArgs);
+                    Report("PURCHASE_RETURNED", "فراخوانی SDK برگشت؛ مدت=" +
                         purchaseClock.ElapsedMilliseconds + "ms؛ خروجی=" +
-                        (result == null ? "NULL" : result.GetType().AssemblyQualifiedName) + ".");
+                        (result == null ? "NULL" : result.GetType().FullName) + ".");
+
+                    // Some SSP1126 builds return the final result directly; others deliver it
+                    // through PosResultReceived / PosWaitForResult. Never treat a null return
+                    // as a completed transaction.
+                    if (result == null || String.IsNullOrWhiteSpace(ReadProperty(result, "ResponseCode"))) {
+                        if (resultCapture.WaitOne(Math.Min(750, timeoutMs))) {
+                            result = resultCapture.Result;
+                            if (result != null) Report("PURCHASE_EVENT_RESULT", "نتیجه از رویداد PosResultReceived دریافت شد.");
+                        }
+                    }
+                    if (result == null || String.IsNullOrWhiteSpace(ReadProperty(result, "ResponseCode"))) {
+                        var waitForResult = contract.GetMethod("PosWaitForResult", Type.EmptyTypes);
+                        if (waitForResult != null) {
+                            Report("POS_WAIT_START", "PosWaitForResult برای دریافت پاسخ نهایی فراخوانی می‌شود.");
+                            var waited = waitForResult.Invoke(factory, null);
+                            if (waited != null) {
+                                result = waited;
+                                Report("POS_WAIT_RESULT", "PosWaitForResult نتیجه برگرداند.");
+                            } else {
+                                Report("POS_WAIT_NULL", "PosWaitForResult مقدار null برگرداند.");
+                            }
+                        }
+                    }
+                    if (result == null || String.IsNullOrWhiteSpace(ReadProperty(result, "ResponseCode"))) {
+                        var remaining = Math.Max(0, timeoutMs - (int)Math.Min(Int32.MaxValue, purchaseClock.ElapsedMilliseconds));
+                        if (remaining > 0 && resultCapture.WaitOne(remaining)) {
+                            result = resultCapture.Result;
+                            if (result != null) Report("PURCHASE_EVENT_RESULT", "نتیجه نهایی از رویداد SDK دریافت شد.");
+                        }
+                    }
+                    if (result == null || String.IsNullOrWhiteSpace(ReadProperty(result, "ResponseCode"))) {
+                        var isDataReceived = contract.GetMethod("IsDataRecieved", Type.EmptyTypes);
+                        var getResult = contract.GetMethod("getResult", Type.EmptyTypes);
+                        if (isDataReceived != null && getResult != null) {
+                            var received = Convert.ToInt32(isDataReceived.Invoke(factory, null), CultureInfo.InvariantCulture);
+                            Report("SDK_DATA_RECEIVED", "IsDataRecieved=" + received + ".");
+                            if (received > 0) {
+                                var polled = getResult.Invoke(factory, null);
+                                if (polled != null) {
+                                    result = polled;
+                                    Report("SDK_GET_RESULT", "نتیجه از getResult دریافت شد.");
+                                }
+                            }
+                        }
+                    }
                 } catch (TargetInvocationException tie) {
                     purchaseClock.Stop();
                     var inner = tie.InnerException ?? tie;
@@ -123,24 +178,32 @@ internal static class Program {
                     throw;
                 } catch (Exception invokeError) {
                     purchaseClock.Stop();
-                    Report("PURCHASE_INVOKE_ERROR", "خطای Reflection؛ مدت=" +
+                    Report("PURCHASE_INVOKE_ERROR", "خطای اجرای SDK؛ مدت=" +
                         purchaseClock.ElapsedMilliseconds + "ms؛ نوع=" +
                         invokeError.GetType().FullName + "؛ پیام=" + Safe(invokeError.Message));
                     throw;
+                } finally {
+                    purchaseClock.Stop();
+                    if (resultEvent != null && resultHandler != null) {
+                        try { resultEvent.RemoveEventHandler(factory, resultHandler); }
+                        catch (Exception detachError) { Report("RESULT_EVENT_DETACH_WARNING", Safe(detachError.Message)); }
+                    }
+                    resultCapture.Dispose();
                 }
 
-                if (result == null) {
+                if (result == null || String.IsNullOrWhiteSpace(ReadProperty(result, "ResponseCode"))) {
                     var returnContract = purchase.ReturnType;
                     var returnProperties = returnContract.GetProperties()
                         .Select(p => p.Name + ":" + p.PropertyType.FullName).ToArray();
-                    Report("PURCHASE_NULL_DIAG", "SDK مقدار null برگرداند؛ نوع قراردادی=" +
-                        returnContract.FullName + "؛ propertyهای قرارداد=" +
-                        String.Join(";", returnProperties) + ".");
+                    Report("PURCHASE_RESULT_UNKNOWN", "پاسخ نهایی SDK دریافت نشد؛ خروجی اولیه=" +
+                        (result == null ? "NULL" : result.GetType().FullName) +
+                        "؛ قرارداد=" + returnContract.FullName +
+                        "؛ propertyها=" + String.Join(";", returnProperties) + ".");
                     Write(output, new Dictionary<string, object> {
                         { "status", "unknown" },
-                        { "responseCode", "SSP1126_EMPTY_PURCHASE_RESULT" },
-                        { "responseMessage", "متد PcStarterPurchase بدون exception برگشت اما خروجی آن null بود؛ هیچ تأیید پرداختی دریافت نشد." },
-                        { "diagnosticStage", "PURCHASE_RETURNED_NULL" },
+                        { "responseCode", "SSP1126_NO_FINAL_PURCHASE_RESULT" },
+                        { "responseMessage", "فرمان خرید از مسیر IPcPosFactory1 ارسال شد، اما پاسخ نهایی SDK دریافت نشد؛ وضعیت بانکی نامشخص است و نباید خرید را تکرار کنید." },
+                        { "diagnosticStage", "PURCHASE_RESULT_NOT_RECEIVED" },
                         { "method", DescribeMethod(purchase) },
                         { "elapsedMs", purchaseClock.ElapsedMilliseconds },
                         { "sdkVersion", assembly.GetName().Version.ToString() }
@@ -189,6 +252,32 @@ internal static class Program {
             Write(output, Unknown("SSP1126_SDK_EXCEPTION", Safe(ex.GetBaseException().Message)));
             return 0;
         }
+    }
+
+
+    private static Delegate CreateResultHandler(Type handlerType, SdkResultCapture capture) {
+        var invoke = handlerType.GetMethod("Invoke");
+        if (invoke == null) throw new InvalidOperationException("SDK result event delegate has no Invoke method.");
+        var parameters = invoke.GetParameters()
+            .Select(p => Expression.Parameter(p.ParameterType, p.Name)).ToArray();
+        if (parameters.Length != 1)
+            throw new InvalidOperationException("Unexpected SSP1126 PosResultReceived delegate signature.");
+        var callback = typeof(SdkResultCapture).GetMethod("OnResult", BindingFlags.Public | BindingFlags.Instance);
+        var body = Expression.Call(Expression.Constant(capture), callback,
+            Expression.Convert(parameters[0], typeof(object)));
+        return Expression.Lambda(handlerType, body, parameters).Compile();
+    }
+
+    private sealed class SdkResultCapture : IDisposable {
+        private readonly ManualResetEvent _signal = new ManualResetEvent(false);
+        private object _result;
+        public object Result { get { return Interlocked.CompareExchange(ref _result, null, null); } }
+        public void OnResult(object value) {
+            if (value != null) Interlocked.Exchange(ref _result, value);
+            _signal.Set();
+        }
+        public bool WaitOne(int milliseconds) { return _signal.WaitOne(milliseconds); }
+        public void Dispose() { _signal.Dispose(); }
     }
 
     private static int InspectSdk(TextWriter output) {
