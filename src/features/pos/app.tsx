@@ -724,8 +724,6 @@ function PosScreen({ role }: { role: Role }) {
         return;
       }
       pendingIdempotencyKey.current = null;
-      pendingTerminalPayment.current = null;
-      pendingTerminalRequest.current = null;
       setMsg(`سفارش ${order.number.toLocaleString("fa-IR")} ثبت شد${terminalDispatchNotice}`);
       if (pay === "cash") {
         emitPosAlert("payment_success", "پرداخت با موفقیت ثبت شد", `سفارش شماره ${order.number.toLocaleString("fa-IR")}`);
