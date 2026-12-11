@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - fix/cpanel-terminal-agent-token-rotation-clean
     paths:
       - "src/**"
       - "php-backend/**"
