@@ -142,76 +142,55 @@ internal sealed class SettingsForm : Form
     }
 
 
-    private void SendTestPurchase()
+    private async void SendTestPurchase()
     {
-        if (!IPAddress.TryParse(host.Text.Trim(), out var address) || !IsPrivate(address) ||
-            address.AddressFamily != AddressFamily.InterNetwork)
+        if (!IPAddress.TryParse(host.Text.Trim(), out var address) || !IsPrivate(address) || address.AddressFamily != AddressFamily.InterNetwork)
             throw new InvalidOperationException("برای تست SSP1126 یک IP خصوصی IPv4 معتبر وارد کنید.");
-        if ((int)port.Value != 1197)
-            throw new InvalidOperationException("پل فعلی SSP1126 از پورت TCP شماره 1197 استفاده می‌کند.");
-        if (!File.Exists(bridgePath))
-            throw new FileNotFoundException("پل SDK در پوشه drivers پیدا نشد.", bridgePath);
-
+        if ((int)port.Value != 1197) throw new InvalidOperationException("پورت فعلی SSP1126 باید 1197 باشد.");
+        if (!File.Exists(bridgePath)) throw new FileNotFoundException("پل SDK در پوشه drivers پیدا نشد.", bridgePath);
         var enteredAmount = (long)testAmount.Value;
         var multiplier = multiplyByTen.Checked ? 10L : 1L;
         var amountRial = checked(enteredAmount * multiplier);
-        var prompt = $"این فرمان خرید واقعی است و ممکن است از کارت بانکی برداشت شود.\n\nمبلغ ورودی: {enteredAmount:N0}\nضریب تبدیل: ×{multiplier}\nمبلغی که به SDK ارسال می‌شود: {amountRial:N0} ریال\n\nفقط در صورت آمادگی کارتخوان برای تراکنش، ادامه دهید.";
-        if (MessageBox.Show(prompt, "تأیید ارسال خرید آزمایشی", MessageBoxButtons.YesNo,
-            MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
-        {
-            Append("تست خرید توسط کاربر لغو شد؛ فرمانی به کارتخوان ارسال نشد.");
-            return;
+        var prompt = $"این فرمان خرید واقعی است و ممکن است از کارت بانکی برداشت شود.\n\nمبلغ ورودی: {enteredAmount:N0}\nضریب تبدیل: ×{multiplier}\nمبلغ ارسالی به SDK: {amountRial:N0} ریال\n\nادامه می‌دهید؟";
+        if (MessageBox.Show(prompt, "تأیید خرید آزمایشی", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) {
+            Append("تست خرید لغو شد؛ هیچ فرمان خریدی ارسال نشد."); return;
         }
-
+        Append("===== شروع نشست تشخیصی خرید =====");
+        Append($"مبلغ ورودی={enteredAmount} | ضریب={multiplier} | مبلغ SDK={amountRial} ریال | IP={host.Text.Trim()} | Port={(int)port.Value}");
         var request = JsonSerializer.Serialize(new { host = host.Text.Trim(), amountRial, timeoutMs = 120000 });
-        var start = new ProcessStartInfo(bridgePath, "pay")
-        {
-            WorkingDirectory = Path.GetDirectoryName(bridgePath)!,
-            UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
-        };
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("اجرای پل SDK ناموفق بود.");
-        process.StandardInput.WriteLine(request);
-        process.StandardInput.Close();
-
+        var startInfo = new ProcessStartInfo(bridgePath, "pay") { WorkingDirectory = Path.GetDirectoryName(bridgePath)!, UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        using var process = new Process { StartInfo = startInfo };
+        if (!process.Start()) { Append("خطا: Bridge اجرا نشد."); return; }
+        await process.StandardInput.WriteLineAsync(request); process.StandardInput.Close();
         var stdoutTask = process.StandardOutput.ReadToEndAsync();
-        var stderrTask = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(150000))
-        {
+        var stderrTask = ReadProgressAsync(process.StandardError);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(150));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        catch (OperationCanceledException) {
             try { process.Kill(true); } catch { }
-            Append("مهلت پاسخ تست تمام شد؛ وضعیت تراکنش نامشخص است. قبل از هر تلاش مجدد، دستگاه و رسید بانکی را بررسی کنید.");
+            Append("TIMEOUT: مهلت ۱۵۰ ثانیه تمام شد. وضعیت تراکنش نامشخص است؛ تکرار نکنید و رسید/سوابق بانکی را بررسی کنید.");
             return;
         }
-        var stdout = stdoutTask.GetAwaiter().GetResult();
-        var stderr = stderrTask.GetAwaiter().GetResult();
-        if (!string.IsNullOrWhiteSpace(stderr))
-            Append("گزارش تشخیصی SDK: " + stderr.Trim());
-        if (string.IsNullOrWhiteSpace(stdout))
-        {
-            Append("پل SDK پاسخ نداد؛ وضعیت تراکنش نامشخص است. خروجی خالی دریافت شد.");
-            return;
-        }
+        var stdout = await stdoutTask;
+        await stderrTask;
+        if (string.IsNullOrWhiteSpace(stdout)) { Append($"Bridge خروجی JSON نداد؛ ExitCode={process.ExitCode}. وضعیت تراکنش نامشخص است."); return; }
+        try {
+            using var doc = JsonDocument.Parse(stdout.Trim()); var root = doc.RootElement;
+            string Read(string n) => root.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+            var amount = root.TryGetProperty("confirmedAmountRial", out var a) && a.TryGetInt64(out var av) ? av.ToString("N0") : "نامشخص";
+            Append($"نتیجه نهایی: Status={Read("status")} | Code={Read("responseCode")} | PaidAmount={amount} ریال | RRN={Read("rrn")} | Trace={Read("traceNumber")} | Message={Read("responseMessage")} | Exit={process.ExitCode}");
+            if (Read("status") == "unknown") Append("نتیجه نامشخص است؛ تا تطبیق رسید/بانک خرید را تکرار نکنید.");
+        } catch (Exception ex) { Append("پاسخ نهایی قابل‌خواندن نیست: " + ex.Message); }
+        Append("===== پایان نشست تشخیصی =====");
+    }
 
-        using var document = JsonDocument.Parse(stdout.Trim());
-        var root = document.RootElement;
-        string ReadString(string name) =>
-            root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
-                ? value.GetString() ?? "" : "";
-        var resultStatus = ReadString("status");
-        var responseCode = ReadString("responseCode");
-        var message = ReadString("responseMessage");
-        var rrn = ReadString("rrn");
-        var trace = ReadString("traceNumber");
-        var confirmed = root.TryGetProperty("confirmedAmountRial", out var amountNode) &&
-                        amountNode.TryGetInt64(out var parsedAmount)
-            ? parsedAmount.ToString("N0") : "نامشخص";
-        Append($"نتیجه خرید تستی: وضعیت={resultStatus} | کد پاسخ={responseCode} | مبلغ تأییدشده (ریال)={confirmed} | RRN={rrn} | Trace={trace} | پیام={message}");
-        if (resultStatus == "approved")
-            Append("SDK خرید را تأیید کرده است؛ مبلغ و شناسه‌ها را با رسید چاپی و گردش حساب تطبیق دهید.");
-        else if (resultStatus == "unknown")
-            Append("نتیجه قطعی نیست؛ تراکنش را تکرار نکنید و ابتدا رسید و وضعیت بانکی را بررسی کنید.");
-        else if (process.ExitCode != 0)
-            Append($"پل SDK با کد خروج {process.ExitCode} تمام شد.");
+    private async Task ReadProgressAsync(StreamReader reader)
+    {
+        while (true) {
+            var line = await reader.ReadLineAsync();
+            if (line == null) break;
+            Append("SDK: " + line);
+        }
     }
 
     private void TestServer()
