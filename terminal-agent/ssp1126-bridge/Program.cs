@@ -21,6 +21,7 @@ internal static class Program {
                 Write(output, Unknown("INVALID_COMMAND", "فرمان پل SDK معتبر نیست."));
                 return 2;
             }
+            Report("INPUT", "درخواست ورودی دریافت شد.");
             var input = Json.Deserialize<Dictionary<string, object>>(Console.In.ReadToEnd());
             var host = ReadString(input, "host");
             var amountRial = ReadInt64(input, "amountRial");
@@ -30,15 +31,20 @@ internal static class Program {
                 return 2;
             }
 
+            Report("VALIDATION", "IP و مبلغ بررسی شدند.");
             var sdkPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "SSP1126.PcPos.dll");
             if (!File.Exists(sdkPath) || !File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Sep.Logger.dll"))) {
                 Write(output, Unknown("SDK_DEPENDENCY_MISSING", "فایل‌های رسمی SDK در پوشه drivers پیدا نشدند."));
                 return 3;
             }
             AppDomain.CurrentDomain.AssemblyResolve += ResolveDependency;
+            Report("SDK_LOAD_START", "بارگذاری SDK آغاز شد.");
             var assembly = Assembly.LoadFrom(sdkPath);
+            Report("SDK_LOAD_OK", "SDK بارگذاری شد؛ نسخه " + assembly.GetName().Version + ".");
             var factoryType = assembly.GetType("SSP1126.PcPos.BaseClasses.PcPosFactory", true);
+            Report("FACTORY_START", "ساخت PcPosFactory آغاز شد.");
             var factory = Activator.CreateInstance(factoryType);
+            Report("FACTORY_OK", "PcPosFactory ساخته شد.");
             if (factory == null) throw new InvalidOperationException("PcPosFactory could not be created.");
             var contract = factoryType.GetInterfaces().FirstOrDefault(i => i.Name == "IPcPosFactory1");
             if (contract == null) throw new TypeLoadException("PcPosFactory does not implement IPcPosFactory1.");
@@ -46,10 +52,12 @@ internal static class Program {
             try {
                 // Invoke through the vendor contract. Explicit interface implementations are not
                 // necessarily visible as public methods on the concrete factory type.
+                Report("SETLAN_START", "SetLan آغاز شد.");
                 var setLan = contract.GetMethod("SetLan", new[] { typeof(string) });
                 if (setLan == null || !(bool)setLan.Invoke(factory, new object[] { host }))
                     throw new InvalidOperationException("IPcPosFactory1.SetLan rejected the terminal IP.");
 
+                Report("SETLAN_OK", "SetLan موفق بود.");
                 var languageType = assembly.GetType("SSP1126.PcPos.Infrastructure.ResponseLanguage", true);
                 var asyncType = assembly.GetType("SSP1126.PcPos.Infrastructure.AsyncType", true);
                 var language = Enum.Parse(languageType, "Persian", true);
@@ -57,20 +65,26 @@ internal static class Program {
 
                 var initialize = contract.GetMethod("Initialization", new[] { languageType, typeof(int), asyncType });
                 if (initialize == null) throw new MissingMethodException("IPcPosFactory1.Initialization(language, timeout, asyncType) was not found.");
+                Report("INITIALIZATION_START", "Initialization آغاز شد؛ timeout=" + timeoutMs + "ms.");
                 initialize.Invoke(factory, new object[] { language, timeoutMs, sync });
+                Report("INITIALIZATION_OK", "Initialization بدون exception پایان یافت.");
 
                 var connectionTest = contract.GetMethod("ConnectionTest", Type.EmptyTypes);
                 if (connectionTest == null) throw new MissingMethodException("IPcPosFactory1.ConnectionTest() was not found.");
+                Report("CONNECTION_TEST_START", "ConnectionTest آغاز شد.");
                 var connectionResult = connectionTest.Invoke(factory, null);
+                Report("CONNECTION_TEST_RETURNED", "ConnectionTest پاسخ برگرداند.");
                 var connectionCode = ReadProperty(connectionResult, "ResponseCode");
                 var connectionMessage = FirstNonEmpty(ReadProperty(connectionResult, "ResponseDescriptionFromPos"),
                                                        ReadProperty(connectionResult, "ResponseDescription"));
+                Report("CONNECTION_TEST_RESULT", "کد اتصال=" + (connectionCode ?? "(null)") + "؛ پیام=" + (connectionMessage ?? "(خالی)"));
                 if (NormalizeCode(connectionCode) != "00") {
                     Write(output, Unknown(connectionCode ?? "SSP1126_CONNECTION_NOT_CONFIRMED",
                         connectionMessage ?? "SDK نتوانست اتصال کارت‌خوان را تأیید کند؛ فرمان خرید ارسال نشد."));
                     return 0;
                 }
 
+                Report("PURCHASE_INVOKE_START", "فراخوانی PcStarterPurchase؛ مبلغ ریالی=" + amountRial.ToString(CultureInfo.InvariantCulture) + ".");
                 // PC-started purchase: cashier knows the amount before card presentation.
                 // PurchaseID is deliberately empty: ordinary purchase, not identified purchase (DE63).
                 // TLB: mainAmount, amounts, additionalData, referenceData, ValidTerminalID,
@@ -93,6 +107,7 @@ internal static class Program {
                     return 0;
                 }
 
+                Report("PURCHASE_RETURNED", "PcStarterPurchase پاسخ برگرداند.");
                 var responseCode = ReadProperty(result, "ResponseCode");
                 var message = FirstNonEmpty(ReadProperty(result, "ResponseDescriptionFromPos"),
                                              ReadProperty(result, "ResponseDescription"));
@@ -100,6 +115,7 @@ internal static class Program {
                 var trace = ReadProperty(result, "TraceNumber");
                 var paidAmount = ParseAmount(ReadProperty(result, "PaidAmount"));
                 var code = NormalizeCode(responseCode);
+                Report("PURCHASE_RESULT", "کد=" + (responseCode ?? "(null)") + "؛ مبلغ=" + (paidAmount.HasValue ? paidAmount.Value.ToString(CultureInfo.InvariantCulture) : "(null)") + "؛ RRN=" + (!String.IsNullOrWhiteSpace(rrn) ? "موجود" : "خالی") + "؛ Trace=" + (!String.IsNullOrWhiteSpace(trace) ? "موجود" : "خالی"));
 
                 if (code == "00") {
                     if (paidAmount != amountRial || (String.IsNullOrWhiteSpace(rrn) && String.IsNullOrWhiteSpace(trace))) {
@@ -130,6 +146,7 @@ internal static class Program {
                 if (disposable != null) disposable.Dispose();
             }
         } catch (Exception ex) {
+            Report("EXCEPTION", ex.GetBaseException().GetType().FullName + ": " + Safe(ex.GetBaseException().Message));
             Write(output, Unknown("SSP1126_SDK_EXCEPTION", Safe(ex.GetBaseException().Message)));
             return 0;
         }
@@ -254,6 +271,10 @@ internal static class Program {
         new Dictionary<string, object> { { "status", "unknown" }, { "responseCode", code }, { "responseMessage", message } };
     private static string Safe(string value) =>
         String.Join(" ", (value ?? "").Split(new[] { '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries)).Trim();
+    private static void Report(string stage, string message) {
+        Console.Error.WriteLine(DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + " | " + stage + " | " + Safe(message));
+        Console.Error.Flush();
+    }
     private static void Write(TextWriter output, object value) {
         output.WriteLine(Json.Serialize(value));
         output.Flush();
