@@ -205,7 +205,9 @@ if ($method==='GET' && $path==='/terminal-payments') {
     $stmt=$pdo->prepare("SELECT p.id,p.terminal_id,p.order_id,p.amount,p.currency,p.status,p.external_transaction_id,p.trace_number,p.retrieval_reference_number,p.response_code,p.response_message,p.requested_at,p.completed_at,t.name AS terminal_name,u.display_name AS operator_name FROM pos_terminal_payments p JOIN pos_payment_terminals t ON t.id=p.terminal_id JOIN app_users u ON u.id=p.created_by ORDER BY p.requested_at DESC LIMIT ".$limit);
     $stmt->execute();$rows=$stmt->fetchAll();
     foreach($rows as &$row){$row['amount']=(int)$row['amount'];$row['order_id']=$row['order_id']===null?null:(int)$row['order_id'];}unset($row);
-    json_response(['ok'=>true,'items'=>$rows]);
+    $pendingOrders=$pdo->query("SELECT o.id,o.order_number,o.totals,o.created_at,u.display_name AS operator_name FROM pos_orders o JOIN app_users u ON u.id=o.created_by WHERE o.payment_method='card' AND o.payment_status='pending' AND NOT EXISTS (SELECT 1 FROM pos_terminal_payments p WHERE p.order_id=o.id) ORDER BY o.created_at DESC LIMIT 100")->fetchAll();
+    foreach($pendingOrders as &$order){$totals=json_decode((string)$order['totals'],true);$order['amount']=(int)($totals['total']??0);$order['order_number']=(int)$order['order_number'];}unset($order);
+    json_response(['ok'=>true,'items'=>$rows,'pending_orders'=>$pendingOrders]);
 }
 if (preg_match('#^/terminal-payments/([a-f0-9-]{36})/reconcile$#iD',$path,$m) && $method==='POST') {
     $actor=require_role($pdo,['manager']);require_csrf();$body=request_json();
