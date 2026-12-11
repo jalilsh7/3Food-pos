@@ -260,12 +260,12 @@ if ($method === 'POST' && $path === '/orders') {
         $inventorySettings = is_string($inventorySettingsRaw) ? json_decode($inventorySettingsRaw, true) : [];
         $inventoryMode = in_array(($inventorySettings['inventoryMode'] ?? 'deduct'), ['deduct','manual','sales_only'], true) ? $inventorySettings['inventoryMode'] : 'deduct';
 
-        if($payment==='card'){
-            $terminalPaymentLock=$pdo->prepare("SELECT id FROM pos_terminal_payments WHERE id=? AND created_by=? AND amount=? AND status='approved' AND order_id IS NULL FOR UPDATE");
+        if($payment==='card' && $terminalPaymentId!==''){
+            $terminalPaymentLock=$pdo->prepare("SELECT id FROM pos_terminal_payments WHERE id=? AND created_by=? AND amount=? AND status IN ('queued','processing','unknown','approved') AND order_id IS NULL FOR UPDATE");
             $terminalPaymentLock->execute([$terminalPaymentId,(int)$actor['id'],(int)$totals['total']]);
             if(!$terminalPaymentLock->fetchColumn()){
                 $pdo->rollBack();
-                json_response(['ok'=>false,'error'=>'terminal_payment_not_approved','message'=>'برای ثبت پرداخت کارتی، تأیید معتبر کارتخوان با همین مبلغ الزامی است'],409);
+                json_response(['ok'=>false,'error'=>'terminal_payment_not_available','message'=>'تراکنش با مبلغ سفارش مطابقت ندارد یا قبلاً به سفارش دیگری متصل شده است'],409);
             }
         }
         // Lock product rows in a stable order and ensure price, recipe and options did not change after quoting.
@@ -407,7 +407,7 @@ if ($method === 'POST' && $path === '/orders') {
         if ($counter === false) throw new RuntimeException('Order counter missing');
         $orderNumber = (int)$counter + 1;
         $pdo->prepare("UPDATE pos_counters SET counter_value = ? WHERE counter_key = 'order_number'")->execute([$orderNumber]);
-        $stmt = $pdo->prepare('INSERT INTO pos_orders (order_number, status, idempotency_key, request_hash, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, points_used, points_earned, discount_code, items, totals, note, created_by) VALUES (?, \'new\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $stmt = $pdo->prepare('INSERT INTO pos_orders (order_number, status, idempotency_key, request_hash, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, payment_status, points_used, points_earned, discount_code, items, totals, note, created_by) VALUES (?, \'new\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $stmt->execute([
             $orderNumber,
             $idempotencyKey,
@@ -418,6 +418,7 @@ if ($method === 'POST' && $path === '/orders') {
             $guestName,
             $guestPhone,
             $payment,
+            $payment==='card'?'pending':'not_required',
             $pointsToSpend,
             $pointsEarned,
             $discountCode !== '' ? $discountCode : null,
@@ -427,10 +428,10 @@ if ($method === 'POST' && $path === '/orders') {
             (int)$actor['id'],
         ]);
         $id = (int)$pdo->lastInsertId();
-        if($payment==='card'){
+        if($payment==='card' && $terminalPaymentId!==''){
             $linkPayment=$pdo->prepare('UPDATE pos_terminal_payments SET order_id=? WHERE id=? AND order_id IS NULL');
             $linkPayment->execute([$id,$terminalPaymentId]);
-            if($linkPayment->rowCount()!==1) throw new RuntimeException('Approved terminal payment could not be linked to the order');
+            if($linkPayment->rowCount()!==1) throw new RuntimeException('Terminal payment could not be linked to the order');
         }
         if ($discountCode !== '' && $discountRecordId !== null) {
             $redemptionInsert = $pdo->prepare('INSERT INTO pos_discount_redemptions (order_id, discount_id, code, customer_id) VALUES (?, ?, ?, ?)');
