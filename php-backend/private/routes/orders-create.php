@@ -331,10 +331,9 @@ if ($method === 'POST' && $path === '/orders') {
             $discountUpdate->execute([json_encode($lockedDiscount, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $discountRecordId]);
         }
 
-        $shortagePolicyCandidate = (string)($inventorySettings['stockPolicy'] ?? 'warn_and_allow');
-        $shortagePolicy = in_array($shortagePolicyCandidate, ['block','warn_and_allow','allow_negative'], true)
-            ? $shortagePolicyCandidate
-            : 'warn_and_allow';
+        // Legacy settings are normalized to warning-only checkout; low or zero
+        // stock must not block a committed sale.
+        $shortagePolicy = 'warn_and_allow';
 
         $ingredientStockResult = apply_ingredient_stock_effects(
             $pdo,
