@@ -104,6 +104,7 @@ export const phpApi = {
 
   listTerminalAgents:()=>request<ApiEnvelope<{items:TerminalAgent[]}>>("/terminal-agents"),
   createTerminalAgent:(name:string)=>request<ApiEnvelope<{agent:TerminalAgent;token:string}>>("/terminal-agents",{method:"POST",csrf:true,body:{name}}),
+  rotateTerminalAgentToken:(id:string)=>request<ApiEnvelope<{agent:TerminalAgent;token:string}>>(`/terminal-agents/${encodeURIComponent(id)}/rotate-token`,{method:"POST",csrf:true,body:{}}),
   disableTerminalAgent:(id:string)=>request<ApiEnvelope<Record<string,never>>>(`/terminal-agents/${encodeURIComponent(id)}/disable`,{method:"POST",csrf:true,body:{}}),
   listTerminals:()=>request<ApiEnvelope<{items:PaymentTerminal[]}>>("/terminals"),
   listAvailableTerminals:()=>request<ApiEnvelope<{items:PaymentTerminal[]}>>("/terminals/available"),
