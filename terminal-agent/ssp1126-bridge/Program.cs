@@ -72,20 +72,16 @@ internal static class Program {
                 initialize.Invoke(factory, new object[] { language, timeoutMs, sync });
                 Report("INITIALIZATION_OK", "Initialization بدون exception پایان یافت.");
 
-                var connectionTest = contract.GetMethod("ConnectionTest", Type.EmptyTypes);
-                if (connectionTest == null) throw new MissingMethodException("IPcPosFactory1.ConnectionTest() was not found.");
-                Report("CONNECTION_TEST_START", "ConnectionTest آغاز شد.");
-                var connectionResult = connectionTest.Invoke(factory, null);
-                Report("CONNECTION_TEST_RETURNED", "ConnectionTest پاسخ برگرداند.");
-                var connectionCode = ReadProperty(connectionResult, "ResponseCode");
-                var connectionMessage = FirstNonEmpty(ReadProperty(connectionResult, "ResponseDescriptionFromPos"),
-                                                       ReadProperty(connectionResult, "ResponseDescription"));
-                Report("CONNECTION_TEST_RESULT", "کد اتصال=" + (connectionCode ?? "(null)") + "؛ پیام=" + (connectionMessage ?? "(خالی)"));
-                if (NormalizeCode(connectionCode) != "00") {
-                    Write(output, Unknown(connectionCode ?? "SSP1126_CONNECTION_NOT_CONFIRMED",
-                        connectionMessage ?? "SDK نتوانست اتصال کارت‌خوان را تأیید کند؛ فرمان خرید ارسال نشد."));
-                    return 0;
-                }
+                // Do not run ConnectionTest immediately before a purchase.
+                // SSP1126 is a multi-step, one-transaction-per-connection protocol. A completed
+                // probe closes its session; some terminal firmware needs a recovery gap before
+                // accepting the next session. Running the probe here can consume that first
+                // session and leave PcStarterPurchase waiting without displaying the amount.
+                Report("CONNECTION_TEST_SKIPPED",
+                    "آزمون جداگانه ConnectionTest از مسیر خرید حذف شد؛ فرمان خرید اولین تبادل پروتکل SSP1126 خواهد بود.");
+                Report("POS_RECONNECT_GUARD_START", "مهلت بازیابی اتصال SSP1126: 600ms.");
+                Thread.Sleep(600);
+                Report("POS_RECONNECT_GUARD_END", "مهلت بازیابی پایان یافت؛ ارسال فرمان خرید آغاز می‌شود.");
 
                 Report("PURCHASE_INVOKE_START", "فراخوانی PcStarterPurchase از قرارداد IPcPosFactory1؛ مبلغ ریالی=" + amountRial.ToString(CultureInfo.InvariantCulture) + ".");
                 // PcPosFactory implements IPcPosFactory1. The ten-parameter method is
