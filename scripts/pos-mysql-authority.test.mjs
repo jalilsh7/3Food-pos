@@ -66,3 +66,8 @@ test("bulk cleanup uses a normal confirmation and does not require a typed phras
   assert.ok(dataManagementScreen.includes("phpApi.clearBulkData(bulkResource, orderCleanupMode)"));
   assert.ok(!bulkCleanup.includes("($body['phrase']??'')!=='پاک‌سازی'"));
 });
+
+test("bulk order cleanup locks the existing counter_value column, not a nonexistent id", () => {
+  assert.ok(bulkCleanup.includes("SELECT counter_value FROM pos_counters WHERE counter_key='order_number' FOR UPDATE"));
+  assert.ok(!bulkCleanup.includes("SELECT id FROM pos_counters"));
+});
