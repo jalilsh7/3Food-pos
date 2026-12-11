@@ -26,6 +26,8 @@ internal sealed class SettingsForm : Form
     private readonly TextBox token = new() { UseSystemPasswordChar = true };
     private readonly TextBox host = new() { Text = "192.168.1.100" };
     private readonly NumericUpDown port = new() { Minimum = 1, Maximum = 65535, Value = 1197 };
+    private readonly NumericUpDown testAmount = new() { Minimum = 1000, Maximum = 999999999, Value = 10000, ThousandsSeparator = true };
+    private readonly CheckBox multiplyByTen = new() { Text = "مبلغ ورودی تومان است؛ برای SDK در ۱۰ ضرب شود (تومان ← ریال)", Checked = true, AutoSize = true };
     private readonly Label status = new() { AutoSize = true, Text = "وضعیت عامل: بررسی نشده" };
     private readonly TextBox output = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = true };
     private readonly string dataDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PersiaCoder", "TerminalAgent");
@@ -46,12 +48,12 @@ internal sealed class SettingsForm : Form
         agentPath = Path.Combine(AppContext.BaseDirectory, "3Food.TerminalAgent.exe");
         bridgePath = Path.Combine(AppContext.BaseDirectory, "drivers", "Ssp1126Bridge.exe");
 
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(18), ColumnCount = 2, RowCount = 10 };
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(18), ColumnCount = 2, RowCount = 12 };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        for (int i = 0; i < 4; i++) root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        for (int i = 0; i < 4; i++) root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int i = 0; i < 5; i++) root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        for (int i = 0; i < 5; i++) root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(root);
         AddHeader(root, "تنظیمات اتصال و کنترل عامل کارتخوان");
@@ -59,26 +61,29 @@ internal sealed class SettingsForm : Form
         AddField(root, "توکن عامل", token);
         AddField(root, "IP کارتخوان", host);
         AddField(root, "پورت کارتخوان", port);
+        AddField(root, "مبلغ تست (عدد)", testAmount);
+        AddField(root, "تبدیل مبلغ", multiplyByTen);
 
         var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, FlowDirection = FlowDirection.RightToLeft };
         AddButton(actions, "ذخیره امن تنظیمات", SaveSettings);
         AddButton(actions, "تست دسترسی سرور", TestServer);
         AddButton(actions, "تست TCP کارتخوان", TestTerminal);
         AddButton(actions, "بررسی فایل‌های SDK", InspectSdk);
-        root.Controls.Add(actions, 0, 5); root.SetColumnSpan(actions, 2);
+        AddButton(actions, "ارسال مبلغ تستی به کارتخوان", SendTestPurchase);
+        root.Controls.Add(actions, 6, 6); root.SetColumnSpan(actions, 2);
 
         var agentActions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, FlowDirection = FlowDirection.RightToLeft };
         AddButton(agentActions, "شروع عامل در پس‌زمینه", StartAgent);
         AddButton(agentActions, "توقف عامل", StopAgent);
         AddButton(agentActions, "بررسی وضعیت عامل", CheckAgent);
         AddButton(agentActions, "نمایش گزارش Agent", ShowAgentLog);
-        root.Controls.Add(agentActions, 0, 6); root.SetColumnSpan(agentActions, 2);
-        root.Controls.Add(status, 0, 7); root.SetColumnSpan(status, 2);
+        root.Controls.Add(agentActions, 6, 7); root.SetColumnSpan(agentActions, 2);
+        root.Controls.Add(status, 6, 8); root.SetColumnSpan(status, 2);
         var logLabel = new Label { Text = "گزارش آخرین بررسی‌ها", AutoSize = true, Anchor = AnchorStyles.Right };
-        root.Controls.Add(logLabel, 0, 8); root.SetColumnSpan(logLabel, 2);
+        root.Controls.Add(logLabel, 6, 9); root.SetColumnSpan(logLabel, 2);
         output.Dock = DockStyle.Fill;
         output.MinimumSize = new Size(0, 180);
-        root.Controls.Add(output, 0, 9); root.SetColumnSpan(output, 2);
+        root.Controls.Add(output, 6, 10); root.SetColumnSpan(output, 2);
         LoadSettings();
         Append("رابط تنظیمات مستقل از فرایند Agent است؛ بستن این پنجره عامل را متوقف نمی‌کند.");
         CheckAgent();
@@ -116,6 +121,7 @@ internal sealed class SettingsForm : Form
             if (doc.RootElement.TryGetProperty("api_base_url", out var url)) server.Text = url.GetString() ?? server.Text;
             if (doc.RootElement.TryGetProperty("terminal_host", out var savedHost)) host.Text = savedHost.GetString() ?? host.Text;
             if (doc.RootElement.TryGetProperty("terminal_port", out var savedPort) && savedPort.TryGetInt32(out var parsedPort) && parsedPort >= 1 && parsedPort <= 65535) port.Value = parsedPort;
+            if (doc.RootElement.TryGetProperty("terminal_amount_multiplier", out var savedMultiplier) && savedMultiplier.TryGetInt32(out var multiplier)) multiplyByTen.Checked = multiplier == 10;
             if (doc.RootElement.TryGetProperty("token_protected", out var encrypted) && !string.IsNullOrWhiteSpace(encrypted.GetString()))
                 token.Text = Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(encrypted.GetString()!), null, DataProtectionScope.CurrentUser));
         }
@@ -130,7 +136,7 @@ internal sealed class SettingsForm : Form
             throw new InvalidOperationException("توکن باید دقیقاً ۶۴ کاراکتر هگزادسیمال باشد.");
         Directory.CreateDirectory(dataDirectory);
         var protectedToken = Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(token.Text.Trim().ToLowerInvariant()), null, DataProtectionScope.CurrentUser));
-        var json = JsonSerializer.Serialize(new { api_base_url = uri.ToString(), terminal_host = host.Text.Trim(), terminal_port = (int)port.Value, token_protected = protectedToken }, new JsonSerializerOptions { WriteIndented = true });
+        var json = JsonSerializer.Serialize(new { api_base_url = uri.ToString(), terminal_host = host.Text.Trim(), terminal_port = (int)port.Value, terminal_amount_multiplier = multiplyByTen.Checked ? 10 : 1, token_protected = protectedToken }, new JsonSerializerOptions { WriteIndented = true });
         File.WriteAllText(configPath, json, new UTF8Encoding(false));
         Append("تنظیمات ذخیره شد؛ توکن با Windows DPAPI و در محدوده همین حساب ویندوز رمزگذاری شد.");
     }
