@@ -10,7 +10,7 @@ import {
   type CartLine, type Order, type Product, type Role, type SmsEvent, type SmsLog,
 } from "@/lib/pos/model";
 import { lowStock, usePos } from "@/lib/pos/store";
-import { phpApi, PhpApiError, type ApiUser, type PaymentTerminal } from "@/lib/api/php-client";
+import { phpApi, PhpApiError, type ApiUser, type PaymentTerminal, type TerminalPayment } from "@/lib/api/php-client";
 import { useAppearance } from "@/lib/appearance";
 
 import { normalizeIranPhone, formatElapsed } from "@/lib/pos/formatters";
@@ -123,6 +123,9 @@ export function GrillApp() {
   const [loading, setLoading] = useState(true);
   const [setupRequired, setSetupRequired] = useState(false);
   const [sessionError, setSessionError] = useState("");
+  const [databaseError, setDatabaseError] = useState("");
+  const [toastMessage, setToastMessage] = useState("");
+  const databaseErrorEpoch = useRef(0);
   const [dashboardNumbersVisible, setDashboardNumbersVisibleState] = useState(false);
 
   function loadDashboardNumbersVisible(userId: number | string) {
@@ -181,8 +184,9 @@ export function GrillApp() {
     };
     const onToast = (raw: Event) => {
       const detail = (raw as CustomEvent<{title:string;body:string}>).detail;
-      if (detail) setSessionError(detail.title + " — " + detail.body);
-      window.setTimeout(() => setSessionError(current => current === detail.title + " — " + detail.body ? "" : current), 4500);
+      const message = detail ? detail.title + " — " + detail.body : "";
+      if (message) setToastMessage(message);
+      window.setTimeout(() => setToastMessage(current => current === message ? "" : current), 4500);
     };
     window.addEventListener("3food:alert", onAlert);
     window.addEventListener("3food:toast", onToast);
@@ -214,6 +218,7 @@ export function GrillApp() {
     const refresh = async (showError = false) => {
       if (!active || inFlight || document.visibilityState === "hidden") return;
       inFlight = true;
+      const errorEpoch = databaseErrorEpoch.current;
       try {
         const result = await phpApi.bootstrap<ServerBootstrap>();
         if (active) {
@@ -223,7 +228,8 @@ export function GrillApp() {
           if (permissionsChanged && result.user?.permissions) {
             setUser((current) => current ? { ...current, permissions: result.user.permissions } : current);
           }
-          setSessionError("");
+          databaseErrorEpoch.current += 1;
+          setDatabaseError("");
         }
       } catch (error) {
         // A revoked/expired PHP session must immediately clear the old role's
@@ -236,8 +242,8 @@ export function GrillApp() {
         }
         // A temporary network failure must not log the user out or replace
         // the last known good state. The next poll/focus event retries.
-        if (active && showError) {
-          setSessionError(error instanceof Error ? error.message : "دریافت داده‌های MySQL انجام نشد");
+        if (active && showError && errorEpoch === databaseErrorEpoch.current) {
+          setDatabaseError(error instanceof Error ? error.message : "دریافت اطلاعات از سرور انجام نشد");
         }
       } finally {
         inFlight = false;
@@ -354,7 +360,8 @@ function PosWorkspace({ userId, allowed, view, setView, role, sessionError, dash
       </nav>
       <main className="pos-main min-w-0">
         {availableAllowed.length === 0 ? <div className="rounded-2xl border border-line bg-surface p-6 text-sm text-muted">برای این حساب هیچ بخشی فعال نشده است. برای دریافت دسترسی با مدیر سیستم تماس بگیرید.</div> : null}
-        {sessionError ? <div role="status" className="mb-3 rounded-xl border border-warn/30 bg-warn/10 p-3 text-sm text-warn">{sessionError} — اطلاعات تازه از سرور دریافت نشده؛ عملیات ثبت تا برقراری ارتباط با MySQL انجام نمی‌شود.</div> : null}
+        {toastMessage ? <div role="status" className="mb-3 rounded-xl border border-line bg-surface p-3 text-sm">{toastMessage}</div> : null}
+        {databaseError ? <div role="alert" className="mb-3 rounded-xl border border-warn/30 bg-warn/10 p-3 text-sm text-warn"><strong>خطای دریافت اطلاعات از سرور:</strong> {databaseError} <span className="block mt-1 text-xs">این هشدار مربوط به دریافت اطلاعات پایه است و از هشدارهای ثبت سفارش جداست.</span></div> : null}
         {current === "dashboard" ? <DashboardScreen numbersVisible={dashboardNumbersVisible} setNumbersVisible={setDashboardNumbersVisible} /> : null}
         {current === "pos" ? <PosScreen role={role} /> : null}
         {current === "orders" ? <OrdersScreen role={role} /> : null}
