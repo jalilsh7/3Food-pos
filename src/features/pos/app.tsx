@@ -1082,6 +1082,7 @@ function OrdersScreen({ role }: { role: Role }) {
               <p className="font-bold">#{o.number.toLocaleString("fa-IR")} — {o.customerName}</p>
               <p className="text-sm text-muted">{o.lines.map((l) => `${l.qty} ${l.name}`).join(" · ")}{role !== "kitchen" ? ` — ${money(o.total)}` : ""}</p>
               <p className="text-xs text-muted">ثبت: {new Date(o.createdAt).toLocaleString("fa-IR",{timeZone:"Asia/Tehran"})} · زمان سپری‌شده: {formatElapsed(clockNow-new Date(o.createdAt).getTime())}</p>
+              <p className="mt-1 text-xs font-semibold text-muted">روش پرداخت: {o.payment === "cash" ? "نقدی" : o.payment === "card" ? "کارتخوان" : "پرداخت آنلاین"}</p>
               {o.payment === "card" ? <p className={`mt-1 text-xs font-bold ${o.paymentStatus === "paid" ? "text-green-700" : o.paymentStatus === "failed" || o.paymentStatus === "cancelled" ? "text-red-700" : "text-amber-700"}`}>وضعیت پرداخت: {({pending:"در انتظار تأیید کارتخوان",paid:"پرداخت تأیید شد",failed:"پرداخت ناموفق",cancelled:"پرداخت لغو شد"} as Record<string,string>)[o.paymentStatus ?? "pending"] ?? "در انتظار تعیین‌تکلیف"}</p> : null}
               {(o.status === "new" || o.status === "preparing") && clockNow - new Date(o.createdAt).getTime() >= Math.max(1, settings.orderDelayMinutes ?? 20) * 60000 ? <p className="mt-1 text-xs font-semibold text-warn">هشدار تأخیر سفارش · بیش از {Math.max(1, settings.orderDelayMinutes ?? 20).toLocaleString("fa-IR")} دقیقه</p> : null}
             </div>
