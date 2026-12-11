@@ -363,7 +363,7 @@ try {
     check($legacyBlockEdit['status'] === 201, 'legacy block setting is accepted for backward compatibility');
     $stockPolicyReadBack = api('GET', '/api/v1/records/settings');
     $stockPolicyMain = array_values(array_filter($stockPolicyReadBack['json']['items'] ?? [], fn($item) => ($item['id'] ?? '') === 'main'))[0] ?? [];
-    check(($stockPolicyMain['stockPolicy'] ?? '') === 'block', 'configured block stock policy is preserved on readback');
+    check(($stockPolicyMain['stockPolicy'] ?? '') === 'warn_and_allow', 'legacy block stock policy is normalized to warning-only checkout');
     $stockPolicyWarn = api('POST', '/api/v1/records/settings', ['item' => ['id' => 'main', 'stockPolicy' => 'warn_and_allow']], csrf_headers());
     check($stockPolicyWarn['status'] === 201, 'manager can switch to warn and allow stock policy before permitting a shortage edit');
     $overStockEditBody = $editBody;
