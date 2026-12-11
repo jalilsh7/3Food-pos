@@ -588,8 +588,13 @@ function PosScreen({ role }: { role: Role }) {
   async function waitForTerminalApproval(amount:number):Promise<string|null> {
     // Checkout never waits for a terminal response. The queued payment is linked
     // to the order immediately; terminal status is reconciled in the ledger screen.
-    const unresolved=(await phpApi.listPendingTerminalPayments()).items;
-    if(unresolved.length>0) return null;
+    try {
+      const unresolved=(await phpApi.listPendingTerminalPayments()).items;
+      if(unresolved.length>0) return null;
+    } catch {
+      // The order itself remains recordable when the reconciliation service is offline.
+      return null;
+    }
     const available=terminalOptions.length?terminalOptions:(await phpApi.listAvailableTerminals()).items;
     setTerminalOptions(available);
     const terminal=available.find(t=>t.id===selectedTerminalId)??available.find(t=>t.is_default||t.isDefault)??available[0];
@@ -598,11 +603,10 @@ function PosScreen({ role }: { role: Role }) {
     try {
       const created=await phpApi.createTerminalPayment({terminalId:terminal.id,amount,idempotencyKey:key});
       return created.payment.id;
-    } catch(error) {
-      // A card terminal outage must not hold up the sales screen. The order is
-      // still saved as awaiting payment; the manager can resolve it in the ledger.
-      if(error instanceof PhpApiError && error.status>=400 && error.status<500) return null;
-      throw error;
+    } catch {
+      // A terminal outage or ambiguous response must not hold up order registration.
+      // The payment attempt remains visible in the transaction ledger when committed.
+      return null;
     }
   }
 
