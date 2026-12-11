@@ -278,9 +278,22 @@ internal sealed class SettingsForm : Form
     {
         var path = Path.Combine(dataDirectory, "logs", "agent.log");
         if (!File.Exists(path)) { Append("هنوز فایل گزارش Agent ایجاد نشده است."); return; }
-        var lines = File.ReadAllLines(path);
+
+        // Agent keeps this file open for continuous appends. Permit concurrent reads and writes.
+        var lines = new Queue<string>();
+        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        using (var reader = new StreamReader(stream, Encoding.UTF8, true))
+        {
+            string? line;
+            while ((line = reader.ReadLine()) is not null)
+            {
+                lines.Enqueue(line);
+                if (lines.Count > 120) lines.Dequeue();
+            }
+        }
+
         Append("----- آخرین گزارش Agent -----");
-        foreach (var line in lines.TakeLast(120)) Append(line);
+        foreach (var line in lines) Append(line);
     }
 
     private void CheckAgent()
