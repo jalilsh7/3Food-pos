@@ -76,7 +76,7 @@ if ($method === 'GET' && $path === '/bootstrap') {
             // selling prices, cost/margin, discounts or payment details in JSON.
             unset(
                 $order['customerId'], $order['customerName'], $order['customerPhone'],
-                $order['note'], $order['totals'], $order['payment'],
+                $order['note'], $order['totals'], $order['payment'], $order['paymentStatus'],
                 $order['pointsUsed'], $order['pointsEarned'], $order['discountCode']
             );
             foreach ($order['items'] as &$kitchenLine) {
