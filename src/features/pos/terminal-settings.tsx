@@ -103,6 +103,19 @@ export function TerminalSettingsPanel() {
       await refresh();setEditingTerminalId(null);setNote("مشخصات کارتخوان ذخیره شد. تا نصب درایور تأییدشده، پرداخت واقعی غیرفعال می‌ماند.");
     }catch(e){setNote(e instanceof Error?e.message:"ذخیره کارتخوان انجام نشد");}finally{setBusy(false);}
   }
+  async function rotateAgentToken(id:string){
+    const target=agents.find(a=>a.id===id);
+    if(!target)return;
+    if(!window.confirm("با صدور مجدد کلید، کلید قبلی بلافاصله باطل می‌شود و باید کلید جدید را در برنامه Windows Agent وارد کنید. ادامه می‌دهید؟"))return;
+    setBusy(true);setNote("");setNewToken("");
+    try{
+      const result=await phpApi.rotateTerminalAgentToken(id);
+      setNewToken(result.token);
+      await refresh();
+      setAgentId(id);
+      setNote("کلید جدید صادر شد. آن را در برنامه Windows Agent وارد کنید؛ این کلید فقط همین یک‌بار نمایش داده می‌شود.");
+    }catch(e){setNote(e instanceof Error?e.message:"صدور مجدد کلید انجام نشد");}finally{setBusy(false);}
+  }
   async function disableAgent(id:string){if(!window.confirm("عامل محلی غیرفعال شود؟ دستگاه‌های متصل به آن دیگر پرداخت نمی‌پذیرند."))return;setBusy(true);try{await phpApi.disableTerminalAgent(id);await refresh();}catch(e){setNote(e instanceof Error?e.message:"غیرفعال‌سازی انجام نشد");}finally{setBusy(false);}}
   async function disableTerminal(id:string){if(!window.confirm("این کارتخوان غیرفعال شود؟"))return;setBusy(true);try{await phpApi.disableTerminal(id);await refresh();}catch(e){setNote(e instanceof Error?e.message:"غیرفعال‌سازی انجام نشد");}finally{setBusy(false);}}
   return <><Card className="pos-terminal-settings-screen space-y-4">
@@ -116,7 +129,7 @@ export function TerminalSettingsPanel() {
         return <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface p-3">
           <div className="min-w-0"><p className="text-sm font-medium">{a.name}</p><p className="text-xs text-muted">{a.enabled?"فعال":"غیرفعال"} · آخرین ارتباط سرور: {a.last_seen_at??"هنوز متصل نشده"}</p>
             {health?<p className={`mt-1 text-xs ${health.state==="connected"?"text-emerald-600":health.state==="offline"?"text-danger":"text-muted"}`}>{health.state==="checking"?"در حال تست اتصال…":health.state==="connected"?`Agent متصل · نسخه ${health.version} · ${health.latencyMs} ms`:`Agent در دسترس نیست · ${health.message}`}</p>:null}
-          </div><div className="flex flex-wrap gap-2"><Btn tone="ghost" onClick={()=>void testAgentConnection(a.id)} disabled={!a.enabled||health?.state==="checking"||busy}>{health?.state==="checking"?"در حال تست…":"تست اتصال Agent"}</Btn>{a.enabled?<Btn tone="ghost" onClick={()=>void disableAgent(a.id)} disabled={busy}>غیرفعال‌سازی</Btn>:null}</div>
+          </div><div className="flex flex-wrap gap-2"><Btn tone="ghost" onClick={()=>void testAgentConnection(a.id)} disabled={!a.enabled||health?.state==="checking"||busy}>{health?.state==="checking"?"در حال تست…":"تست اتصال Agent"}</Btn>{a.enabled?<Btn tone="ghost" onClick={()=>void rotateAgentToken(a.id)} disabled={busy}>صدور مجدد کلید</Btn>:null}{a.enabled?<Btn tone="ghost" onClick={()=>void disableAgent(a.id)} disabled={busy}>غیرفعال‌سازی</Btn>:null}</div>
         </div>;
       })}</div>:<p className="text-xs text-muted">هنوز کامپیوتر صندوقی ثبت نشده است.</p>}
     </div>
