@@ -29,7 +29,7 @@ if ($path === '/data-management/bulk-clear' && $method === 'POST') {
     $mode=(string)($body['mode']??'safe');
     $orderModes=['safe','full_preserve_payments','full_delete_payments'];
     $allowed=['orders','categories','products','ingredients','customers','discounts','expenses','expense_categories','suppliers','supplier_purchases','templates','sms_logs'];
-    if(!in_array($resource,$allowed,true) || ($resource==='orders' && !in_array($mode,$orderModes,true)) || ($resource!=='orders' && $mode!=='safe') || ($body['phrase']??'')!=='پاک‌سازی' || ($body['backup_confirmed']??false)!==true) {
+    if(!in_array($resource,$allowed,true) || ($resource==='orders' && !in_array($mode,$orderModes,true)) || ($resource!=='orders' && $mode!=='safe') || ($body['backup_confirmed']??false)!==true) {
         json_response(['ok'=>false,'error'=>'bulk_clear_confirmation_invalid','message'=>'انتخاب گروه یا تأیید نسخه پشتیبان معتبر نیست'],422);
     }
     try {
