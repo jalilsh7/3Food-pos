@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ChefHat, ClipboardList, LayoutDashboard, MessageSquare,
+  ChefHat, ClipboardList, CreditCard, LayoutDashboard, MessageSquare,
   Settings as SettingsIcon, ShoppingBag, Users, UtensilsCrossed, Warehouse, LogOut, MoreHorizontal,
 } from "lucide-react";
 import { Btn, Card, Empty, Field, PageHeading, inputCls } from "./bits";
@@ -21,6 +21,7 @@ import { SuppliersScreen } from "./suppliers-screen";
 import { ExpensesScreen } from "./expenses-screen";
 import { CodesScreen } from "./codes-screen";
 import { CustomersScreen } from "./customers-screen";
+import { TransactionsScreen } from "./transactions-screen";
 import { ReportsScreen } from "./reports-screen";
 import { DashboardScreen } from "./dashboard-screen";
 import { SettingsScreen } from "./settings-screen";
@@ -90,7 +91,7 @@ async function deleteCentralRecord(resource: string, id: string, commit: () => v
 
 const INITIAL_RENDER_TIME = Date.now();
 
-type View = "dashboard" | "pos" | "orders" | "menu" | "stock" | "customers" | "reports" | "site-reports" | "expenses" | "sms" | "users" | "settings";
+type View = "dashboard" | "pos" | "orders" | "menu" | "stock" | "customers" | "reports" | "site-reports" | "expenses" | "sms" | "users" | "settings" | "transactions";
 
 const NAV: { id: View; label: string; icon: typeof ShoppingBag; roles: Role[] }[] = [
   { id: "dashboard", label: "داشبورد مدیریت", icon: LayoutDashboard, roles: ["manager"] },
@@ -106,6 +107,7 @@ const NAV: { id: View; label: string; icon: typeof ShoppingBag; roles: Role[] }[
   { id: "sms", label: "پیامک", icon: MessageSquare, roles: ["manager"] },
   { id: "users", label: "کاربران", icon: Users, roles: ["manager"] },
   { id: "settings", label: "تنظیمات", icon: SettingsIcon, roles: ["manager"] },
+  { id: "transactions", label: "تراکنش‌ها", icon: CreditCard, roles: ["manager"] },
 ];
 
 const EVENT_LABEL: Record<SmsEvent, string> = {
@@ -270,7 +272,7 @@ export function GrillApp() {
   if (sessionError && !user) return <AuthFrame><p className="text-sm text-warn">{sessionError}</p><button className="rounded-xl bg-ink px-4 py-2 text-bg" onClick={() => window.location.reload()}>تلاش دوباره</button></AuthFrame>;
   if (!user) return <PhpLoginScreen setupRequired={setupRequired} onAuthenticated={(nextUser) => { resetPosForRole(nextUser.role); setDashboardNumbersVisibleState(loadDashboardNumbersVisible(nextUser.id)); setUser(nextUser); setActiveView(nextUser.role === "manager" ? "dashboard" : "orders"); }} />;
   if (user.must_change_password) return <ChangePasswordScreen user={user} onChanged={() => { resetPosForRole(user.role); setUser({ ...user, must_change_password: false }); }} />;
-  const allowed = NAV.filter((n) => n.roles.includes(user.role) && (user.permissions ?? NAV.filter((item) => item.roles.includes(user.role)).map((item) => item.id)).includes(n.id));
+  const allowed = NAV.filter((n) => n.roles.includes(user.role) && (n.id === "transactions" && user.role === "manager" || (user.permissions ?? NAV.filter((item) => item.roles.includes(user.role)).map((item) => item.id)).includes(n.id)));
   return (
     <div className="pos-app min-h-screen bg-bg text-ink">
       <header className="pos-topbar sticky top-0 z-30 flex min-w-0 items-center justify-between gap-3 px-4 py-3 sm:px-7">
@@ -286,14 +288,15 @@ export function GrillApp() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <div className="hidden items-center gap-1 sm:flex" aria-label="دسترسی‌های سریع">
+          <div className="flex items-center gap-1" aria-label="دسترسی‌های سریع">
             {allowed.some((n) => n.id === "customers") ? (
               <button type="button" title="باشگاه مشتریان و تخفیف‌ها" aria-label="باشگاه مشتریان و تخفیف‌ها" aria-current={activeView === "customers" ? "page" : undefined} onClick={() => setActiveView("customers")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "customers" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><Users size={18} /></button>
             ) : null}
-            {allowed.some((n) => ["sms", "settings", "users"].includes(n.id)) ? (
+            {allowed.some((n) => ["sms", "settings", "users", "transactions"].includes(n.id)) ? (
               <>
                 {allowed.some((item) => item.id === "sms") ? <button type="button" title="پیامک و کمپین‌ها" aria-label="پیامک و کمپین‌ها" aria-current={activeView === "sms" ? "page" : undefined} onClick={() => setActiveView("sms")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "sms" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><MessageSquare size={18} /></button> : null}
                 {allowed.some((item) => item.id === "settings") ? <button type="button" title="تنظیمات" aria-label="تنظیمات" aria-current={activeView === "settings" ? "page" : undefined} onClick={() => setActiveView("settings")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "settings" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><SettingsIcon size={18} /></button> : null}
+                {allowed.some((item) => item.id === "transactions") ? <button type="button" title="تراکنش‌ها" aria-label="تراکنش‌ها" aria-current={activeView === "transactions" ? "page" : undefined} onClick={() => setActiveView("transactions")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "transactions" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><CreditCard size={18} /></button> : null}
                 {allowed.some((item) => item.id === "users") ? <button type="button" title="مدیریت کاربران" aria-label="مدیریت کاربران" aria-current={activeView === "users" ? "page" : undefined} onClick={() => setActiveView("users")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "users" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><Users size={18} /></button> : null}
               </>
             ) : null}
@@ -324,7 +327,7 @@ function PosWorkspace({ userId, allowed, view, setView, role, sessionError, dash
     return () => { active = false; window.clearInterval(timer); };
   }, []);
   const availableAllowed = allowed.filter(n => n.id !== "site-reports" || woocommerceConnected);
-  const visibleAllowed = availableAllowed.filter(n => !["settings", "users", "sms", "customers"].includes(n.id));
+  const visibleAllowed = availableAllowed.filter(n => !["settings", "users", "sms", "customers", "transactions"].includes(n.id));
   const mobilePrimaryIds: View[] = role === "manager" ? ["pos", "orders", "menu", "dashboard"] : role === "cashier" ? ["pos", "orders"] : ["orders"];
   const mobilePrimary = mobilePrimaryIds.map(id => availableAllowed.find(item => item.id === id)).filter((item): item is typeof NAV[number] => !!item);
   const mobileMore = availableAllowed.filter(item => !mobilePrimary.some(primary => primary.id === item.id));
@@ -364,6 +367,7 @@ function PosWorkspace({ userId, allowed, view, setView, role, sessionError, dash
         {current === "sms" ? <SmsScreen sendRaw={sendRaw} saveCentralRecord={saveCentralRecord} /> : null}
         {current === "users" ? <UsersScreen /> : null}
         {current === "settings" ? <SettingsScreen userId={userId} saveRecord={saveCentralRecord} /> : null}
+        {current === "transactions" && role === "manager" ? <TransactionsScreen role={role} /> : null}
       </main>
       <nav className="pos-mobile-nav" aria-label="منوی موبایل">
         {mobilePrimary.map((item) => {
@@ -580,65 +584,21 @@ function PosScreen({ role }: { role: Role }) {
   }
 
 
-  async function waitForTerminalApproval(amountRial:number):Promise<string> {
-    if(pendingTerminalPayment.current&&pendingTerminalPayment.current.amount!==amountRial)
-      throw new Error("یک پرداخت کارتخوان تأییدشده برای مبلغ قبلی در انتظار ثبت سفارش است؛ مبلغ سبد را تغییر ندهید و ابتدا سفارش را تعیین‌تکلیف کنید.");
-    let pending=pendingTerminalPayment.current;
-    if(!pending){
-      const unresolved=(await phpApi.listPendingTerminalPayments()).items;
-      if(unresolved.length>1)throw new Error("چند تراکنش تعیین‌تکلیف‌نشده وجود دارد؛ مدیر باید ابتدا وضعیت آن‌ها را بررسی کند.");
-      if(unresolved.length===1){
-        const previous=unresolved[0];
-        if(previous.amount!==amountRial)throw new Error("یک تراکنش قبلی با مبلغ متفاوت در انتظار تعیین‌تکلیف است؛ پرداخت جدید مجاز نیست.");
-        if(previous.status==="unknown")throw new Error("نتیجه تراکنش قبلی نامشخص است؛ قبل از پرداخت مجدد، از بانک استعلام کنید.");
-        pending={id:previous.id,amount:amountRial,terminalId:previous.terminal_id??""};
-        pendingTerminalPayment.current=pending;
-      }else{
-        let request=pendingTerminalRequest.current;
-        if(request&&request.amount!==amountRial)throw new Error("یک درخواست پرداخت قبلی با مبلغ متفاوت تعیین‌تکلیف نشده است؛ ابتدا همان تراکنش را بررسی کنید.");
-        if(!request){
-          const available=terminalOptions.length?terminalOptions:(await phpApi.listAvailableTerminals()).items;
-          setTerminalOptions(available);
-          const terminal=available.find(t=>t.id===selectedTerminalId)??available.find(t=>t.is_default||t.isDefault)??available[0];
-          if(!terminal)throw new Error("کارتخوان آنلاین و دارای درایور تأییدشده پیدا نشد؛ تنظیمات کارتخوان را بررسی کنید.");
-          request={key:crypto.randomUUID(),amount:amountRial,terminalId:terminal.id};
-          pendingTerminalRequest.current=request;
-        }
-        // A retry must keep the original terminal even if its agent is now offline
-        // or the operator changed the selected terminal after a lost response.
-        let created;
-        try {
-          created=await phpApi.createTerminalPayment({terminalId:request.terminalId,amount:amountRial,idempotencyKey:request.key});
-        } catch(error) {
-          // A definite client rejection means no queue row was committed. Keep
-          // the key only for ambiguous/network failures or an idempotency clash.
-          if(error instanceof PhpApiError && error.status>=400 && error.status<500 && error.code!=="terminal_payment_idempotency_conflict") {
-            pendingTerminalRequest.current=null;
-          }
-          throw error;
-        }
-        pending={id:created.payment.id,amount:amountRial,terminalId:request.terminalId};pendingTerminalPayment.current=pending;
-      }
+  async function dispatchTerminalPayment(orderId: string, amountRial: number) {
+    try {
+      const available = terminalOptions.length ? terminalOptions : (await phpApi.listAvailableTerminals()).items;
+      const terminal = available.find(t => t.id === selectedTerminalId) ?? available.find(t => t.is_default || t.isDefault) ?? available[0];
+      if (!terminal) return;
+      await phpApi.createTerminalPayment({
+        terminalId: terminal.id,
+        amount: amountRial,
+        idempotencyKey: crypto.randomUUID(),
+        orderId: Number(orderId),
+      });
+    } catch {
+      // The order is already committed with payment_status=pending.
+      // It remains visible in Transactions for manager reconciliation.
     }
-    for(let attempt=0;attempt<60;attempt++){
-      const result=await phpApi.getTerminalPayment(pending.id);
-      const status=result.payment.status;
-      if(status==="approved")return pending.id;
-      if(status==="declined"){
-        pendingTerminalPayment.current=null;
-        pendingTerminalRequest.current=null;
-        throw new Error("بانک تراکنش را رد کرد. مبلغی به‌عنوان پرداخت موفق ثبت نشد؛ اکنون می‌توانید پرداخت جدیدی انجام دهید.");
-      }
-      if(status==="cancelled"){
-        pendingTerminalPayment.current=null;
-        pendingTerminalRequest.current=null;
-        const reason=result.payment.response_message?.trim();
-        throw new Error(reason || "تراکنش کارتخوان لغو شد؛ اکنون می‌توانید پرداخت جدیدی انجام دهید.");
-      }
-      if(status==="unknown"||status==="expired")throw new Error("نتیجه تراکنش قطعی نیست. قبل از تلاش مجدد، وضعیت را از کارتخوان یا بانک استعلام کنید.");
-      await new Promise<void>(resolve=>window.setTimeout(resolve,1500));
-    }
-    throw new Error("پاسخ کارتخوان در زمان مقرر نرسید. وضعیت تراکنش را بررسی کنید و پرداخت جدیدی ایجاد نکنید.");
   }
 
   async function checkout() {
@@ -649,7 +609,6 @@ function PosScreen({ role }: { role: Role }) {
     setMsg("");
     let orderRequestStarted = false;
     try {
-      if(pendingTerminalPayment.current&&pay!=="card")throw new Error("یک پرداخت کارتخوان تعیین‌تکلیف‌نشده وجود دارد؛ ابتدا همان سفارش را تکمیل کنید.");
       // Every identified buyer joins the shared customer club before the order is created.
       // The phone is the stable lookup key; the server then updates points and purchase totals.
       let checkoutCustomer = customer;
@@ -685,7 +644,6 @@ function PosScreen({ role }: { role: Role }) {
       const terminalAmountRial = q.total * 10;
       if (pay === "card" && (!Number.isSafeInteger(terminalAmountRial) || terminalAmountRial < 1))
         throw new Error("مبلغ پرداخت کارتخوان به ریال معتبر نیست.");
-      const terminalPaymentId = pay==="card" ? await waitForTerminalApproval(terminalAmountRial) : null;
       const idempotencyKey = pendingIdempotencyKey.current ?? crypto.randomUUID();
       pendingIdempotencyKey.current = idempotencyKey;
       orderRequestStarted = true;
@@ -715,8 +673,8 @@ function PosScreen({ role }: { role: Role }) {
         guestName,
         guestPhone: normalizeIranPhone(phone),
         payment: pay,
-        ...(terminalPaymentId ? { terminalPaymentId } : {}),
       });
+      if (pay === "card") void dispatchTerminalPayment(server.order.id, terminalAmountRial);
       const localResult = placeOrder({
         lines: cart,
         customer: checkoutCustomer,
@@ -744,10 +702,8 @@ function PosScreen({ role }: { role: Role }) {
         return;
       }
       pendingIdempotencyKey.current = null;
-      pendingTerminalPayment.current = null;
-      pendingTerminalRequest.current = null;
       setMsg(`سفارش ${order.number.toLocaleString("fa-IR")} ثبت شد`);
-      emitPosAlert("payment_success", "پرداخت با موفقیت ثبت شد", `سفارش شماره ${order.number.toLocaleString("fa-IR")}`);
+      if (pay !== "card") emitPosAlert("payment_success", "پرداخت با موفقیت ثبت شد", `سفارش شماره ${order.number.toLocaleString("fa-IR")}`);
       setCart([]); setPhone(""); setGuestName(settings.defaultCustomerLabel || "مشتری عزیز"); setOrderNote(""); setCode(""); setPoints(0); setPrinted(order);
       const fresh = usePos.getState().customers.find((c) => c.id === order.customerId);
       const vars = orderVars(order, String(fresh?.points ?? 0));
