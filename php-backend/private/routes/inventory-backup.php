@@ -15,7 +15,7 @@ if ($method === 'GET' && $path === '/backup/export') {
     $archivedRecords = $pdo->query('SELECT resource, record_id, payload, original_updated_by, original_created_at, original_updated_at, archived_at FROM pos_data_archive ORDER BY resource, record_id')->fetchAll();
     foreach ($archivedRecords as &$archivedRecord) $archivedRecord['payload'] = json_decode((string)$archivedRecord['payload'], true) ?: [];
     unset($archivedRecord);
-    $orders = $pdo->query('SELECT id, order_number, status, idempotency_key, request_hash, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, points_used, points_earned, discount_code, items, totals, note, created_by, created_at, updated_at, archived_at FROM pos_orders ORDER BY id')->fetchAll();
+    $orders = $pdo->query('SELECT id, order_number, status, idempotency_key, request_hash, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, payment_status, points_used, points_earned, discount_code, items, totals, note, created_by, created_at, updated_at, archived_at FROM pos_orders ORDER BY id')->fetchAll();
     foreach ($orders as &$order) {
         $order['items'] = json_decode((string)$order['items'], true) ?: [];
         $order['totals'] = json_decode((string)$order['totals'], true) ?: [];
@@ -116,7 +116,7 @@ if ($method === 'POST' && $path === '/backup/restore') {
             if (strlen($payload) > 262144) throw new InvalidArgumentException('Archived backup record too large');
             $insertArchivedRecord->execute([$record['resource'],$record['record_id'],$payload,null,$record['original_created_at']??null,$record['original_updated_at']??null,(int)$actor['id'],$record['archived_at']??gmdate('Y-m-d H:i:s')]);
         }
-        $insertOrder = $pdo->prepare('INSERT INTO pos_orders (id, order_number, status, idempotency_key, request_hash, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, points_used, points_earned, discount_code, items, totals, note, created_by, created_at, updated_at, archived_at, archived_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $insertOrder = $pdo->prepare('INSERT INTO pos_orders (id, order_number, status, idempotency_key, request_hash, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, payment_status, points_used, points_earned, discount_code, items, totals, note, created_by, created_at, updated_at, archived_at, archived_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $orderIds = [];
         foreach ($backup['orders'] as $order) {
             if (!is_array($order) || !is_numeric($order['id'] ?? null) || (int)$order['id'] < 1 ||
@@ -130,7 +130,7 @@ if ($method === 'POST' && $path === '/backup/restore') {
             $totals = json_encode($order['totals'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
             $insertOrder->execute([$id, (int)$order['order_number'], $order['status'], $order['idempotency_key'] ?? null, $order['request_hash'] ?? null,
                 $order['customer_id'] ?? null, $order['customer_name'] ?? null, $order['customer_phone'] ?? null,
-                $order['guest_name'] ?? null, $order['guest_phone'] ?? null, $order['payment_method'] ?? 'cash',
+                $order['guest_name'] ?? null, $order['guest_phone'] ?? null, $order['payment_method'] ?? 'cash', $order['payment_status'] ?? (($order['payment_method'] ?? 'cash') === 'card' ? 'paid' : 'not_required'),
                 (int)($order['points_used'] ?? 0), (int)($order['points_earned'] ?? 0), $order['discount_code'] ?? null,
                 $items, $totals, $order['note'] ?? null, (int)$actor['id'], $order['created_at'] ?? gmdate('Y-m-d H:i:s'), $order['updated_at'] ?? gmdate('Y-m-d H:i:s'), $order['archived_at'] ?? null, !empty($order['archived_at']) ? (int)$actor['id'] : null]);
         }
