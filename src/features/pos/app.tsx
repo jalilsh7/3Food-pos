@@ -590,7 +590,32 @@ function PosScreen({ role }: { role: Role }) {
     setSubmitting(true);
     setMsg("");
     let orderRequestStarted = false;
+    let paymentTerminal: PaymentTerminal | null = null;
+    let terminalDispatchNotice = "";
     try {
+      // Refresh server-side terminal availability on every card checkout. The
+      // list cached when the POS screen mounted may be stale or may have been empty
+      // before the agent completed its first authenticated heartbeat.
+      if (pay === "card") {
+        const available = (await phpApi.listAvailableTerminals()).items;
+        setTerminalOptions(available);
+        if (selectedTerminalId) {
+          paymentTerminal = available.find((terminal) => terminal.id === selectedTerminalId) ?? null;
+          if (!paymentTerminal) {
+            throw new Error("کارتخوان انتخاب‌شده اکنون آنلاین و آماده پرداخت نیست؛ وضعیت ایجنت و کارتخوان را بررسی و دوباره انتخاب کنید.");
+          }
+        } else {
+          paymentTerminal = available.find((terminal) => terminal.is_default || terminal.isDefault) ?? available[0] ?? null;
+          if (paymentTerminal) setSelectedTerminalId(paymentTerminal.id);
+        }
+        if (!paymentTerminal) {
+          throw new Error("هیچ کارتخوان فعال و متصل به ایجنت پیدا نشد؛ سفارش کارتی ثبت نشد. ابتدا اتصال ایجنت به سرور را بررسی کنید.");
+        }
+        if (!Number.isSafeInteger(q.total) || q.total < 1) {
+          throw new Error("مبلغ سفارش برای پرداخت با کارتخوان معتبر نیست.");
+        }
+      }
+
       // Every identified buyer joins the shared customer club before the order is created.
       // The phone is the stable lookup key; the server then updates points and purchase totals.
       let checkoutCustomer = customer;
@@ -654,20 +679,23 @@ function PosScreen({ role }: { role: Role }) {
         payment: pay,
         ...(terminalPaymentId ? { terminalPaymentId } : {}),
       });
-      if(pay==="card"){
-        // Payment dispatch is deliberately fire-and-forget after the order is committed.
-        // Checkout does not wait for terminal discovery, queueing, or bank response.
-        void (async()=>{
-          try {
-            const available=terminalOptions.length?terminalOptions:(await phpApi.listAvailableTerminals()).items;
-            const terminal=available.find(t=>t.id===selectedTerminalId)??available.find(t=>t.is_default||t.isDefault)??available[0];
-            if(!terminal) return;
-            await phpApi.createTerminalPayment({terminalId:terminal.id,amount:q.total,idempotencyKey:crypto.randomUUID(),orderId:Number(server.order.id)});
-          } catch {
-            // The order remains visibly pending and appears in the transaction screen
-            // so the manager can reconcile it or initiate the payment later.
-          }
-        })();
+      if (pay === "card") {
+        // Queue creation is awaited so a rejected request can never be hidden
+        // behind a generic "order created" success message.
+        try {
+          const queued = await phpApi.createTerminalPayment({
+            terminalId: paymentTerminal!.id,
+            amount: q.total,
+            idempotencyKey: crypto.randomUUID(),
+            orderId: Number(server.order.id),
+          });
+          terminalDispatchNotice = queued.payment.status === "queued"
+            ? `؛ درخواست کارتخوان در صف ایجنت قرار گرفت. شناسه: ${queued.payment.id}`
+            : `؛ درخواست کارتخوان با وضعیت ${queued.payment.status} ثبت شد. شناسه: ${queued.payment.id}`;
+        } catch (dispatchError) {
+          const detail = dispatchError instanceof Error ? dispatchError.message : "خطای نامشخص در صف کارتخوان";
+          terminalDispatchNotice = `؛ اما درخواست کارتخوان ایجاد نشد: ${detail}. سفارش ثبت شده و پرداخت آن در انتظار است؛ پیش از تلاش دوباره، صفحه تراکنش‌ها را بررسی کنید.`;
+        }
       }
       const localResult = placeOrder({
         lines: cart,
@@ -698,8 +726,10 @@ function PosScreen({ role }: { role: Role }) {
       pendingIdempotencyKey.current = null;
       pendingTerminalPayment.current = null;
       pendingTerminalRequest.current = null;
-      setMsg(`سفارش ${order.number.toLocaleString("fa-IR")} ثبت شد`);
-      emitPosAlert("payment_success", "پرداخت با موفقیت ثبت شد", `سفارش شماره ${order.number.toLocaleString("fa-IR")}`);
+      setMsg(`سفارش ${order.number.toLocaleString("fa-IR")} ثبت شد${terminalDispatchNotice}`);
+      if (pay === "cash") {
+        emitPosAlert("payment_success", "پرداخت با موفقیت ثبت شد", `سفارش شماره ${order.number.toLocaleString("fa-IR")}`);
+      }
       setCart([]); setPhone(""); setGuestName(settings.defaultCustomerLabel || "مشتری عزیز"); setOrderNote(""); setCode(""); setPoints(0); setPrinted(order);
       const fresh = usePos.getState().customers.find((c) => c.id === order.customerId);
       const vars = orderVars(order, String(fresh?.points ?? 0));
