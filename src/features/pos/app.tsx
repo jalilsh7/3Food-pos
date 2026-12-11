@@ -595,10 +595,11 @@ function PosScreen({ role }: { role: Role }) {
       // The order itself remains recordable when the reconciliation service is offline.
       return null;
     }
-    const available=terminalOptions.length?terminalOptions:(await phpApi.listAvailableTerminals()).items;
-    setTerminalOptions(available);
+    let available:PaymentTerminal[]=[];
+    try { available=terminalOptions.length?terminalOptions:(await phpApi.listAvailableTerminals()).items;setTerminalOptions(available); }
+    catch { return null; }
     const terminal=available.find(t=>t.id===selectedTerminalId)??available.find(t=>t.is_default||t.isDefault)??available[0];
-    if(!terminal) throw new Error("کارتخوان آنلاین و دارای درایور تأییدشده پیدا نشد؛ سفارش می‌تواند ثبت شود اما پرداخت آن باید بعداً تعیین‌تکلیف شود.");
+    if(!terminal) return null;
     const key=crypto.randomUUID();
     try {
       const created=await phpApi.createTerminalPayment({terminalId:terminal.id,amount,idempotencyKey:key});
