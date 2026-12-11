@@ -10,7 +10,7 @@ import {
   type CartLine, type Order, type Product, type Role, type SmsEvent, type SmsLog,
 } from "@/lib/pos/model";
 import { lowStock, usePos } from "@/lib/pos/store";
-import { phpApi, PhpApiError, type ApiUser, type PaymentTerminal, type TerminalPayment } from "@/lib/api/php-client";
+import { phpApi, PhpApiError, type ApiUser, type PaymentTerminal, type TerminalPayment, type PendingOrderPayment } from "@/lib/api/php-client";
 import { useAppearance } from "@/lib/appearance";
 
 import { normalizeIranPhone, formatElapsed } from "@/lib/pos/formatters";
@@ -539,6 +539,9 @@ function PosScreen({ role }: { role: Role }) {
   const [pay, setPay] = useState<Order["payment"]>("cash");
   const [terminalOptions,setTerminalOptions]=useState<PaymentTerminal[]>([]);
   const [selectedTerminalId,setSelectedTerminalId]=useState("");
+  const [pendingTerminalPayments,setPendingTerminalPayments]=useState<TerminalPayment[]>([]);
+  const [pendingOrderPayments,setPendingOrderPayments]=useState<PendingOrderPayment[]>([]);
+  const [pendingPaymentError,setPendingPaymentError]=useState("");
   const [msg, setMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const pendingIdempotencyKey = useRef<string | null>(null);
@@ -547,6 +550,7 @@ function PosScreen({ role }: { role: Role }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [note, setNote] = useState("");
   useEffect(()=>{let active=true;void phpApi.listAvailableTerminals().then(result=>{if(!active)return;setTerminalOptions(result.items);const preferred=result.items.find(t=>t.is_default||t.isDefault)??result.items[0];if(preferred)setSelectedTerminalId(preferred.id);}).catch(()=>{if(active)setTerminalOptions([]);});return()=>{active=false;};},[]);
+  useEffect(()=>{let active=true;let inFlight=false;const load=async()=>{if(!active||inFlight)return;inFlight=true;try{const result=await phpApi.listPendingTerminalPayments();if(!active)return;setPendingTerminalPayments(result.items??[]);setPendingOrderPayments(result.pending_orders??[]);setPendingPaymentError("");}catch(error){if(active)setPendingPaymentError(error instanceof Error?error.message:"دریافت وضعیت تراکنش‌ها ناموفق بود");}finally{inFlight=false;}};void load();const timer=window.setInterval(()=>void load(),10000);return()=>{active=false;window.clearInterval(timer);};},[]);
   const requiredIngredients = new Map<string, number>();
   for (const line of cart) {
     const product = products.find((item) => item.id === line.productId);
@@ -739,9 +743,14 @@ function PosScreen({ role }: { role: Role }) {
     (!cat || p.categoryId === cat) &&
     (!productQuery.trim() || p.name.toLocaleLowerCase("fa").includes(productQuery.trim().toLocaleLowerCase("fa")))
   );
+  const pendingPaymentTiles = [
+    ...pendingOrderPayments.map(order => ({ key: `order:${order.id}`, orderNumber: order.order_number, amountLabel: money(order.amount), label: "در انتظار پرداخت" })),
+    ...pendingTerminalPayments.map(payment => ({ key: `payment:${payment.id}`, orderNumber: payment.order_number ?? null, amountLabel: money(Math.round(payment.amount / 10)), label: payment.status === "unknown" || payment.status === "expired" ? "نتیجه نامشخص" : payment.status === "processing" ? "در حال پردازش" : payment.status === "queued" ? "در صف ارسال" : "نیازمند بررسی" })),
+  ];
   return (
     <div className="pos-sales-screen grid gap-4 lg:grid-cols-[1fr_320px]">
       <div className="lg:col-span-2"><PageHeading title="صندوق فروش" description="محصول را انتخاب کنید، سفارش را بسازید و پرداخت را ثبت کنید." /></div>
+      {pendingPaymentTiles.length>0||pendingPaymentError?<div className="lg:col-span-2 space-y-2" aria-live="polite"><div className="flex items-center justify-between gap-2"><p className="text-sm font-bold">تراکنش‌های در انتظار تعیین وضعیت</p><span className="rounded-full bg-warn/10 px-2 py-1 text-xs font-bold text-warn">{pendingPaymentTiles.length.toLocaleString("fa-IR")}</span></div>{pendingPaymentError?<p className="text-xs text-warn">وضعیت تراکنش‌ها دریافت نشد: {pendingPaymentError}</p>:null}<div className="flex flex-wrap gap-2">{pendingPaymentTiles.map(tile=><div key={tile.key} title={`${tile.label} · ${tile.amountLabel}`} className="flex h-[76px] min-w-[112px] flex-col justify-between rounded-xl border border-warn/30 bg-warn/5 p-2"><div className="flex items-center justify-between gap-2"><span className="text-[10px] font-semibold text-warn">{tile.label}</span><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-warn/30 border-t-warn" aria-label="در حال بررسی" /></div><strong className="text-sm">سفارش {tile.orderNumber?`#${tile.orderNumber.toLocaleString("fa-IR")}`:"—"}</strong><span className="text-[10px] text-muted">{tile.amountLabel}</span></div>)}</div></div>:null}
       <div>
         <div className="mb-3 space-y-2">
           <input className={inputCls} value={productQuery} onChange={(e) => setProductQuery(e.target.value)} placeholder="جستجوی نام محصول..." />
@@ -801,8 +810,7 @@ function PosScreen({ role }: { role: Role }) {
             {(["cash", "card"] as const).map((p) => (
               <button key={p} onClick={() => setPay(p)} className={`flex-1 rounded-xl py-3 text-sm ${pay === p ? "bg-ink text-bg" : "border border-line"}`}>{p === "cash" ? "نقد" : "کارتخوان"}</button>
             ))}
-            <button type="button" disabled title="پس از اتصال درگاه بانکی فعال می‌شود" className="flex-1 cursor-not-allowed rounded-xl border border-line py-3 text-sm opacity-50">آنلاین (به‌زودی)</button>
-            {pay==="card"?<div className="mt-2 w-full"><Field label="کارتخوان"><select className={inputCls} value={selectedTerminalId} onChange={e=>setSelectedTerminalId(e.target.value)}><option value="">انتخاب کارتخوان آنلاین</option>{terminalOptions.map(t=><option key={t.id} value={t.id}>{t.name} · {t.provider_code??"شرکت نامشخص"}</option>)}</select></Field><p className="mt-1 text-xs text-muted">مبلغ نهایی سفارش ({money(q.total)}) پس از تأیید به کارتخوان ارسال می‌شود.</p></div>:null}
+            {pay==="card"?<div className="mt-2 w-full">{terminalOptions.length>1?<Field label="کارتخوان"><select className={inputCls} value={selectedTerminalId} onChange={e=>setSelectedTerminalId(e.target.value)}>{terminalOptions.map(t=><option key={t.id} value={t.id}>{t.name} · {t.provider_code??"شرکت نامشخص"}</option>)}</select></Field>:terminalOptions.length===1?<p className="rounded-lg bg-surface px-3 py-2 text-sm text-muted">کارتخوان انتخاب‌شده: {terminalOptions[0].name}</p>:null}<p className="mt-1 text-xs text-muted">مبلغ نهایی سفارش ({money(q.total)}) پس از ثبت سفارش به کارتخوان ارسال می‌شود.</p></div>:null}
           </div>
           <p className="flex justify-between text-sm"><span>جمع</span><span>{money(q.subtotal)}</span></p>
           {q.tierDiscount ? <p className="flex justify-between text-sm"><span>سطح عضویت</span><span>{money(q.tierDiscount)}</span></p> : null}
