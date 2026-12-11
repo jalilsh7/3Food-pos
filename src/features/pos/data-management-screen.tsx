@@ -101,11 +101,9 @@ export function DataManagementScreen() {
     setBusy(key); setError("");
     try {
       if (action === "delete") {
-        const phrase = window.prompt("برای حذف دائمی، ابتدا نسخه پشتیبان دانلود می‌شود. عبارت «حذف دائمی» را وارد کنید:");
-        if (phrase !== "حذف دائمی") return;
+        if (!window.confirm("آیا از حذف دائمی این مورد مطمئن هستید؟ ابتدا نسخه پشتیبان دانلود و سپس حذف انجام می‌شود.")) return;
         const backup = await phpApi.exportBackup();
         downloadJsonBackup(backup.backup);
-        if (!window.confirm("فایل پشتیبان دانلود شد؟ پس از تأیید، حذف دائمی انجام می‌شود.")) return;
       }
       await phpApi.runDataArchiveAction(action, resource, id);
       await refreshPos();
