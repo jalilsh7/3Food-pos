@@ -9,6 +9,7 @@ export function TerminalSettingsPanel() {
   const [terminals,setTerminals]=useState<PaymentTerminal[]>([]);
   const [agentName,setAgentName]=useState("صندوق اصلی");
   const [newToken,setNewToken]=useState("");
+  const [newTokenAgentName,setNewTokenAgentName]=useState("");
   const [agentId,setAgentId]=useState("");
   const [localKey,setLocalKey]=useState("terminal-1");
   const [terminalName,setTerminalName]=useState("کارتخوان اصلی");
@@ -71,8 +72,18 @@ export function TerminalSettingsPanel() {
 
   async function createAgent(){
     setBusy(true);setNote("");setNewToken("");
-    try{const result=await phpApi.createTerminalAgent(agentName.trim());setNewToken(result.token);await refresh();setAgentId(result.agent.id);setNote("عامل محلی ساخته شد. توکن فقط همین یک‌بار نمایش داده می‌شود.");}
+    try{const result=await phpApi.createTerminalAgent(agentName.trim());setNewToken(result.token);setNewTokenAgentName(result.agent.name);await refresh();setAgentId(result.agent.id);setNote("عامل محلی ساخته شد. کلید اتصال فقط همین یک‌بار نمایش داده می‌شود.");}
     catch(e){setNote(e instanceof Error?e.message:"ساخت عامل محلی انجام نشد");}finally{setBusy(false);}
+  }
+  async function rotateAgentToken(id:string,name:string){
+    if(!window.confirm(`برای «${name}» کلید تازه صادر شود؟ کلید قبلی بلافاصله باطل می‌شود و باید کلید جدید را در رابط ویندوزی وارد کنید.`))return;
+    setBusy(true);setNote("");setNewToken("");
+    try{
+      const result=await phpApi.rotateTerminalAgentToken(id);
+      setNewToken(result.token);setNewTokenAgentName(result.agent.name);
+      setNote("کلید جدید صادر شد؛ کلید قبلی دیگر معتبر نیست. همین کلید را در رابط ویندوزی وارد کنید.");
+    }catch(e){setNote(e instanceof Error?e.message:"صدور مجدد کلید اتصال انجام نشد");}
+    finally{setBusy(false);}
   }
   function startEdit(t:PaymentTerminal){
     setEditingTerminalId(t.id);
@@ -110,13 +121,13 @@ export function TerminalSettingsPanel() {
     <div className="rounded-xl border border-line bg-bg p-3 space-y-3">
       <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">۱. ثبت کامپیوتر صندوق</p><Btn tone="ghost" onClick={()=>void refresh()} disabled={busy}>به‌روزرسانی وضعیت</Btn></div>
       <div className="flex flex-col gap-2 sm:flex-row"><input className={inputCls+" flex-1"} aria-label="نام کامپیوتر صندوق" value={agentName} onChange={e=>setAgentName(e.target.value)} placeholder="نام کامپیوتر صندوق"/><Btn onClick={()=>void createAgent()} disabled={busy||!agentName.trim()}>ساخت عامل محلی</Btn></div>
-      {newToken?<div className="space-y-2 rounded-lg border border-warn bg-warn-bg p-3"><p className="text-xs text-warn">توکن اتصال را در محل امن نگه دارید؛ پس از بستن صفحه دیگر نمایش داده نمی‌شود.</p><code className="block break-all text-xs">{newToken}</code><Btn tone="ghost" onClick={()=>void navigator.clipboard.writeText(newToken)}>کپی توکن</Btn></div>:null}
+      {newToken?<div className="space-y-2 rounded-lg border border-warn bg-warn-bg p-3"><p className="text-xs text-warn">کلید اتصال جدید برای «{newTokenAgentName}» صادر شده است. این کلید فقط همین یک‌بار نمایش داده می‌شود؛ آن را در محل امن نگه دارید.</p><code className="block break-all text-xs" dir="ltr">{newToken}</code><Btn tone="ghost" onClick={()=>void navigator.clipboard.writeText(newToken)}>کپی کلید اتصال</Btn></div>:null}
       {agents.length?<div className="space-y-2">{agents.map(a=>{
         const health=healthChecks[a.id];
         return <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface p-3">
           <div className="min-w-0"><p className="text-sm font-medium">{a.name}</p><p className="text-xs text-muted">{a.enabled?"فعال":"غیرفعال"} · آخرین ارتباط سرور: {a.last_seen_at??"هنوز متصل نشده"}</p>
             {health?<p className={`mt-1 text-xs ${health.state==="connected"?"text-emerald-600":health.state==="offline"?"text-danger":"text-muted"}`}>{health.state==="checking"?"در حال تست اتصال…":health.state==="connected"?`Agent متصل · نسخه ${health.version} · ${health.latencyMs} ms`:`Agent در دسترس نیست · ${health.message}`}</p>:null}
-          </div><div className="flex flex-wrap gap-2"><Btn tone="ghost" onClick={()=>void testAgentConnection(a.id)} disabled={!a.enabled||health?.state==="checking"||busy}>{health?.state==="checking"?"در حال تست…":"تست اتصال Agent"}</Btn>{a.enabled?<Btn tone="ghost" onClick={()=>void disableAgent(a.id)} disabled={busy}>غیرفعال‌سازی</Btn>:null}</div>
+          </div><div className="flex flex-wrap gap-2"><Btn tone="ghost" onClick={()=>void testAgentConnection(a.id)} disabled={!a.enabled||health?.state==="checking"||busy}>{health?.state==="checking"?"در حال تست…":"تست اتصال Agent"}</Btn>{a.enabled?<><Btn tone="ghost" onClick={()=>void rotateAgentToken(a.id,a.name)} disabled={busy}>صدور مجدد کلید</Btn><Btn tone="ghost" onClick={()=>void disableAgent(a.id)} disabled={busy}>غیرفعال‌سازی</Btn></>:null}</div>
         </div>;
       })}</div>:<p className="text-xs text-muted">هنوز کامپیوتر صندوقی ثبت نشده است.</p>}
     </div>
