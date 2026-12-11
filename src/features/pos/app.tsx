@@ -585,31 +585,6 @@ function PosScreen({ role }: { role: Role }) {
   }
 
 
-  async function waitForTerminalApproval(amount:number):Promise<string|null> {
-    // Checkout never waits for a terminal response. The queued payment is linked
-    // to the order immediately; terminal status is reconciled in the ledger screen.
-    try {
-      const unresolved=(await phpApi.listPendingTerminalPayments()).items;
-      if(unresolved.length>0) return null;
-    } catch {
-      // The order itself remains recordable when the reconciliation service is offline.
-      return null;
-    }
-    let available:PaymentTerminal[]=[];
-    try { available=terminalOptions.length?terminalOptions:(await phpApi.listAvailableTerminals()).items;setTerminalOptions(available); }
-    catch { return null; }
-    const terminal=available.find(t=>t.id===selectedTerminalId)??available.find(t=>t.is_default||t.isDefault)??available[0];
-    if(!terminal) return null;
-    const key=crypto.randomUUID();
-    try {
-      const created=await phpApi.createTerminalPayment({terminalId:terminal.id,amount,idempotencyKey:key});
-      return created.payment.id;
-    } catch {
-      // A terminal outage or ambiguous response must not hold up order registration.
-      // The payment attempt remains visible in the transaction ledger when committed.
-      return null;
-    }
-  }
 
   async function checkout() {
     if (submitting || !cart.length) return;
@@ -651,7 +626,7 @@ function PosScreen({ role }: { role: Role }) {
           checkoutCustomer = createdCustomer;
         }
       }
-      const terminalPaymentId = pay==="card" ? await waitForTerminalApproval(q.total) : null;
+      const terminalPaymentId: string | null = null;
       const idempotencyKey = pendingIdempotencyKey.current ?? crypto.randomUUID();
       pendingIdempotencyKey.current = idempotencyKey;
       orderRequestStarted = true;
@@ -683,6 +658,21 @@ function PosScreen({ role }: { role: Role }) {
         payment: pay,
         ...(terminalPaymentId ? { terminalPaymentId } : {}),
       });
+      if(pay==="card"){
+        // Payment dispatch is deliberately fire-and-forget after the order is committed.
+        // Checkout does not wait for terminal discovery, queueing, or bank response.
+        void (async()=>{
+          try {
+            const available=terminalOptions.length?terminalOptions:(await phpApi.listAvailableTerminals()).items;
+            const terminal=available.find(t=>t.id===selectedTerminalId)??available.find(t=>t.is_default||t.isDefault)??available[0];
+            if(!terminal) return;
+            await phpApi.createTerminalPayment({terminalId:terminal.id,amount:q.total,idempotencyKey:crypto.randomUUID(),orderId:Number(server.order.id)});
+          } catch {
+            // The order remains visibly pending and appears in the transaction screen
+            // so the manager can reconcile it or initiate the payment later.
+          }
+        })();
+      }
       const localResult = placeOrder({
         lines: cart,
         customer: checkoutCustomer,
