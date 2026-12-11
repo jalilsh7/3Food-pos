@@ -337,9 +337,11 @@ try {
     $unverifiedCardBody['payment'] = 'card';
     $unverifiedCardBody['idempotencyKey'] = '11111111-1111-4111-8111-111111111112';
     $unverifiedCard = api('POST', '/api/v1/orders', $unverifiedCardBody, csrf_headers());
-    check($unverifiedCard['status'] === 201 && ($unverifiedCard['json']['order']['paymentStatus'] ?? '') === 'pending',
-        'API creates card order pending asynchronous terminal payment dispatch: ' . json_encode($unverifiedCard['json']));
+    check($unverifiedCard['status'] === 201, 'API creates card order for asynchronous terminal payment dispatch: ' . json_encode($unverifiedCard['json']));
     $unverifiedCardOrderId = (string)($unverifiedCard['json']['order']['id'] ?? '');
+    $unverifiedCardStatus = $pdo->prepare('SELECT payment_status FROM pos_orders WHERE id=?');
+    $unverifiedCardStatus->execute([(int)$unverifiedCardOrderId]);
+    check($unverifiedCardStatus->fetchColumn() === 'pending', 'new card order remains pending until terminal result callback');
     $unverifiedCardCancelled = api('PATCH', '/api/v1/orders/' . rawurlencode($unverifiedCardOrderId) . '/status', ['status' => 'cancelled'], csrf_headers());
     check($unverifiedCardCancelled['status'] === 200 && ($unverifiedCardCancelled['json']['status'] ?? '') === 'cancelled',
         'unpaid card order without a queued terminal request can be cancelled');
