@@ -242,10 +242,28 @@ internal sealed class SettingsForm : Form
         string stdout = process.StandardOutput.ReadToEnd();
         string stderr = process.StandardError.ReadToEnd();
         process.WaitForExit(15000);
-        Append(stdout);
-        if (!string.IsNullOrWhiteSpace(stderr)) Append(stderr);
-        Append(process.ExitCode == 0 ? "بررسی metadata تمام شد؛ هیچ فرمان مالی ارسال نشد." : "بررسی SDK ناموفق بود. DLLهای اصلی SDK را در پوشه drivers قرار دهید.");
-        Append("تست اتصال واقعی SDK فعلاً غیرفعال است؛ ابتدا باید امضای ConnectionTest از DLL رسمی تأیید شود.");
+        if (!string.IsNullOrWhiteSpace(stdout))
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(stdout.Trim());
+                var root = document.RootElement;
+                string Read(string name) => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+                    ? value.GetString() ?? "" : "";
+                var sdkStatus = Read("status");
+                Append($"نتیجه بررسی SDK: {sdkStatus} | نسخه: {Read("sdkVersion")} | نوع Factory: {Read("factoryType")}");
+                Append($"ConnectionTest موجود: {root.TryGetProperty("connectionTestFound", out var connection) && connection.ValueKind == JsonValueKind.True} | PcStarterPurchase موجود: {root.TryGetProperty("pcStarterPurchaseFound", out var purchase) && purchase.ValueKind == JsonValueKind.True}");
+                Append(Read("message"));
+                if (root.TryGetProperty("missingFiles", out var missing) && missing.ValueKind == JsonValueKind.Array)
+                    Append("فایل‌های مفقود: " + string.Join(", ", missing.EnumerateArray().Select(x => x.GetString())));
+            }
+            catch { Append(stdout.Trim()); }
+        }
+        if (!string.IsNullOrWhiteSpace(stderr)) Append(stderr.Trim());
+        if (process.ExitCode == 0)
+            Append("بررسی ساختار و امضای SDK تمام شد؛ هیچ اتصال یا تراکنش مالی اجرا نشد.");
+        else
+            Append($"بررسی SDK شکست خورد (کد خروج {process.ExitCode}). مسیر بررسی: {bridgePath}");
     }
 
     private void StartAgent()
