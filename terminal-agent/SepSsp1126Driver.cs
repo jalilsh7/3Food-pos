@@ -5,13 +5,17 @@ public sealed class SepSsp1126Driver : ITerminalDriver {
     private const int Ssp1126TcpPort = 1197;
     private static readonly TimeSpan PaymentTimeout = TimeSpan.FromSeconds(150);
     private readonly string driversDirectory;
+    private readonly int amountMultiplier;
     public string Code => "sep_ssp1126";
 
-    public SepSsp1126Driver(string driversDirectory) { this.driversDirectory = driversDirectory; }
+    public SepSsp1126Driver(string driversDirectory, int amountMultiplier = 10) {
+        this.driversDirectory = driversDirectory;
+        this.amountMultiplier = amountMultiplier is 1 or 10 ? amountMultiplier : 10;
+    }
 
     public async Task<TerminalResult> PayAsync(TerminalJob job, CancellationToken cancellationToken) {
         cancellationToken.ThrowIfCancellationRequested();
-        if (job.Amount <= 0 || job.Amount > long.MaxValue / 10)
+        if (job.Amount <= 0 || job.Amount > long.MaxValue / amountMultiplier)
             return Unknown("INVALID_AMOUNT", "مبلغ فاکتور برای تبدیل به ریال معتبر نیست.");
         if (string.IsNullOrWhiteSpace(job.Host) || job.Port != Ssp1126TcpPort)
             return Unknown("SSP1126_PORT_OR_HOST_INVALID", "درایور SSP1126 از IP شبکه و پورت 1197 استفاده می‌کند؛ تنظیمات کارت‌خوان را بررسی کنید.");
@@ -23,7 +27,7 @@ public sealed class SepSsp1126Driver : ITerminalDriver {
             return Unknown("SSP1126_SDK_FILES_MISSING", "فایل‌های Ssp1126Bridge.exe، SSP1126.PcPos.dll و Sep.Logger.dll باید در پوشه drivers باشند.");
 
         // POS/API amounts remain in toman. Convert exactly once at the vendor SDK boundary.
-        var amountRial = checked(job.Amount * 10L);
+        var amountRial = checked(job.Amount * (long)amountMultiplier);
         var request = JsonSerializer.Serialize(new { host = job.Host, amountRial, timeoutMs = 120000 });
         using var process = new Process {
             StartInfo = new ProcessStartInfo {
