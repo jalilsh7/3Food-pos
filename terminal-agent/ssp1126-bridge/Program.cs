@@ -40,24 +40,26 @@ internal static class Program {
             var factoryType = assembly.GetType("SSP1126.PcPos.BaseClasses.PcPosFactory", true);
             var factory = Activator.CreateInstance(factoryType);
             if (factory == null) throw new InvalidOperationException("PcPosFactory could not be created.");
+            var contract = factoryType.GetInterfaces().FirstOrDefault(i => i.Name == "IPcPosFactory1");
+            if (contract == null) throw new TypeLoadException("PcPosFactory does not implement IPcPosFactory1.");
 
             try {
-                var setLan = factoryType.GetMethod("SetLan", new[] { typeof(string) });
+                // Invoke through the vendor contract. Explicit interface implementations are not
+                // necessarily visible as public methods on the concrete factory type.
+                var setLan = contract.GetMethod("SetLan", new[] { typeof(string) });
                 if (setLan == null || !(bool)setLan.Invoke(factory, new object[] { host }))
-                    throw new InvalidOperationException("SDK SetLan rejected the terminal IP.");
+                    throw new InvalidOperationException("IPcPosFactory1.SetLan rejected the terminal IP.");
 
                 var languageType = assembly.GetType("SSP1126.PcPos.Infrastructure.ResponseLanguage", true);
                 var asyncType = assembly.GetType("SSP1126.PcPos.Infrastructure.AsyncType", true);
                 var language = Enum.Parse(languageType, "Persian", true);
                 var sync = Enum.Parse(asyncType, "Sync", true);
 
-                // Supplied TLB contract: Initialization(ResponseLanguage, Int32, AsyncType).
-                var initialize = factoryType.GetMethod("Initialization", new[] { languageType, typeof(int), asyncType });
+                var initialize = contract.GetMethod("Initialization", new[] { languageType, typeof(int), asyncType });
                 if (initialize == null) throw new MissingMethodException("IPcPosFactory1.Initialization(language, timeout, asyncType) was not found.");
                 initialize.Invoke(factory, new object[] { language, timeoutMs, sync });
 
-                // Only proceed to a financial request after SDK ConnectionTest returns code 00.
-                var connectionTest = factoryType.GetMethod("ConnectionTest", Type.EmptyTypes);
+                var connectionTest = contract.GetMethod("ConnectionTest", Type.EmptyTypes);
                 if (connectionTest == null) throw new MissingMethodException("IPcPosFactory1.ConnectionTest() was not found.");
                 var connectionResult = connectionTest.Invoke(factory, null);
                 var connectionCode = ReadProperty(connectionResult, "ResponseCode");
@@ -73,9 +75,9 @@ internal static class Program {
                 // PurchaseID is deliberately empty: ordinary purchase, not identified purchase (DE63).
                 // TLB: mainAmount, amounts, additionalData, referenceData, ValidTerminalID,
                 // PurchaseID, ReserveData, ReserveFlag, Amount_Iban, totalAmount.
-                var purchase = factoryType.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                var purchase = contract.GetMethods()
                     .FirstOrDefault(m => m.Name == "PcStarterPurchase" && m.GetParameters().Length == 10);
-                if (purchase == null) throw new MissingMethodException("PcStarterPurchase with the supplied TLB signature was not found.");
+                if (purchase == null) throw new MissingMethodException("IPcPosFactory1.PcStarterPurchase with the supplied TLB signature was not found.");
                 var parameters = purchase.GetParameters();
                 if (parameters[0].ParameterType != typeof(string) || parameters[1].ParameterType != typeof(string) ||
                     parameters[2].ParameterType != typeof(string) || parameters[3].ParameterType != typeof(string) ||
@@ -161,21 +163,30 @@ internal static class Program {
                 return 4;
             }
 
-            var connection = factoryType.GetMethod("ConnectionTest", Type.EmptyTypes);
-            var purchase = factoryType.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            var contract = factoryType.GetInterfaces().FirstOrDefault(i => i.Name == "IPcPosFactory1");
+            var connection = contract == null ? null : contract.GetMethod("ConnectionTest", Type.EmptyTypes);
+            var purchase = contract == null ? null : contract.GetMethods()
                 .FirstOrDefault(m => m.Name == "PcStarterPurchase" && m.GetParameters().Length == 10);
+            var methods = contract == null ? new string[0] : contract.GetMethods()
+                .Where(m => m.Name == "SetLan" || m.Name == "Initialization" || m.Name == "ConnectionTest" || m.Name == "PcStarterPurchase")
+                .Select(m => m.Name + "(" + String.Join(", ", m.GetParameters().Select(p => p.ParameterType.FullName + " " + p.Name)) + ") -> " + m.ReturnType.FullName)
+                .ToArray();
             Write(output, new Dictionary<string, object> {
-                { "status", connection != null && purchase != null ? "ok" : "failed" },
+                { "status", contract != null && connection != null && purchase != null ? "ok" : "failed" },
                 { "sdkVersion", assembly.GetName().Version.ToString() },
                 { "factoryType", factoryType.FullName },
+                { "implementedInterfaces", factoryType.GetInterfaces().Select(i => i.FullName).ToArray() },
+                { "contractFound", contract != null },
+                { "contractMethods", methods },
                 { "connectionTestFound", connection != null },
                 { "connectionTestReturnType", connection == null ? null : connection.ReturnType.FullName },
                 { "pcStarterPurchaseFound", purchase != null },
                 { "pcStarterPurchaseParameters", purchase == null ? 0 : purchase.GetParameters().Length },
+                { "pcStarterPurchaseSignature", purchase == null ? null : methods.FirstOrDefault(m => m.StartsWith("PcStarterPurchase(")) },
                 { "sdkDirectory", baseDir },
-                { "message", "فایل‌ها و امضای متدها بررسی شدند؛ هیچ اتصال یا تراکنش مالی اجرا نشد." }
+                { "message", "رابط رسمی SDK و امضای متدها بررسی شدند؛ هیچ اتصال یا تراکنش مالی اجرا نشد." }
             });
-            return connection != null && purchase != null ? 0 : 5;
+            return contract != null && connection != null && purchase != null ? 0 : 5;
         } catch (Exception ex) {
             Write(output, new Dictionary<string, object> {
                 { "status", "failed" }, { "code", "SDK_INSPECTION_EXCEPTION" },
