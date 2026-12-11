@@ -35,7 +35,8 @@ if ($path === '/data-management/bulk-clear' && $method === 'POST') {
     try {
         $pdo->beginTransaction();
         if($resource==='orders') {
-            $lock=$pdo->query('SELECT id FROM pos_counters WHERE counter_key=\'order_number\' FOR UPDATE'); $lock->fetchColumn();
+            $lock=$pdo->query("SELECT counter_value FROM pos_counters WHERE counter_key='order_number' FOR UPDATE");
+            if($lock->fetchColumn()===false) throw new RuntimeException('Order counter missing');
             $blocked=(int)$pdo->query('SELECT COUNT(*) FROM pos_orders o WHERE EXISTS (SELECT 1 FROM pos_order_effects e WHERE e.order_id=o.id) OR EXISTS (SELECT 1 FROM pos_discount_redemptions d WHERE d.order_id=o.id) OR EXISTS (SELECT 1 FROM pos_terminal_payments t WHERE t.order_id=o.id)')->fetchColumn();
             $orderIds=array_map('intval',$pdo->query('SELECT id FROM pos_orders ORDER BY id FOR UPDATE')->fetchAll(PDO::FETCH_COLUMN));
             $deleted=0; $terminalPaymentsAffected=0; $reversedEffects=0; $archivedDeleted=0;
