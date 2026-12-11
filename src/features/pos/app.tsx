@@ -1076,22 +1076,34 @@ function OrdersScreen({ role }: { role: Role }) {
       {orders.length === 0 ? <Empty text="هنوز سفارشی ثبت نشده" /> : null}
       {orders.length > 0 && filteredOrders.length === 0 ? <Empty text="سفارشی با این وضعیت پیدا نشد." /> : null}
       {filteredOrders.map((o) => (
-        <Card key={o.id}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="font-bold">#{o.number.toLocaleString("fa-IR")} — {o.customerName}</p>
-              <p className="text-sm text-muted">{o.lines.map((l) => `${l.qty} ${l.name}`).join(" · ")}{role !== "kitchen" ? ` — ${money(o.total)}` : ""}</p>
-              <p className="text-xs text-muted">ثبت: {new Date(o.createdAt).toLocaleString("fa-IR",{timeZone:"Asia/Tehran"})} · زمان سپری‌شده: {formatElapsed(clockNow-new Date(o.createdAt).getTime())}</p>
-              <p className="mt-1 text-xs font-semibold text-muted">روش پرداخت: {o.payment === "cash" ? "نقدی" : o.payment === "card" ? "کارتخوان" : "پرداخت آنلاین"}</p>
-              {o.payment === "card" ? <p className={`mt-1 text-xs font-bold ${o.paymentStatus === "paid" ? "text-green-700" : o.paymentStatus === "failed" || o.paymentStatus === "cancelled" ? "text-red-700" : "text-amber-700"}`}>وضعیت پرداخت: {({pending:"در انتظار تأیید کارتخوان",paid:"پرداخت تأیید شد",failed:"پرداخت ناموفق",cancelled:"پرداخت لغو شد"} as Record<string,string>)[o.paymentStatus ?? "pending"] ?? "در انتظار تعیین‌تکلیف"}</p> : null}
-              {(o.status === "new" || o.status === "preparing") && clockNow - new Date(o.createdAt).getTime() >= Math.max(1, settings.orderDelayMinutes ?? 20) * 60000 ? <p className="mt-1 text-xs font-semibold text-warn">هشدار تأخیر سفارش · بیش از {Math.max(1, settings.orderDelayMinutes ?? 20).toLocaleString("fa-IR")} دقیقه</p> : null}
+        <Card key={o.id} className="!p-3 sm:!p-4">
+          <div className="flex min-w-0 flex-col gap-2.5">
+            <div className="flex min-w-0 items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="text-sm font-extrabold">سفارش #{o.number.toLocaleString("fa-IR")}</span>
+                  <span className="text-xs text-muted">{o.customerName}</span>
+                  <span className={`order-status order-status-${o.status}`}>{statusFa(o.status)}</span>
+                </div>
+                <p className="mt-1 line-clamp-1 text-xs text-muted">{o.lines.map((l) => `${l.qty} ${l.name}`).join(" · ")}</p>
+              </div>
+              {role !== "kitchen" ? <div className="shrink-0 text-left">
+                <p className="text-[10px] text-muted">مبلغ سفارش</p>
+                <p className="whitespace-nowrap text-sm font-extrabold tabular-nums">{money(o.total)}</p>
+              </div> : null}
             </div>
-            <span className={`order-status order-status-${o.status}`}>{statusFa(o.status)}</span>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {steps.filter((st) => canMove(o.status, st)).map((st) => <Btn key={st} tone="ghost" onClick={() => jump(o, st)}>{statusFa(st)}</Btn>)}
-            {role === "manager" && o.status === "new" && o.payment === "cash" && /^\d+$/.test(o.id) ? <Btn tone="ghost" onClick={() => beginEdit(o)}>ویرایش سفارش</Btn> : null}
-            <Btn tone="ghost" onClick={() => setFocus(o)}>فیش</Btn>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line/70 pt-2 text-[11px] text-muted">
+              <span>{new Date(o.createdAt).toLocaleTimeString("fa-IR",{timeZone:"Asia/Tehran",hour:"2-digit",minute:"2-digit"})}</span>
+              <span>گذشته: {formatElapsed(clockNow-new Date(o.createdAt).getTime())}</span>
+              <span className="font-semibold text-ink">{o.payment === "cash" ? "نقدی" : o.payment === "card" ? "کارتخوان" : "آنلاین"}</span>
+              {o.payment === "card" ? <span className={`font-bold ${o.paymentStatus === "paid" ? "text-green-700" : o.paymentStatus === "failed" || o.paymentStatus === "cancelled" ? "text-red-700" : "text-amber-700"}`}>{({pending:"در انتظار تأیید",paid:"پرداخت تأیید شد",failed:"ناموفق",cancelled:"لغو شد"} as Record<string,string>)[o.paymentStatus ?? "pending"] ?? "در انتظار تعیین‌تکلیف"}</span> : null}
+              {(o.status === "new" || o.status === "preparing") && clockNow - new Date(o.createdAt).getTime() >= Math.max(1, settings.orderDelayMinutes ?? 20) * 60000 ? <span className="font-semibold text-warn">هشدار تأخیر</span> : null}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {steps.filter((st) => canMove(o.status, st)).map((st) => <Btn key={st} tone="ghost" onClick={() => jump(o, st)}>{statusFa(st)}</Btn>)}
+              {role === "manager" && o.status === "new" && o.payment === "cash" && /^\d+$/.test(o.id) ? <Btn tone="ghost" onClick={() => beginEdit(o)}>ویرایش</Btn> : null}
+              <Btn tone="ghost" onClick={() => setFocus(o)}>فیش</Btn>
+            </div>
           </div>
           {editing?.id === o.id ? (
           <Card className="mt-3 w-full space-y-3 border-leaf/40">
