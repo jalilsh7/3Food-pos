@@ -199,6 +199,41 @@ if (preg_match('#^/terminal-payments/([a-f0-9-]{36})/attach-order$#iD',$path,$m)
 }
 
 
+if ($method==='GET' && $path==='/terminal-payments') {
+    $actor=require_role($pdo,['manager']);
+    $limit=max(1,min(200,(int)($_GET['limit']??100)));
+    $stmt=$pdo->prepare("SELECT p.id,p.terminal_id,p.order_id,p.amount,p.currency,p.status,p.external_transaction_id,p.trace_number,p.retrieval_reference_number,p.response_code,p.response_message,p.requested_at,p.completed_at,t.name AS terminal_name,u.display_name AS operator_name FROM pos_terminal_payments p JOIN pos_payment_terminals t ON t.id=p.terminal_id JOIN app_users u ON u.id=p.created_by ORDER BY p.requested_at DESC LIMIT ".$limit);
+    $stmt->execute();$rows=$stmt->fetchAll();
+    foreach($rows as &$row){$row['amount']=(int)$row['amount'];$row['order_id']=$row['order_id']===null?null:(int)$row['order_id'];}unset($row);
+    json_response(['ok'=>true,'items'=>$rows]);
+}
+if (preg_match('#^/terminal-payments/([a-f0-9-]{36})/reconcile$#iD',$path,$m) && $method==='POST') {
+    $actor=require_role($pdo,['manager']);require_csrf();$body=request_json();
+    $decision=(string)($body['decision']??'');$note=trim((string)($body['note']??''));
+    if(!in_array($decision,['complete','cancel'],true)||$note===''||utf8_length($note)>500)
+        json_response(['ok'=>false,'error'=>'invalid_reconciliation','message'=>'نوع تعیین‌تکلیف و توضیحات الزامی است'],422);
+    try {
+        $pdo->beginTransaction();
+        $lock=$pdo->prepare('SELECT id,status,order_id,amount FROM pos_terminal_payments WHERE id=? FOR UPDATE');
+        $lock->execute([$m[1]]);$payment=$lock->fetch();
+        if(!is_array($payment)){$pdo->rollBack();json_response(['ok'=>false,'error'=>'terminal_payment_not_found','message'=>'تراکنش پیدا نشد'],404);}
+        $allowed=$decision==='complete'?['unknown','expired']:['queued','unknown','expired'];
+        if(!in_array((string)$payment['status'],$allowed,true)){
+            $pdo->rollBack();json_response(['ok'=>false,'error'=>'terminal_payment_not_reconcilable','message'=>'این وضعیت با اقدام دستی قابل تغییر نیست؛ ابتدا نتیجه واقعی کارتخوان را بررسی کنید'],409);
+        }
+        $next=$decision==='complete'?'approved':'cancelled';
+        $code=$decision==='complete'?'MANUAL_APPROVED':'MANUAL_CANCELLED';
+        $update=$pdo->prepare('UPDATE pos_terminal_payments SET status=?,response_code=?,response_message=?,completed_at=UTC_TIMESTAMP() WHERE id=?');
+        $update->execute([$next,$code,substr($note,0,240),$m[1]]);
+        audit($pdo,(int)$actor['id'],'terminal_payment_manually_'.$decision,'terminal_payment',$m[1],['previous_status'=>$payment['status'],'new_status'=>$next,'note'=>$note,'amount'=>(int)$payment['amount'],'order_id'=>$payment['order_id']]);
+        $pdo->commit();
+        json_response(['ok'=>true,'status'=>$next]);
+    } catch(Throwable $e) {
+        if($pdo->inTransaction())$pdo->rollBack();
+        error_log('[PersiaCoder POS] Manual payment reconciliation failed: '.$e->getMessage());
+        json_response(['ok'=>false,'error'=>'terminal_payment_reconciliation_failed','message'=>'تعیین‌تکلیف تراکنش انجام نشد'],500);
+    }
+}
 if ($method==='GET' && $path==='/terminal-payments/pending') {
     $actor=require_role($pdo,['manager','cashier']);
     $stmt=$pdo->prepare("SELECT p.id,p.terminal_id,p.amount,p.currency,p.status,p.requested_at,p.completed_at,t.name AS terminal_name FROM pos_terminal_payments p JOIN pos_payment_terminals t ON t.id=p.terminal_id WHERE p.created_by=? AND (p.status IN ('queued','processing','unknown') OR (p.status='approved' AND p.order_id IS NULL)) ORDER BY p.requested_at DESC LIMIT 10");
