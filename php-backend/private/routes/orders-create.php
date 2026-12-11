@@ -147,7 +147,7 @@ if ($method === 'POST' && $path === '/orders') {
         json_response(['ok' => false, 'error' => 'online_payment_unavailable', 'message' => 'پرداخت آنلاین تا اتصال و تأیید واقعی درگاه فعال نیست؛ از پرداخت نقدی یا کارتخوان استفاده کنید'], 409);
     }
     if (!in_array($payment, ['cash','card'], true) || utf8_length($guestName ?? '') > 160 || strlen($guestPhone ?? '') > 30 ||
-        ($payment === 'card' && !valid_uuid($terminalPaymentId)) || ($payment !== 'card' && $terminalPaymentId !== '')) {
+        ($payment === 'card' && $terminalPaymentId !== '' && !valid_uuid($terminalPaymentId)) || ($payment !== 'card' && $terminalPaymentId !== '')) {
         json_response(['ok' => false, 'error' => 'invalid_order_details', 'message' => 'اطلاعات مشتری یا روش پرداخت معتبر نیست'], 422);
     }
     $discountCode = strtoupper(trim((string)($body['discountCode'] ?? '')));
@@ -260,12 +260,12 @@ if ($method === 'POST' && $path === '/orders') {
         $inventorySettings = is_string($inventorySettingsRaw) ? json_decode($inventorySettingsRaw, true) : [];
         $inventoryMode = in_array(($inventorySettings['inventoryMode'] ?? 'deduct'), ['deduct','manual','sales_only'], true) ? $inventorySettings['inventoryMode'] : 'deduct';
 
-        if($payment==='card'){
+        if($payment==='card' && $terminalPaymentId!==''){
             $terminalPaymentLock=$pdo->prepare("SELECT id FROM pos_terminal_payments WHERE id=? AND created_by=? AND amount=? AND status='approved' AND order_id IS NULL FOR UPDATE");
             $terminalPaymentLock->execute([$terminalPaymentId,(int)$actor['id'],((int)$totals['total'])*10]);
             if(!$terminalPaymentLock->fetchColumn()){
                 $pdo->rollBack();
-                json_response(['ok'=>false,'error'=>'terminal_payment_not_approved','message'=>'برای ثبت پرداخت کارتی، تأیید معتبر کارتخوان با همین مبلغ الزامی است'],409);
+                json_response(['ok'=>false,'error'=>'terminal_payment_not_approved','message'=>'تراکنش کارتخوان با این مبلغ تأیید نشده است'],409);
             }
         }
         // Lock product rows in a stable order and ensure price, recipe and options did not change after quoting.
@@ -407,7 +407,7 @@ if ($method === 'POST' && $path === '/orders') {
         if ($counter === false) throw new RuntimeException('Order counter missing');
         $orderNumber = (int)$counter + 1;
         $pdo->prepare("UPDATE pos_counters SET counter_value = ? WHERE counter_key = 'order_number'")->execute([$orderNumber]);
-        $stmt = $pdo->prepare('INSERT INTO pos_orders (order_number, status, idempotency_key, request_hash, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, points_used, points_earned, discount_code, items, totals, note, created_by) VALUES (?, \'new\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $stmt = $pdo->prepare('INSERT INTO pos_orders (order_number, status, idempotency_key, request_hash, customer_id, customer_name, customer_phone, guest_name, guest_phone, payment_method, payment_status, points_used, points_earned, discount_code, items, totals, note, created_by) VALUES (?, \'new\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $stmt->execute([
             $orderNumber,
             $idempotencyKey,
@@ -418,6 +418,7 @@ if ($method === 'POST' && $path === '/orders') {
             $guestName,
             $guestPhone,
             $payment,
+            $payment === 'card' ? ($terminalPaymentId !== '' ? 'paid' : 'pending') : 'not_required',
             $pointsToSpend,
             $pointsEarned,
             $discountCode !== '' ? $discountCode : null,
@@ -427,8 +428,8 @@ if ($method === 'POST' && $path === '/orders') {
             (int)$actor['id'],
         ]);
         $id = (int)$pdo->lastInsertId();
-        if($payment==='card'){
-            $linkPayment=$pdo->prepare('UPDATE pos_terminal_payments SET order_id=? WHERE id=? AND order_id IS NULL');
+        if($payment==='card' && $terminalPaymentId!==''){
+            $linkPayment=$pdo->prepare("UPDATE pos_terminal_payments SET order_id=? WHERE id=? AND order_id IS NULL AND status='approved'");
             $linkPayment->execute([$id,$terminalPaymentId]);
             if($linkPayment->rowCount()!==1) throw new RuntimeException('Approved terminal payment could not be linked to the order');
         }
@@ -470,5 +471,43 @@ if ($method === 'POST' && $path === '/orders') {
         }
         error_log('[3Food POS] Order creation failed: ' . $e->getMessage());
         json_response(['ok' => false, 'error' => 'order_create_failed', 'message' => 'ثبت سفارش انجام نشد'], 500);
+    }
+}
+
+
+if (preg_match('#^/orders/([0-9]+)/payment-reconcile$#D', $path, $m) && $method === 'POST') {
+    $actor = require_role($pdo, ['manager']);
+    require_csrf();
+    $body = request_json();
+    $decision = (string)($body['decision'] ?? '');
+    $note = trim((string)($body['note'] ?? ''));
+    if (!in_array($decision, ['complete','cancel'], true) || utf8_length($note) < 4 || utf8_length($note) > 500) {
+        json_response(['ok'=>false,'error'=>'invalid_payment_reconciliation','message'=>'اقدام و توضیح معتبر الزامی است'],422);
+    }
+    try {
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare("SELECT id,payment_method,payment_status,created_by FROM pos_orders WHERE id=? AND archived_at IS NULL FOR UPDATE");
+        $stmt->execute([(int)$m[1]]);
+        $order = $stmt->fetch();
+        if (!is_array($order) || $order['payment_method'] !== 'card' || $order['payment_status'] !== 'pending') {
+            $pdo->rollBack();
+            json_response(['ok'=>false,'error'=>'order_payment_not_pending','message'=>'این سفارش پرداخت کارتیِ در انتظار تعیین‌تکلیف ندارد'],409);
+        }
+        $linked = $pdo->prepare('SELECT id FROM pos_terminal_payments WHERE order_id=? LIMIT 1 FOR UPDATE');
+        $linked->execute([(int)$m[1]]);
+        if ($linked->fetchColumn()) {
+            $pdo->rollBack();
+            json_response(['ok'=>false,'error'=>'linked_terminal_payment_exists','message'=>'برای این سفارش تراکنش کارتخوان وجود دارد؛ از همان ردیف تراکنش تعیین‌تکلیف کنید'],409);
+        }
+        $status = $decision === 'complete' ? 'paid' : 'cancelled';
+        $update = $pdo->prepare("UPDATE pos_orders SET payment_status=? WHERE id=? AND payment_status='pending'");
+        $update->execute([$status,(int)$m[1]]);
+        audit($pdo,(int)$actor['id'],'order_payment_manually_reconciled','order',(string)$m[1],['decision'=>$decision,'note'=>$note]);
+        $pdo->commit();
+        json_response(['ok'=>true,'payment_status'=>$status]);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('[3Food POS] Pending order payment reconciliation failed: '.$e->getMessage());
+        json_response(['ok'=>false,'error'=>'payment_reconciliation_failed','message'=>'تعیین‌تکلیف پرداخت سفارش انجام نشد'],500);
     }
 }
