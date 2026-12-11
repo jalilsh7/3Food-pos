@@ -39,7 +39,7 @@ export function DataManagementScreen() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [bulkResource, setBulkResource] = useState<BulkResource>("orders");
-  const [orderCleanupMode, setOrderCleanupMode] = useState<"safe" | "full_preserve_payments" | "full_delete_payments">("safe");
+  const [orderCleanupMode, setOrderCleanupMode] = useState<"safe" | "full_preserve_payments" | "full_delete_payments">("full_preserve_payments");
   const [bulkSummary, setBulkSummary] = useState<BulkSummary[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
 
