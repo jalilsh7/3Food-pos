@@ -112,6 +112,8 @@ export const phpApi = {
   createTerminalPayment:(input:{terminalId:string;amount:number;idempotencyKey:string})=>request<ApiEnvelope<{payment:{id:string;status:TerminalPaymentStatus;amount:number}}>>("/terminal-payments",{method:"POST",csrf:true,body:input}),
   getTerminalPayment:(id:string)=>request<ApiEnvelope<{payment:TerminalPayment}>>(`/terminal-payments/${encodeURIComponent(id)}`),
   listPendingTerminalPayments:()=>request<ApiEnvelope<{items:TerminalPayment[]}>>("/terminal-payments/pending"),
+  listTerminalPayments:()=>request<ApiEnvelope<{items:Array<TerminalPayment & {operator_name?:string}>}>>("/terminal-payments?limit=200"),
+  reconcileTerminalPayment:(id:string,decision:"complete"|"cancel",note:string)=>request<ApiEnvelope<{status:TerminalPaymentStatus}>>(`/terminal-payments/${encodeURIComponent(id)}/reconcile`,{method:"POST",csrf:true,body:{decision,note}}),
   cancelTerminalPayment:(id:string)=>request<ApiEnvelope<{status:TerminalPaymentStatus}>>(`/terminal-payments/${encodeURIComponent(id)}/cancel`,{method:"POST",csrf:true,body:{}}),
   attachTerminalPayment:(id:string,orderId:number)=>request<ApiEnvelope<{order_id:number}>>(`/terminal-payments/${encodeURIComponent(id)}/attach-order`,{method:"POST",csrf:true,body:{orderId}}),
 
