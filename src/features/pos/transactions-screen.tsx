@@ -5,6 +5,7 @@ import { money, type Role } from "@/lib/pos/model";
 import { phpApi, type TerminalPayment } from "@/lib/api/php-client";
 
 type LedgerPayment = TerminalPayment & { operator_name?: string };
+const moneyRial = (amount: number) => money(Math.round(amount / 10));
 const statusLabel: Record<string,string> = {
   queued: "در صف ارسال", processing: "در حال پردازش", approved: "تأییدشده",
   declined: "ردشده", cancelled: "لغوشده", unknown: "نامشخص", expired: "منقضی",
@@ -38,7 +39,7 @@ export function TransactionsScreen({ role }: { role: Role }) {
     const note=(notes[item.id]??"").trim();
     if(note.length<4){window.alert("برای ثبت اقدام مدیریتی، توضیح حداقل چهارحرفی وارد کنید.");return;}
     const action=decision==="complete"?"تکمیل":"لغو";
-    if(!window.confirm(`آیا از ${action} دستی تراکنش ${money(item.amount)} اطمینان دارید؟ این اقدام در سوابق مدیریتی ثبت می‌شود.`))return;
+    if(!window.confirm(`آیا از ${action} دستی تراکنش ${moneyRial(item.amount)} اطمینان دارید؟ این اقدام در سوابق مدیریتی ثبت می‌شود.`))return;
     setWorking(item.id);
     try { await phpApi.reconcileTerminalPayment(item.id,decision,note);setNotes(current=>({...current,[item.id]:""}));await load(); }
     catch(e) { window.alert(e instanceof Error?e.message:"تعیین‌تکلیف انجام نشد"); }
