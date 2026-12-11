@@ -473,3 +473,32 @@ if ($method === 'POST' && $path === '/orders') {
         json_response(['ok' => false, 'error' => 'order_create_failed', 'message' => 'ثبت سفارش انجام نشد'], 500);
     }
 }
+
+
+if (preg_match('#^/orders/([0-9]+)/payment-reconcile$#D',$path,$m) && $method==='POST') {
+    $actor=require_role($pdo,['manager']);require_csrf();$body=request_json();
+    $decision=(string)($body['decision']??'');$note=trim((string)($body['note']??''));
+    if(!in_array($decision,['complete','cancel'],true)||$note===''||utf8_length($note)>500)
+        json_response(['ok'=>false,'error'=>'invalid_payment_reconciliation','message'=>'نوع تعیین‌تکلیف و توضیحات الزامی است'],422);
+    try {
+        $pdo->beginTransaction();
+        $stmt=$pdo->prepare("SELECT id,payment_status,payment_method FROM pos_orders WHERE id=? FOR UPDATE");
+        $stmt->execute([(int)$m[1]]);$order=$stmt->fetch();
+        if(!is_array($order)||$order['payment_method']!=='card'||$order['payment_status']!=='pending'){
+            $pdo->rollBack();json_response(['ok'=>false,'error'=>'order_payment_not_pending','message'=>'این سفارش پرداخت در انتظار ندارد'],409);
+        }
+        $linked=$pdo->prepare('SELECT id FROM pos_terminal_payments WHERE order_id=? LIMIT 1 FOR UPDATE');$linked->execute([(int)$m[1]]);
+        if($linked->fetchColumn()){
+            $pdo->rollBack();json_response(['ok'=>false,'error'=>'order_has_terminal_transaction','message'=>'این سفارش تراکنش کارتخوان دارد؛ از همان تراکنش تعیین‌تکلیف کنید'],409);
+        }
+        $next=$decision==='complete'?'paid':'cancelled';
+        $pdo->prepare('UPDATE pos_orders SET payment_status=? WHERE id=?')->execute([$next,(int)$m[1]]);
+        audit($pdo,(int)$actor['id'],'order_payment_manually_'.$decision,'order',(string)$m[1],['note'=>$note,'previous_status'=>'pending','new_status'=>$next]);
+        $pdo->commit();
+        json_response(['ok'=>true,'payment_status'=>$next]);
+    } catch(Throwable $e) {
+        if($pdo->inTransaction())$pdo->rollBack();
+        error_log('[PersiaCoder POS] Manual order payment reconciliation failed: '.$e->getMessage());
+        json_response(['ok'=>false,'error'=>'order_payment_reconciliation_failed','message'=>'تعیین‌تکلیف پرداخت سفارش انجام نشد'],500);
+    }
+}
