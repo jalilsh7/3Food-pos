@@ -123,6 +123,7 @@ export function GrillApp() {
   const [loading, setLoading] = useState(true);
   const [setupRequired, setSetupRequired] = useState(false);
   const [sessionError, setSessionError] = useState("");
+  const [toastMessage, setToastMessage] = useState("");
   const [dashboardNumbersVisible, setDashboardNumbersVisibleState] = useState(false);
 
   function loadDashboardNumbersVisible(userId: number | string) {
@@ -181,8 +182,10 @@ export function GrillApp() {
     };
     const onToast = (raw: Event) => {
       const detail = (raw as CustomEvent<{title:string;body:string}>).detail;
-      if (detail) setSessionError(detail.title + " — " + detail.body);
-      window.setTimeout(() => setSessionError(current => current === detail.title + " — " + detail.body ? "" : current), 4500);
+      if (!detail) return;
+      const message = detail.title + " — " + detail.body;
+      setToastMessage(message);
+      window.setTimeout(() => setToastMessage(current => current === message ? "" : current), 4500);
     };
     window.addEventListener("3food:alert", onAlert);
     window.addEventListener("3food:toast", onToast);
@@ -311,12 +314,12 @@ export function GrillApp() {
           </button>
         </div>
       </header>
-      <PosWorkspace userId={user.id} allowed={allowed} view={activeView} setView={setActiveView} role={user.role} sessionError={sessionError} dashboardNumbersVisible={dashboardNumbersVisible} setDashboardNumbersVisible={setDashboardNumbersVisible} />
+      <PosWorkspace userId={user.id} allowed={allowed} view={activeView} setView={setActiveView} role={user.role} sessionError={sessionError} toastMessage={toastMessage} dashboardNumbersVisible={dashboardNumbersVisible} setDashboardNumbersVisible={setDashboardNumbersVisible} />
     </div>
   );
 }
 
-function PosWorkspace({ userId, allowed, view, setView, role, sessionError, dashboardNumbersVisible, setDashboardNumbersVisible }: { userId: number | string; allowed: typeof NAV; view: View; setView: (view: View) => void; role: Role; sessionError: string; dashboardNumbersVisible: boolean; setDashboardNumbersVisible: (visible: boolean) => void }) {
+function PosWorkspace({ userId, allowed, view, setView, role, sessionError, toastMessage, dashboardNumbersVisible, setDashboardNumbersVisible }: { userId: number | string; allowed: typeof NAV; view: View; setView: (view: View) => void; role: Role; sessionError: string; toastMessage: string; dashboardNumbersVisible: boolean; setDashboardNumbersVisible: (visible: boolean) => void }) {
   const [woocommerceConnected, setWoocommerceConnected] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   useEffect(() => {
@@ -354,7 +357,8 @@ function PosWorkspace({ userId, allowed, view, setView, role, sessionError, dash
       </nav>
       <main className="pos-main min-w-0">
         {availableAllowed.length === 0 ? <div className="rounded-2xl border border-line bg-surface p-6 text-sm text-muted">برای این حساب هیچ بخشی فعال نشده است. برای دریافت دسترسی با مدیر سیستم تماس بگیرید.</div> : null}
-        {sessionError ? <div role="status" className="mb-3 rounded-xl border border-warn/30 bg-warn/10 p-3 text-sm text-warn">{sessionError} — اطلاعات تازه از سرور دریافت نشده؛ عملیات ثبت تا برقراری ارتباط با MySQL انجام نمی‌شود.</div> : null}
+        {sessionError ? <div role="alert" className="mb-3 rounded-xl border border-warn/30 bg-warn/10 p-3 text-sm text-warn">{sessionError} — اطلاعات تازه از سرور دریافت نشده؛ عملیات ثبت تا برقراری ارتباط با MySQL انجام نمی‌شود.</div> : null}
+        {toastMessage ? <div role="status" className="mb-3 rounded-xl border border-line bg-surface p-3 text-sm text-ink">{toastMessage}</div> : null}
         {current === "dashboard" ? <DashboardScreen numbersVisible={dashboardNumbersVisible} setNumbersVisible={setDashboardNumbersVisible} /> : null}
         {current === "pos" ? <PosScreen role={role} /> : null}
         {current === "orders" ? <OrdersScreen role={role} /> : null}
