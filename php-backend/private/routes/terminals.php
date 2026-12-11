@@ -224,6 +224,7 @@ if (preg_match('#^/terminal-payments/([a-f0-9-]{36})/reconcile$#iD',$path,$m) &&
         $next=$decision==='complete'?'approved':'cancelled';
         $code=$decision==='complete'?'MANUAL_APPROVED':'MANUAL_CANCELLED';
         $update=$pdo->prepare('UPDATE pos_terminal_payments SET status=?,response_code=?,response_message=?,completed_at=UTC_TIMESTAMP() WHERE id=?');
+        if($payment['order_id']!==null){$orderStatus=$next==='approved'?'paid':'cancelled';$pdo->prepare('UPDATE pos_orders SET payment_status=? WHERE id=?')->execute([$orderStatus,(int)$payment['order_id']]);}
         $update->execute([$next,$code,substr($note,0,240),$m[1]]);
         audit($pdo,(int)$actor['id'],'terminal_payment_manually_'.$decision,'terminal_payment',$m[1],['previous_status'=>$payment['status'],'new_status'=>$next,'note'=>$note,'amount'=>(int)$payment['amount'],'order_id'=>$payment['order_id']]);
         $pdo->commit();
@@ -275,7 +276,7 @@ if (preg_match('#^/terminal-agent/payments/([a-f0-9-]{36})/result$#iD',$path,$m)
     $status=(string)($body['status']??'');$amount=filter_var($body['amount']??null,FILTER_VALIDATE_INT);
     if(!in_array($status,['approved','declined','cancelled','unknown'],true)||$amount===false||$amount<1)
         json_response(['ok'=>false,'error'=>'invalid_terminal_result'],422);
-    $stmt=$pdo->prepare('SELECT p.id,p.amount,p.status,t.agent_id FROM pos_terminal_payments p JOIN pos_payment_terminals t ON t.id=p.terminal_id WHERE p.id=? LIMIT 1');
+    $stmt=$pdo->prepare('SELECT p.id,p.amount,p.status,p.order_id,t.agent_id FROM pos_terminal_payments p JOIN pos_payment_terminals t ON t.id=p.terminal_id WHERE p.id=? LIMIT 1');
     $stmt->execute([$m[1]]);$payment=$stmt->fetch();
     if(!is_array($payment)||(string)$payment['agent_id']!==(string)$agent['id']) json_response(['ok'=>false,'error'=>'terminal_payment_not_found'],404);
     if((int)$payment['amount']!==$amount) json_response(['ok'=>false,'error'=>'terminal_amount_mismatch'],409);
@@ -301,6 +302,7 @@ if (preg_match('#^/terminal-agent/payments/([a-f0-9-]{36})/result$#iD',$path,$m)
             json_response(['ok'=>true,'status'=>$status,'replayed'=>true]);
         json_response(['ok'=>false,'error'=>'terminal_payment_already_final','message'=>'وضعیت تراکنش هم‌زمان توسط درخواست دیگری تعیین شده است'],409);
     }
+    if($payment['order_id']!==null){$orderPaymentStatus=$status==='approved'?'paid':($status==='declined'?'failed':($status==='cancelled'?'cancelled':'pending'));$pdo->prepare('UPDATE pos_orders SET payment_status=? WHERE id=?')->execute([$orderPaymentStatus,(int)$payment['order_id']]);}
     audit($pdo,null,'terminal_payment_result','terminal_payment',$m[1],['status'=>$status,'trace_present'=>$trace!=='','rrn_present'=>$rrn!=='']);
     json_response(['ok'=>true,'status'=>$status]);
 }
