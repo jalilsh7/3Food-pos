@@ -337,7 +337,12 @@ try {
     $unverifiedCardBody['payment'] = 'card';
     $unverifiedCardBody['idempotencyKey'] = '11111111-1111-4111-8111-111111111112';
     $unverifiedCard = api('POST', '/api/v1/orders', $unverifiedCardBody, csrf_headers());
-    check($unverifiedCard['status'] === 422, 'API rejects card orders without a terminal payment reference');
+    check($unverifiedCard['status'] === 201 && ($unverifiedCard['json']['order']['paymentStatus'] ?? '') === 'pending',
+        'API creates card order pending asynchronous terminal payment dispatch: ' . json_encode($unverifiedCard['json']));
+    $unverifiedCardOrderId = (string)($unverifiedCard['json']['order']['id'] ?? '');
+    $unverifiedCardCancelled = api('PATCH', '/api/v1/orders/' . rawurlencode($unverifiedCardOrderId) . '/status', ['status' => 'cancelled'], csrf_headers());
+    check($unverifiedCardCancelled['status'] === 200 && ($unverifiedCardCancelled['json']['status'] ?? '') === 'cancelled',
+        'unpaid card order without a queued terminal request can be cancelled');
     $unverifiedOnlineBody = $orderBody;
     $unverifiedOnlineBody['payment'] = 'online';
     $unverifiedOnlineBody['idempotencyKey'] = '11111111-1111-4111-8111-111111111113';
