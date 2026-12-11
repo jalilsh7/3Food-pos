@@ -21,6 +21,7 @@ function dateFa(value?: string) {
 }
 export function TransactionsScreen({ role }: { role: Role }) {
   const [items,setItems] = useState<LedgerPayment[]>([]);
+  const [pendingOrders,setPendingOrders] = useState<Array<{id:string;order_number:number;amount:number;created_at:string;operator_name?:string}>>([]);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [filter,setFilter] = useState("all");
@@ -28,7 +29,7 @@ export function TransactionsScreen({ role }: { role: Role }) {
   const [working,setWorking] = useState<string|null>(null);
   const load = useCallback(async () => {
     setBusy(true);
-    try { const result=await phpApi.listTerminalPayments(); setItems(result.items); setError(""); }
+    try { const result=await phpApi.listTerminalPayments(); setItems(result.items); setPendingOrders(result.pending_orders??[]); setError(""); }
     catch(e) { setError(e instanceof Error?e.message:"دریافت تراکنش‌ها ناموفق بود"); }
     finally { setBusy(false); }
   },[]);
@@ -59,7 +60,8 @@ export function TransactionsScreen({ role }: { role: Role }) {
     <div className="flex flex-wrap gap-2">
       {["all","queued","processing","approved","declined","cancelled","unknown","expired"].map(value=><button key={value} onClick={()=>setFilter(value)} className={`rounded-full border px-3 py-2 text-xs font-semibold ${filter===value?"border-leaf bg-leaf text-white":"border-line bg-surface"}`}>{value==="all"?"همه":statusLabel[value]}</button>)}
     </div>
-    {visible.length===0?<Card><p className="py-6 text-center text-sm text-muted">تراکنشی برای این فیلتر ثبت نشده است.</p></Card>:visible.map(item=><Card key={item.id} className="space-y-3">
+    {pendingOrders.length>0&&filter==="all"?<><h2 className="font-bold">سفارش‌های کارتخوان بدون درخواست ارسال</h2>{pendingOrders.map(order=><Card key={order.id} className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-bold">سفارش #{order.order_number.toLocaleString("fa-IR")} · {money(order.amount)}</p><p className="text-xs text-muted">ثبت‌کننده: {order.operator_name||"—"} · {dateFa(order.created_at)}</p></div><span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">در انتظار پرداخت</span></div>{role==="manager"?<><textarea className="w-full rounded-xl border border-line bg-bg p-3 text-sm" rows={2} value={notes["order:"+order.id]??""} onChange={e=>setNotes(current=>({...current,["order:"+order.id]:e.target.value}))} placeholder="علت و مستند بررسی را بنویسید..." /><div className="flex flex-wrap gap-2"><Btn onClick={async()=>{const note=(notes["order:"+order.id]??"").trim();if(note.length<4){window.alert("توضیح حداقل چهارحرفی الزامی است.");return;}if(!window.confirm("تأیید دستی پرداخت این سفارش؟"))return;setWorking("order:"+order.id);try{await phpApi.reconcilePendingOrderPayment(order.id,"complete",note);await load();}catch(e){window.alert(e instanceof Error?e.message:"تعیین‌تکلیف ناموفق بود");}finally{setWorking(null);}}} disabled={working==="order:"+order.id}><CheckCircle2 size={16}/> تکمیل دستی</Btn><Btn tone="danger" onClick={async()=>{const note=(notes["order:"+order.id]??"").trim();if(note.length<4){window.alert("توضیح حداقل چهارحرفی الزامی است.");return;}if(!window.confirm("لغو دستی وضعیت پرداخت این سفارش؟"))return;setWorking("order:"+order.id);try{await phpApi.reconcilePendingOrderPayment(order.id,"cancel",note);await load();}catch(e){window.alert(e instanceof Error?e.message:"تعیین‌تکلیف ناموفق بود");}finally{setWorking(null);}}} disabled={working==="order:"+order.id}><XCircle size={16}/> لغو دستی</Btn></div></>:null}</Card>)}</>:null}
+    {visible.length===0&&pendingOrders.length===0?<Card><p className="py-6 text-center text-sm text-muted">تراکنشی برای این فیلتر ثبت نشده است.</p></Card>:visible.map(item=><Card key={item.id} className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><p className="font-bold">{item.terminal_name||"کارتخوان"} · {money(item.amount)}</p><p className="mt-1 text-xs text-muted">شناسه: {item.id}</p></div>
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${statusTone[item.status]??"bg-surface"}`}>{statusLabel[item.status]??item.status}</span>
