@@ -585,64 +585,25 @@ function PosScreen({ role }: { role: Role }) {
   }
 
 
-  async function waitForTerminalApproval(amount:number):Promise<string> {
-    if(pendingTerminalPayment.current&&pendingTerminalPayment.current.amount!==amount)
-      throw new Error("یک پرداخت کارتخوان تأییدشده برای مبلغ قبلی در انتظار ثبت سفارش است؛ مبلغ سبد را تغییر ندهید و ابتدا سفارش را تعیین‌تکلیف کنید.");
-    let pending=pendingTerminalPayment.current;
-    if(!pending){
-      const unresolved=(await phpApi.listPendingTerminalPayments()).items;
-      if(unresolved.length>1)throw new Error("چند تراکنش تعیین‌تکلیف‌نشده وجود دارد؛ مدیر باید ابتدا وضعیت آن‌ها را بررسی کند.");
-      if(unresolved.length===1){
-        const previous=unresolved[0];
-        if(previous.amount!==amount)throw new Error("یک تراکنش قبلی با مبلغ متفاوت در انتظار تعیین‌تکلیف است؛ پرداخت جدید مجاز نیست.");
-        if(previous.status==="unknown")throw new Error("نتیجه تراکنش قبلی نامشخص است؛ قبل از پرداخت مجدد، از بانک استعلام کنید.");
-        pending={id:previous.id,amount,terminalId:previous.terminal_id??""};
-        pendingTerminalPayment.current=pending;
-      }else{
-        let request=pendingTerminalRequest.current;
-        if(request&&request.amount!==amount)throw new Error("یک درخواست پرداخت قبلی با مبلغ متفاوت تعیین‌تکلیف نشده است؛ ابتدا همان تراکنش را بررسی کنید.");
-        if(!request){
-          const available=terminalOptions.length?terminalOptions:(await phpApi.listAvailableTerminals()).items;
-          setTerminalOptions(available);
-          const terminal=available.find(t=>t.id===selectedTerminalId)??available.find(t=>t.is_default||t.isDefault)??available[0];
-          if(!terminal)throw new Error("کارتخوان آنلاین و دارای درایور تأییدشده پیدا نشد؛ تنظیمات کارتخوان را بررسی کنید.");
-          request={key:crypto.randomUUID(),amount,terminalId:terminal.id};
-          pendingTerminalRequest.current=request;
-        }
-        // A retry must keep the original terminal even if its agent is now offline
-        // or the operator changed the selected terminal after a lost response.
-        let created;
-        try {
-          created=await phpApi.createTerminalPayment({terminalId:request.terminalId,amount,idempotencyKey:request.key});
-        } catch(error) {
-          // A definite client rejection means no queue row was committed. Keep
-          // the key only for ambiguous/network failures or an idempotency clash.
-          if(error instanceof PhpApiError && error.status>=400 && error.status<500 && error.code!=="terminal_payment_idempotency_conflict") {
-            pendingTerminalRequest.current=null;
-          }
-          throw error;
-        }
-        pending={id:created.payment.id,amount,terminalId:request.terminalId};pendingTerminalPayment.current=pending;
-      }
+  async function waitForTerminalApproval(amount:number):Promise<string|null> {
+    // Checkout never waits for a terminal response. The queued payment is linked
+    // to the order immediately; terminal status is reconciled in the ledger screen.
+    const unresolved=(await phpApi.listPendingTerminalPayments()).items;
+    if(unresolved.length>0) return null;
+    const available=terminalOptions.length?terminalOptions:(await phpApi.listAvailableTerminals()).items;
+    setTerminalOptions(available);
+    const terminal=available.find(t=>t.id===selectedTerminalId)??available.find(t=>t.is_default||t.isDefault)??available[0];
+    if(!terminal) throw new Error("کارتخوان آنلاین و دارای درایور تأییدشده پیدا نشد؛ سفارش می‌تواند ثبت شود اما پرداخت آن باید بعداً تعیین‌تکلیف شود.");
+    const key=crypto.randomUUID();
+    try {
+      const created=await phpApi.createTerminalPayment({terminalId:terminal.id,amount,idempotencyKey:key});
+      return created.payment.id;
+    } catch(error) {
+      // A card terminal outage must not hold up the sales screen. The order is
+      // still saved as awaiting payment; the manager can resolve it in the ledger.
+      if(error instanceof PhpApiError && error.status>=400 && error.status<500) return null;
+      throw error;
     }
-    for(let attempt=0;attempt<60;attempt++){
-      const result=await phpApi.getTerminalPayment(pending.id);
-      const status=result.payment.status;
-      if(status==="approved")return pending.id;
-      if(status==="declined"){
-        pendingTerminalPayment.current=null;
-        pendingTerminalRequest.current=null;
-        throw new Error("بانک تراکنش را رد کرد. مبلغی به‌عنوان پرداخت موفق ثبت نشد؛ اکنون می‌توانید پرداخت جدیدی انجام دهید.");
-      }
-      if(status==="cancelled"){
-        pendingTerminalPayment.current=null;
-        pendingTerminalRequest.current=null;
-        throw new Error("تراکنش کارتخوان لغو شد؛ اکنون می‌توانید پرداخت جدیدی انجام دهید.");
-      }
-      if(status==="unknown"||status==="expired")throw new Error("نتیجه تراکنش قطعی نیست. قبل از تلاش مجدد، وضعیت را از کارتخوان یا بانک استعلام کنید.");
-      await new Promise<void>(resolve=>window.setTimeout(resolve,1500));
-    }
-    throw new Error("پاسخ کارتخوان در زمان مقرر نرسید. وضعیت تراکنش را بررسی کنید و پرداخت جدیدی ایجاد نکنید.");
   }
 
   async function checkout() {
