@@ -1,72 +1,195 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text;
+using System.Web.Script.Serialization;
 
 internal static class Program {
-    private static string driversDirectory = AppDomain.CurrentDomain.BaseDirectory;
+    private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
 
     private static int Main(string[] args) {
-        Console.WriteLine("SSP1126_INSPECT_BUILD=2026-12-08-r2");
-        Console.WriteLine("BRIDGE_BASE_DIRECTORY: " + driversDirectory);
-        if (args.Length != 1 || !String.Equals(args[0], "inspect", StringComparison.OrdinalIgnoreCase)) {
-            Console.WriteLine("این ابزار فعلاً فقط برای بررسی غیرمالی SDK است.");
-            Console.WriteLine("Usage: Ssp1126Bridge.exe inspect");
-            Console.WriteLine("هیچ فرمان خرید یا تراکنش بانکی اجرا نمی‌شود.");
-            return 2;
-        }
-
-        var sdkPath = Path.Combine(driversDirectory, "SSP1126.PcPos.dll");
-        if (!File.Exists(sdkPath)) {
-            Console.Error.WriteLine("SSP1126.PcPos.dll در همین پوشه پیدا نشد.");
-            return 3;
-        }
-
-        AppDomain.CurrentDomain.AssemblyResolve += ResolveDependency;
+        var output = Console.Out;
+        Console.SetOut(TextWriter.Null);
         try {
-            var sdk = Assembly.LoadFrom(sdkPath);
-            Console.WriteLine("ASSEMBLY: " + sdk.FullName);
-            Type[] types;
-            try { types = sdk.GetExportedTypes(); }
-            catch (ReflectionTypeLoadException ex) {
-                types = ex.Types.Where(t => t != null && t.IsPublic).ToArray();
-                foreach (var loaderError in ex.LoaderExceptions.Where(e => e != null))
-                    Console.WriteLine("LOAD_WARNING: " + Safe(loaderError.Message));
+            if (args.Length != 1 || !String.Equals(args[0], "pay", StringComparison.OrdinalIgnoreCase)) {
+                Write(output, Unknown("INVALID_COMMAND", "فرمان پل SDK معتبر نیست."));
+                return 2;
+            }
+            var input = Json.Deserialize<Dictionary<string, object>>(Console.In.ReadToEnd());
+            var host = ReadString(input, "host");
+            var amountRial = ReadInt64(input, "amountRial");
+            var timeoutMs = ReadInt32(input, "timeoutMs", 120000);
+            if (!IsPrivateIPv4(host) || amountRial < 1000 || timeoutMs < 1000 || timeoutMs > 180000) {
+                Write(output, Unknown("INVALID_INPUT", "IP خصوصی، مبلغ ریالی یا مهلت اجرای SDK معتبر نیست."));
+                return 2;
             }
 
-            foreach (var type in types.Where(t =>
-                t.FullName.IndexOf("PcPosFactory", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                t.FullName.IndexOf("PosResult", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                t.FullName.EndsWith(".IPcPos", StringComparison.OrdinalIgnoreCase))) {
-                Console.WriteLine();
-                Console.WriteLine("TYPE: " + type.FullName + " [" + (type.IsInterface ? "interface" : "class") + "]");
-                foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
-                    .OrderBy(m => m.Name)) {
-                    var parameters = String.Join(", ", method.GetParameters().Select(p =>
-                        (p.ParameterType.IsByRef ? p.ParameterType.GetElementType().FullName + "&" : p.ParameterType.FullName)
-                        + " " + p.Name + (p.IsOptional ? " [optional]" : "")));
-                    Console.WriteLine("METHOD: " + method.ReturnType.FullName + " " + method.Name + "(" + parameters + ")");
-                }
-                foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
-                    .OrderBy(p => p.Name))
-                    Console.WriteLine("PROPERTY: " + property.PropertyType.FullName + " " + property.Name);
+            var sdkPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "SSP1126.PcPos.dll");
+            if (!File.Exists(sdkPath) || !File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Sep.Logger.dll"))) {
+                Write(output, Unknown("SDK_DEPENDENCY_MISSING", "فایل‌های رسمی SDK در پوشه drivers پیدا نشدند."));
+                return 3;
             }
-            Console.WriteLine();
-            Console.WriteLine("INSPECTION_ONLY: no terminal connection and no payment command was sent.");
-            return 0;
+            AppDomain.CurrentDomain.AssemblyResolve += ResolveDependency;
+            var assembly = Assembly.LoadFrom(sdkPath);
+            var factoryType = assembly.GetType("SSP1126.PcPos.BaseClasses.PcPosFactory", true);
+            var factory = Activator.CreateInstance(factoryType);
+            if (factory == null) throw new InvalidOperationException("PcPosFactory could not be created.");
+
+            try {
+                var setLan = factoryType.GetMethod("SetLan", new[] { typeof(string) });
+                if (setLan == null || !(bool)setLan.Invoke(factory, new object[] { host }))
+                    throw new InvalidOperationException("SDK SetLan rejected the terminal IP.");
+
+                var languageType = assembly.GetType("SSP1126.PcPos.Infrastructure.ResponseLanguage", true);
+                var asyncType = assembly.GetType("SSP1126.PcPos.Infrastructure.AsyncType", true);
+                var language = Enum.Parse(languageType, "Persian", true);
+                var sync = Enum.Parse(asyncType, "Sync", true);
+
+                // Supplied TLB contract: Initialization(ResponseLanguage, Int32, AsyncType).
+                var initialize = factoryType.GetMethod("Initialization", new[] { languageType, typeof(int), asyncType });
+                if (initialize == null) throw new MissingMethodException("IPcPosFactory1.Initialization(language, timeout, asyncType) was not found.");
+                initialize.Invoke(factory, new object[] { language, timeoutMs, sync });
+
+                // Only proceed to a financial request after SDK ConnectionTest returns code 00.
+                var connectionTest = factoryType.GetMethod("ConnectionTest", Type.EmptyTypes);
+                if (connectionTest == null) throw new MissingMethodException("IPcPosFactory1.ConnectionTest() was not found.");
+                var connectionResult = connectionTest.Invoke(factory, null);
+                var connectionCode = ReadProperty(connectionResult, "ResponseCode");
+                var connectionMessage = FirstNonEmpty(ReadProperty(connectionResult, "ResponseDescriptionFromPos"),
+                                                       ReadProperty(connectionResult, "ResponseDescription"));
+                if (NormalizeCode(connectionCode) != "00") {
+                    Write(output, Unknown(connectionCode ?? "SSP1126_CONNECTION_NOT_CONFIRMED",
+                        connectionMessage ?? "SDK نتوانست اتصال کارت‌خوان را تأیید کند؛ فرمان خرید ارسال نشد."));
+                    return 0;
+                }
+
+                // PC-started purchase: cashier knows the amount before card presentation.
+                // PurchaseID is deliberately empty: ordinary purchase, not identified purchase (DE63).
+                // TLB: mainAmount, amounts, additionalData, referenceData, ValidTerminalID,
+                // PurchaseID, ReserveData, ReserveFlag, Amount_Iban, totalAmount.
+                var purchase = factoryType.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                    .FirstOrDefault(m => m.Name == "PcStarterPurchase" && m.GetParameters().Length == 10);
+                if (purchase == null) throw new MissingMethodException("PcStarterPurchase with the supplied TLB signature was not found.");
+                var parameters = purchase.GetParameters();
+                if (parameters[0].ParameterType != typeof(string) || parameters[1].ParameterType != typeof(string) ||
+                    parameters[2].ParameterType != typeof(string) || parameters[3].ParameterType != typeof(string) ||
+                    parameters[9].ParameterType != typeof(long))
+                    throw new InvalidOperationException("PcStarterPurchase parameter types do not match the supplied TLB.");
+
+                var result = purchase.Invoke(factory, new object[] {
+                    amountRial.ToString(CultureInfo.InvariantCulture), "", "", "",
+                    "", "", "", -1, "", -1L
+                });
+                if (result == null) {
+                    Write(output, Unknown("SSP1126_EMPTY_PURCHASE_RESULT", "SDK نتیجه خرید را برنگرداند؛ وضعیت تراکنش نامشخص است."));
+                    return 0;
+                }
+
+                var responseCode = ReadProperty(result, "ResponseCode");
+                var message = FirstNonEmpty(ReadProperty(result, "ResponseDescriptionFromPos"),
+                                             ReadProperty(result, "ResponseDescription"));
+                var rrn = ReadProperty(result, "RRN");
+                var trace = ReadProperty(result, "TraceNumber");
+                var paidAmount = ParseAmount(ReadProperty(result, "PaidAmount"));
+                var code = NormalizeCode(responseCode);
+
+                if (code == "00") {
+                    if (paidAmount != amountRial || (String.IsNullOrWhiteSpace(rrn) && String.IsNullOrWhiteSpace(trace))) {
+                        Write(output, Unknown("SSP1126_APPROVAL_AMOUNT_MISMATCH",
+                            "کد پاسخ موفق است اما مبلغ پرداخت‌شده یا شناسه پیگیری با فاکتور تطبیق ندارد."));
+                        return 0;
+                    }
+                    Write(output, new Dictionary<string, object> {
+                        { "status", "approved" }, { "confirmedAmountRial", paidAmount },
+                        { "responseCode", code }, { "responseMessage", message ?? "Successful Transaction" },
+                        { "rrn", rrn }, { "traceNumber", trace }
+                    });
+                    return 0;
+                }
+                if (String.IsNullOrWhiteSpace(code)) {
+                    Write(output, Unknown("SSP1126_NO_FINAL_RESPONSE_CODE", message ?? "کد پاسخ نهایی از کارت‌خوان دریافت نشد."));
+                    return 0;
+                }
+                var status = code == "98" ? "cancelled" : "declined";
+                Write(output, new Dictionary<string, object> {
+                    { "status", status }, { "responseCode", code },
+                    { "responseMessage", message ?? (status == "cancelled" ? "Operation cancelled by user" : "Transaction declined") },
+                    { "rrn", rrn }, { "traceNumber", trace }
+                });
+                return 0;
+            } finally {
+                var disposable = factory as IDisposable;
+                if (disposable != null) disposable.Dispose();
+            }
         } catch (Exception ex) {
-            Console.Error.WriteLine("SDK_INSPECTION_FAILED: " + Safe(ex.ToString()));
-            return 4;
+            Write(output, Unknown("SSP1126_SDK_EXCEPTION", Safe(ex.GetBaseException().Message)));
+            return 0;
         }
     }
 
     private static Assembly ResolveDependency(object sender, ResolveEventArgs args) {
-        var name = new AssemblyName(args.Name).Name + ".dll";
-        var path = Path.Combine(driversDirectory, name);
+        var file = new AssemblyName(args.Name).Name + ".dll";
+        var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, file);
         return File.Exists(path) ? Assembly.LoadFrom(path) : null;
     }
-
-    private static string Safe(string value) {
-        return String.Join(" ", (value ?? "").Split(new[] { '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries)).Trim();
+    private static string ReadString(Dictionary<string, object> input, string key) {
+        object value;
+        return input != null && input.TryGetValue(key, out value) ? Convert.ToString(value, CultureInfo.InvariantCulture) : null;
+    }
+    private static long ReadInt64(Dictionary<string, object> input, string key) {
+        object value;
+        return input != null && input.TryGetValue(key, out value) ? Convert.ToInt64(value, CultureInfo.InvariantCulture) : 0L;
+    }
+    private static int ReadInt32(Dictionary<string, object> input, string key, int fallback) {
+        object value;
+        return input != null && input.TryGetValue(key, out value) ? Convert.ToInt32(value, CultureInfo.InvariantCulture) : fallback;
+    }
+    private static string ReadProperty(object instance, string name) {
+        if (instance == null) return null;
+        var property = instance.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
+        if (property == null) {
+            var contract = instance.GetType().GetInterfaces().SelectMany(i => i.GetProperties())
+                .FirstOrDefault(p => p.Name == name);
+            if (contract != null) property = instance.GetType().GetProperty(contract.Name);
+        }
+        var value = property == null ? null : property.GetValue(instance, null);
+        return value == null ? null : Convert.ToString(value, CultureInfo.InvariantCulture);
+    }
+    private static string FirstNonEmpty(params string[] values) =>
+        values.FirstOrDefault(v => !String.IsNullOrWhiteSpace(v));
+    private static string NormalizeCode(string value) {
+        if (String.IsNullOrWhiteSpace(value)) return null;
+        var code = new string(value.Where(Char.IsDigit).ToArray());
+        return code.Length == 1 ? "0" + code : code;
+    }
+    private static long? ParseAmount(string value) {
+        if (String.IsNullOrWhiteSpace(value)) return null;
+        var normalized = value.Trim().Replace(",", "").Replace("٬", "").Replace("٫", "")
+            .Replace('۰','0').Replace('۱','1').Replace('۲','2').Replace('۳','3').Replace('۴','4')
+            .Replace('۵','5').Replace('۶','6').Replace('۷','7').Replace('۸','8').Replace('۹','9')
+            .Replace('٠','0').Replace('١','1').Replace('٢','2').Replace('٣','3').Replace('٤','4')
+            .Replace('٥','5').Replace('٦','6').Replace('٧','7').Replace('٨','8').Replace('٩','9');
+        var digits = new string(normalized.Where(Char.IsDigit).ToArray());
+        long parsed;
+        return Int64.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out parsed) ? (long?)parsed : null;
+    }
+    private static bool IsPrivateIPv4(string host) {
+        System.Net.IPAddress address;
+        if (!System.Net.IPAddress.TryParse(host, out address) ||
+            address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) return false;
+        var b = address.GetAddressBytes();
+        return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
+               (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254);
+    }
+    private static Dictionary<string, object> Unknown(string code, string message) =>
+        new Dictionary<string, object> { { "status", "unknown" }, { "responseCode", code }, { "responseMessage", message } };
+    private static string Safe(string value) =>
+        String.Join(" ", (value ?? "").Split(new[] { '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries)).Trim();
+    private static void Write(TextWriter output, object value) {
+        output.WriteLine(Json.Serialize(value));
+        output.Flush();
     }
 }

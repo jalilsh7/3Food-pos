@@ -42,7 +42,7 @@ jobs:
             "settings": "PersiaCoder.TerminalAgent.Settings.exe",
             "sdkBridge": "drivers/Ssp1126Bridge.exe",
             "vendorSdkIncluded": false,
-            "vendorSdkNote": "Place vendor-provided x86 SDK files in the drivers folder from a trusted distribution. Payment remains disabled until verified."
+            "vendorSdkNote": "Place the official x86 SSP1126.PcPos.dll and Sep.Logger.dll in drivers. The integration build is included; physical-terminal verification is still required."
           }
           '@
           Set-Content -Path artifacts/PersiaCoder-Terminal-Agent/package-manifest.json -Value $manifest -Encoding utf8
