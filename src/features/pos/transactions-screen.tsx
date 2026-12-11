@@ -14,7 +14,7 @@ const statusTone: Record<string,string> = {
   approved: "text-green-700 bg-green-50", declined: "text-red-700 bg-red-50",
   cancelled: "text-muted bg-surface", unknown: "text-red-700 bg-red-50", expired: "text-muted bg-surface",
 };
-function dateFa(value?: string) {
+function dateFa(value?: string | null) {
   if (!value) return "—";
   const date = new Date(value.includes("Z") ? value : value.replace(" ", "T") + "Z");
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("fa-IR",{dateStyle:"short",timeStyle:"short"}).format(date);
