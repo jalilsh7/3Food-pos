@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - feature/terminal-agent-rebuild
     paths:
       - "src/**"
       - "php-backend/**"
