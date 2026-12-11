@@ -275,6 +275,7 @@ internal static class Program {
                 { "pcStarterPurchaseFound", purchase != null },
                 { "pcStarterPurchaseParameters", purchase == null ? 0 : purchase.GetParameters().Length },
                 { "pcStarterPurchaseSignature", purchase == null ? null : DescribeMethod(purchase) },
+                { "purchaseParameterMetadata", purchase == null ? new string[0] : DescribeParameters(purchase) },
                 { "purchaseReturnType", resultType == null ? null : resultType.FullName },
                 { "purchaseReturnInterfaces", resultInterfaces.Select(i => i.FullName).ToArray() },
                 { "purchaseResultProperties", resultProperties },
@@ -295,6 +296,21 @@ internal static class Program {
         }
     }
 
+    private static string[] DescribeParameters(MethodInfo method) {
+        return method.GetParameters().Select(p => {
+            var defaultValue = "(none)";
+            if (p.HasDefaultValue) {
+                var value = p.DefaultValue;
+                defaultValue = value == null ? "null" :
+                    value == Missing.Value ? "(Missing)" :
+                    value == DBNull.Value ? "(DBNull)" :
+                    Convert.ToString(value, CultureInfo.InvariantCulture);
+            }
+            return p.Position + ":" + p.Name + " | " + p.ParameterType.FullName +
+                " | optional=" + p.IsOptional + " | hasDefault=" + p.HasDefaultValue +
+                " | default=" + defaultValue;
+        }).ToArray();
+    }
     private static string[] DescribeProperties(Type type) {
         return type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static)
             .Select(p => p.Name + " : " + p.PropertyType.FullName +
