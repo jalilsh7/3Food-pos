@@ -109,8 +109,8 @@ internal static class Program {
                 var purchaseClock = Stopwatch.StartNew();
                 try {
                     result = purchase.Invoke(factory, new object[] {
-                        amountRial.ToString(CultureInfo.InvariantCulture), "", "", "",
-                        "", "", "", -1, "", -1L
+                        amountRial.ToString(CultureInfo.InvariantCulture),
+                        null, null, null, null, null, null, -1, null, -1L
                     });
                     purchaseClock.Stop();
                     Report("PURCHASE_RETURNED", "فراخوانی متد برگشت؛ مدت=" +
