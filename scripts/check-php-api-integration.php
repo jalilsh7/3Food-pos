@@ -453,7 +453,7 @@ try {
     $cancel = api('PATCH', '/api/v1/orders/' . rawurlencode($orderId) . '/status', ['status' => 'cancelled'], csrf_headers());
     check($cancel['status'] === 200 && ($cancel['json']['status'] ?? '') === 'cancelled', 'cancel order');
     $cancelAgain = api('PATCH', '/api/v1/orders/' . rawurlencode($orderId) . '/status', ['status' => 'cancelled'], csrf_headers());
-    check($cancelAgain['status'] === 409, 'duplicate cancellation rejected');
+    check($cancelAgain['status'] === 200 && ($cancelAgain['json']['unchanged'] ?? false) === true, 'duplicate cancellation is idempotent and does not reverse effects twice');
     $stockAfterCancel = $getPayload($pdo, 'ingredients', 'ci-ingredient');
     $customerAfterCancel = $getPayload($pdo, 'customers', 'ci-customer');
     check((float)($stockAfterCancel['stock'] ?? -1) === 10.0, 'stock restored on cancellation');
