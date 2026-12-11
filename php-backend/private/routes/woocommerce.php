@@ -51,9 +51,10 @@ if ($path === '/woocommerce/sync-settings' && $method === 'GET') {
     $raw=$pdo->query("SELECT payload FROM pos_records WHERE resource='system_meta' AND id='woocommerce_sync_settings' LIMIT 1")->fetchColumn();
     $settings=is_string($raw)?json_decode($raw,true):[];
     if(!is_array($settings))$settings=[];
+    $priceSource=(string)($settings['priceSource']??'pos');
     json_response(['ok'=>true,'settings'=>[
         'direction'=>in_array(($settings['direction']??'both'),['woo_to_pos','pos_to_woo','both'],true)?$settings['direction']:'both',
-        'priceSource'=>in_array(($settings['priceSource']??'pos'),['pos','woocommerce'],true)?$settings['priceSource']:'pos',
+        'priceSource'=>in_array($priceSource,['pos','woocommerce'],true)?$priceSource:'pos',
         'autoEnabled'=>(bool)($settings['autoEnabled']??false),
         'intervalMinutes'=>max(15,min(1440,(int)($settings['intervalMinutes']??60))),
         'syncFields'=>array_values(array_intersect((array)($settings['syncFields']??['name','price']),['name','price','sku','description','image','categories']))
