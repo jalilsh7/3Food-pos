@@ -102,6 +102,12 @@ export function GrillApp() {
   const [loading, setLoading] = useState(true);
   const [setupRequired, setSetupRequired] = useState(false);
   const [sessionError, setSessionError] = useState("");
+  // Ignore a bootstrap failure that began before a successful order was committed.
+  const sessionErrorEpoch = useRef(0);
+  function clearSessionError() {
+    sessionErrorEpoch.current += 1;
+    setSessionError("");
+  }
 
   useEffect(() => {
     let active = true;
@@ -132,6 +138,7 @@ export function GrillApp() {
     const refresh = async (showError = false) => {
       if (!active || inFlight || document.visibilityState === "hidden") return;
       inFlight = true;
+      const errorEpoch = sessionErrorEpoch.current;
       try {
         const result = await phpApi.bootstrap<ServerBootstrap>();
         if (active) {
@@ -149,8 +156,8 @@ export function GrillApp() {
         }
         // A temporary network failure must not log the user out or replace
         // the last known good state. The next poll/focus event retries.
-        if (active && showError) {
-          setSessionError(error instanceof Error ? error.message : "دریافت داده‌های MySQL انجام نشد");
+        if (active && showError && errorEpoch === sessionErrorEpoch.current) {
+          setSessionError(error instanceof Error ? error.message : "دریافت اطلاعات از سرور انجام نشد");
         }
       } finally {
         inFlight = false;
@@ -211,7 +218,7 @@ export function GrillApp() {
           </button>
         </div>
       </header>
-      <PosWorkspace allowed={allowed} initialView={viewFallback?.id ?? "orders"} role={user.role} sessionError={sessionError} clearSessionError={() => setSessionError("")} />
+      <PosWorkspace allowed={allowed} initialView={viewFallback?.id ?? "orders"} role={user.role} sessionError={sessionError} clearSessionError={clearSessionError} />
     </div>
   );
 }
