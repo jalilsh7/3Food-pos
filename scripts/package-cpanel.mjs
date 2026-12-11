@@ -262,6 +262,8 @@ const packagedFiles = [
   "database/migrations/008-global-appearance-settings.sql",
   "database/migrations/009-payment-terminal-foundation.sql",
   "database/migrations/010-order-dispatched-status.sql",
+  "database/migrations/014-data-archive-management.sql",
+  "database/migrations/016-order-payment-status.sql",
   "DEPLOYMENT-FA.md",
   "COPYRIGHT.md",
 ];
