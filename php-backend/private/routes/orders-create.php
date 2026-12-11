@@ -258,7 +258,11 @@ if ($method === 'POST' && $path === '/orders') {
         $inventorySettingsStmt->execute();
         $inventorySettingsRaw = $inventorySettingsStmt->fetchColumn();
         $inventorySettings = is_string($inventorySettingsRaw) ? json_decode($inventorySettingsRaw, true) : [];
-        $inventoryMode = in_array(($inventorySettings['inventoryMode'] ?? 'deduct'), ['deduct','manual','sales_only'], true) ? $inventorySettings['inventoryMode'] : 'deduct';
+        if (!is_array($inventorySettings)) $inventorySettings = [];
+        $inventoryModeCandidate = (string)($inventorySettings['inventoryMode'] ?? 'deduct');
+        $inventoryMode = in_array($inventoryModeCandidate, ['deduct','manual','sales_only'], true)
+            ? $inventoryModeCandidate
+            : 'deduct';
 
         if($payment==='card' && $terminalPaymentId!==''){
             $terminalPaymentLock=$pdo->prepare("SELECT id FROM pos_terminal_payments WHERE id=? AND created_by=? AND amount=? AND status IN ('queued','processing','unknown','approved') AND order_id IS NULL FOR UPDATE");
@@ -327,7 +331,10 @@ if ($method === 'POST' && $path === '/orders') {
             $discountUpdate->execute([json_encode($lockedDiscount, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), (int)$actor['id'], $discountRecordId]);
         }
 
-        $shortagePolicy = in_array(($inventorySettings['stockPolicy'] ?? 'warn_and_allow'), ['block','warn_and_allow','allow_negative'], true) ? $inventorySettings['stockPolicy'] : 'warn_and_allow';
+        $shortagePolicyCandidate = (string)($inventorySettings['stockPolicy'] ?? 'warn_and_allow');
+        $shortagePolicy = in_array($shortagePolicyCandidate, ['block','warn_and_allow','allow_negative'], true)
+            ? $shortagePolicyCandidate
+            : 'warn_and_allow';
 
         $ingredientStockResult = apply_ingredient_stock_effects(
             $pdo,
