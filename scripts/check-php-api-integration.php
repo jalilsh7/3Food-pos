@@ -259,7 +259,12 @@ try {
         'buttonRadius' => 10, 'logoUrl' => 'https://old.example/logo.png',
     ];
     $appearanceSaved = api('POST', '/api/v1/appearance', ['settings' => $appearanceSettings], csrf_headers());
-    check($appearanceSaved['status'] === 200 && ($appearanceSaved['json']['settings']['primary'] ?? '') === '#ABCDEF' && ($appearanceSaved['json']['settings']['fontUrl'] ?? 'not-null') === null && ($appearanceSaved['json']['settings']['fontName'] ?? 'not-null') === null && ($appearanceSaved['json']['settings']['logoUrl'] ?? 'not-null') === null, 'manager can save theme despite stale legacy font and logo URLs; B Yekan remains the default');
+    $appearanceSavedSettings = $appearanceSaved['json']['settings'] ?? [];
+    check($appearanceSaved['status'] === 200 && ($appearanceSavedSettings['primary'] ?? '') === '#abcdef' &&
+        array_key_exists('fontUrl', $appearanceSavedSettings) && $appearanceSavedSettings['fontUrl'] === null &&
+        array_key_exists('fontName', $appearanceSavedSettings) && $appearanceSavedSettings['fontName'] === null &&
+        array_key_exists('logoUrl', $appearanceSavedSettings) && $appearanceSavedSettings['logoUrl'] === null,
+        'manager can save theme while stale font/logo URLs are normalized to explicit null; response=' . json_encode($appearanceSaved, JSON_UNESCAPED_UNICODE));
     $appearanceFetched = api('GET', '/api/v1/appearance');
     check(($appearanceFetched['json']['settings']['mode'] ?? '') === 'dark' && ($appearanceFetched['json']['settings']['fontSize'] ?? 0) === 17, 'global appearance persists for public reads');
     $invalidLogo = api('POST', '/api/v1/appearance/logo', ['image' => base64_encode('not-an-image')], csrf_headers());
