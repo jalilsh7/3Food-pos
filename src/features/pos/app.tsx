@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ChefHat, ClipboardList, LayoutDashboard, MessageSquare,
-  Settings as SettingsIcon, ShoppingBag, Users, UtensilsCrossed, Warehouse, LogOut, MoreHorizontal,
+  Settings as SettingsIcon, ShoppingBag, Users, UtensilsCrossed, Warehouse, LogOut, MoreHorizontal, CreditCard,
 } from "lucide-react";
 import { Btn, Card, Empty, Field, PageHeading, inputCls } from "./bits";
 import { ReceiptView } from "./receipt";
@@ -26,6 +26,7 @@ import { ReportsScreen } from "./reports-screen";
 import { DashboardScreen } from "./dashboard-screen";
 import { SettingsScreen } from "./settings-screen";
 import { WooCommerceReportsScreen } from "./woocommerce-reports-screen";
+import { TransactionsScreen } from "./transactions-screen";
 import { hydratePosFromServer, resetPosForRole, type ExpenseCategory, type ServerBootstrap } from "./pos-data";
 import { readPosAlertPreferences, playPosAlert, emitPosAlert, showPosNotification, type PosAlertEvent } from "@/lib/pos/alerts";
 
@@ -91,7 +92,7 @@ async function deleteCentralRecord(resource: string, id: string, commit: () => v
 
 const INITIAL_RENDER_TIME = Date.now();
 
-type View = "dashboard" | "pos" | "orders" | "menu" | "stock" | "customers" | "reports" | "site-reports" | "expenses" | "sms" | "users" | "settings";
+type View = "dashboard" | "pos" | "orders" | "menu" | "stock" | "customers" | "reports" | "site-reports" | "expenses" | "sms" | "users" | "settings" | "transactions";
 
 const NAV: { id: View; label: string; icon: typeof ShoppingBag; roles: Role[] }[] = [
   { id: "dashboard", label: "داشبورد مدیریت", icon: LayoutDashboard, roles: ["manager"] },
@@ -107,6 +108,7 @@ const NAV: { id: View; label: string; icon: typeof ShoppingBag; roles: Role[] }[
   { id: "sms", label: "پیامک", icon: MessageSquare, roles: ["manager"] },
   { id: "users", label: "کاربران", icon: Users, roles: ["manager"] },
   { id: "settings", label: "تنظیمات", icon: SettingsIcon, roles: ["manager"] },
+  { id: "transactions", label: "تراکنش‌ها", icon: CreditCard, roles: ["manager"] },
 ];
 
 const EVENT_LABEL: Record<SmsEvent, string> = {
@@ -287,7 +289,8 @@ export function GrillApp() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <div className="hidden items-center gap-1 sm:flex" aria-label="دسترسی‌های سریع">
+          <div className="flex items-center gap-1" aria-label="دسترسی‌های سریع">
+            {allowed.some((n) => n.id === "transactions") ? <button type="button" title="تراکنش‌های کارتخوان" aria-label="تراکنش‌های کارتخوان" aria-current={activeView === "transactions" ? "page" : undefined} onClick={() => setActiveView("transactions")} className={`relative grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "transactions" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><CreditCard size={18} /></button> : null}
             {allowed.some((n) => n.id === "customers") ? (
               <button type="button" title="باشگاه مشتریان و تخفیف‌ها" aria-label="باشگاه مشتریان و تخفیف‌ها" aria-current={activeView === "customers" ? "page" : undefined} onClick={() => setActiveView("customers")} className={`grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-leaf/10 ${activeView === "customers" ? "text-leaf ring-1 ring-leaf/40" : "text-muted"}`}><Users size={18} /></button>
             ) : null}
@@ -325,7 +328,7 @@ function PosWorkspace({ userId, allowed, view, setView, role, sessionError, dash
     return () => { active = false; window.clearInterval(timer); };
   }, []);
   const availableAllowed = allowed.filter(n => n.id !== "site-reports" || woocommerceConnected);
-  const visibleAllowed = availableAllowed.filter(n => !["settings", "users", "sms", "customers"].includes(n.id));
+  const visibleAllowed = availableAllowed.filter(n => !["settings", "users", "sms", "customers", "transactions"].includes(n.id));
   const mobilePrimaryIds: View[] = role === "manager" ? ["pos", "orders", "menu", "dashboard"] : role === "cashier" ? ["pos", "orders"] : ["orders"];
   const mobilePrimary = mobilePrimaryIds.map(id => availableAllowed.find(item => item.id === id)).filter((item): item is typeof NAV[number] => !!item);
   const mobileMore = availableAllowed.filter(item => !mobilePrimary.some(primary => primary.id === item.id));
@@ -365,6 +368,7 @@ function PosWorkspace({ userId, allowed, view, setView, role, sessionError, dash
         {current === "sms" ? <SmsScreen sendRaw={sendRaw} saveCentralRecord={saveCentralRecord} /> : null}
         {current === "users" ? <UsersScreen /> : null}
         {current === "settings" ? <SettingsScreen userId={userId} saveRecord={saveCentralRecord} /> : null}
+        {current === "transactions" ? <TransactionsScreen role={role} /> : null}
       </main>
       <nav className="pos-mobile-nav" aria-label="منوی موبایل">
         {mobilePrimary.map((item) => {
