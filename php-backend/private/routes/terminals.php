@@ -16,6 +16,29 @@ if ($method === 'POST' && $path === '/terminal-agents') {
     audit($pdo,(int)$actor['id'],'terminal_agent_created','terminal_agent',$id);
     json_response(['ok'=>true,'agent'=>['id'=>$id,'name'=>$name,'enabled'=>true],'token'=>$token],201);
 }
+if (preg_match('#^/terminal-agents/([a-f0-9-]{36})/rotate-token$#iD',$path,$m) && $method==='POST') {
+    $actor=require_role($pdo,['manager']); require_csrf();
+    try {
+        $pdo->beginTransaction();
+        $stmt=$pdo->prepare('SELECT id,name,enabled FROM app_terminal_agents WHERE id=? FOR UPDATE');
+        $stmt->execute([$m[1]]);
+        $agent=$stmt->fetch();
+        if(!is_array($agent)){
+            $pdo->rollBack();
+            json_response(['ok'=>false,'error'=>'agent_not_found','message'=>'کامپیوتر صندوق پیدا نشد'],404);
+        }
+        $token=bin2hex(random_bytes(32));
+        $update=$pdo->prepare('UPDATE app_terminal_agents SET token_hash=? WHERE id=?');
+        $update->execute([hash('sha256',$token),$agent['id']]);
+        audit($pdo,(int)$actor['id'],'terminal_agent_token_rotated','terminal_agent',$agent['id']);
+        $pdo->commit();
+        json_response(['ok'=>true,'agent'=>['id'=>$agent['id'],'name'=>$agent['name'],'enabled'=>(bool)$agent['enabled']],'token'=>$token]);
+    } catch(Throwable $e) {
+        if($pdo->inTransaction())$pdo->rollBack();
+        error_log('[3Food POS] Terminal agent token rotation failed: '.$e->getMessage());
+        json_response(['ok'=>false,'error'=>'terminal_agent_token_rotation_failed','message'=>'صدور مجدد کلید اتصال انجام نشد'],500);
+    }
+}
 if (preg_match('#^/terminal-agents/([a-f0-9-]{36})/disable$#iD',$path,$m) && $method==='POST') {
     $actor=require_role($pdo,['manager']); require_csrf();
     $stmt=$pdo->prepare('UPDATE app_terminal_agents SET enabled=0 WHERE id=?'); $stmt->execute([$m[1]]);
