@@ -107,7 +107,11 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:8099/api/v1/health >/dev/null
-          php scripts/check-php-api-integration.php
+          if ! php scripts/check-php-api-integration.php; then
+            echo "PHP API integration failed; server log follows:"
+            cat /tmp/3food-pos-api.log || true
+            exit 1
+          fi
       - name: TypeScript
         run: npm run typecheck
       - name: Unit tests
