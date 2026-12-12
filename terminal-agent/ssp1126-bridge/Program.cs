@@ -16,6 +16,10 @@ internal static class Program {
     private static int Main(string[] args) {
         var output = Console.Out;
         Console.SetOut(TextWriter.Null);
+        Report("BRIDGE_START", "پل SSP1126 آغاز شد؛ نسخه اسمبلی=" +
+            (Assembly.GetExecutingAssembly().GetName().Version == null ? "(unknown)" : Assembly.GetExecutingAssembly().GetName().Version.ToString()) +
+            "؛ مسیر SDK=" + AppDomain.CurrentDomain.BaseDirectory +
+            "؛ گزارش مستقل در LocalAppData\PersiaCoder\TerminalAgent\logs\ssp1126-bridge.log ثبت می‌شود.");
         try {
             if (args.Length == 1 && String.Equals(args[0], "inspect", StringComparison.OrdinalIgnoreCase)) {
                 return InspectSdk(output);
@@ -490,6 +494,9 @@ internal static class Program {
     private static string DescribeResultFields(object result) {
         if (result == null) return "(نتیجه null)";
         var candidates = result.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Concat(result.GetType().GetInterfaces().SelectMany(i => i.GetProperties()))
+            .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
             .Where(p => p.GetIndexParameters().Length == 0 &&
                 System.Text.RegularExpressions.Regex.IsMatch(p.Name,
                     "(amount|rrn|trace|reference|retrieval|approval|auth|response.?code|stan|transaction.?id)",
@@ -527,9 +534,20 @@ internal static class Program {
     private static string Safe(string value) =>
         String.Join(" ", (value ?? "").Split(new[] { '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries)).Trim();
     private static void Report(string stage, string message) {
-        Console.Error.WriteLine(DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + " | " + stage + " | " + Safe(message));
+        var line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture) +
+            " | " + stage + " | " + Safe(message);
+        Console.Error.WriteLine(line);
         Console.Error.Flush();
+        try {
+            var logDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "PersiaCoder", "TerminalAgent", "logs");
+            Directory.CreateDirectory(logDirectory);
+            var logPath = Path.Combine(logDirectory, "ssp1126-bridge.log");
+            lock (LogSync) File.AppendAllText(logPath, line + Environment.NewLine, new UTF8Encoding(false));
+        } catch { /* stderr remains available to the parent agent if file logging is unavailable. */ }
     }
+    private static readonly object LogSync = new object();
     private static void Write(TextWriter output, object value) {
         output.WriteLine(Json.Serialize(value));
         output.Flush();
