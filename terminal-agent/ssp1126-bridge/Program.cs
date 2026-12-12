@@ -19,7 +19,7 @@ internal static class Program {
         Report("BRIDGE_START", "پل SSP1126 آغاز شد؛ نسخه اسمبلی=" +
             (Assembly.GetExecutingAssembly().GetName().Version == null ? "(unknown)" : Assembly.GetExecutingAssembly().GetName().Version.ToString()) +
             "؛ مسیر SDK=" + AppDomain.CurrentDomain.BaseDirectory +
-            "؛ گزارش مستقل در LocalAppData\PersiaCoder\TerminalAgent\logs\ssp1126-bridge.log ثبت می‌شود.");
+            "؛ گزارش مستقل در LocalAppData/PersiaCoder/TerminalAgent/logs/ssp1126-bridge.log ثبت می‌شود.");
         try {
             if (args.Length == 1 && String.Equals(args[0], "inspect", StringComparison.OrdinalIgnoreCase)) {
                 return InspectSdk(output);
