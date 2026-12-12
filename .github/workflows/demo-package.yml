@@ -1,0 +1,56 @@
+name: Build standalone demo package
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/demo-package
+    paths:
+      - "src/**"
+      - "php-backend/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.*"
+      - ".github/workflows/demo-package.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-demo-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout demo source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build and package for cPanel
+        run: npm run build:cpanel
+
+      - name: Upload complete cPanel package
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3food-pos-demo-cpanel
+          path: |
+            3food-pos-v2-update.zip
+            dist-cpanel/**
+          if-no-files-found: error
+          retention-days: 14
