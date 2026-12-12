@@ -120,6 +120,8 @@ internal static class Program {
                     Report("PURCHASE_ARGUMENTS", "۱۰ پارامتر IPcPosFactory1؛ mainAmount=" +
                         amountRial.ToString(CultureInfo.InvariantCulture) +
                         " ریال؛ PurchaseID خالی؛ ReserveFlag=-1؛ totalAmount=-1.");
+                    AppendPurchaseReport("REQUEST", amountRial, null,
+                        "درخواست خرید به SDK ارسال می‌شود؛ مبلغ ورودی پل بر حسب ریال است.");
                     result = purchase.Invoke(factory, purchaseArgs);
                     Report("PURCHASE_RETURNED", "فراخوانی SDK برگشت؛ مدت=" +
                         purchaseClock.ElapsedMilliseconds + "ms؛ خروجی=" +
@@ -199,6 +201,8 @@ internal static class Program {
                         (result == null ? "NULL" : result.GetType().FullName) +
                         "؛ قرارداد=" + returnContract.FullName +
                         "؛ propertyها=" + String.Join(";", returnProperties) + ".");
+                    AppendPurchaseReport("NO_FINAL_RESULT", amountRial, result,
+                        "پاسخ نهایی دارای ResponseCode از SDK دریافت نشد؛ وضعیت بانکی نامشخص است.");
                     Write(output, new Dictionary<string, object> {
                         { "status", "unknown" },
                         { "responseCode", "SSP1126_NO_FINAL_PURCHASE_RESULT" },
@@ -226,6 +230,8 @@ internal static class Program {
                     "؛ RRN=" + (!String.IsNullOrWhiteSpace(rrn) ? "موجود" : "خالی") +
                     "؛ Trace=" + (!String.IsNullOrWhiteSpace(trace) ? "موجود" : "خالی") + ".");
                 Report("PURCHASE_RESULT_FIELDS", DescribeResultFields(result));
+                AppendPurchaseReport("FINAL_RESULT", amountRial, result,
+                    "نتیجه نهایی SDK دریافت شد؛ جزئیات فیلدهای مبلغ و شناسه‌ها در همین گزارش آمده است.");
 
                 if (code == "00") {
                     if (!paidAmount.HasValue) {
@@ -516,6 +522,44 @@ internal static class Program {
             return p.Name + ":" + p.PropertyType.Name + "=" + value;
         }));
     }
+    private static void AppendPurchaseReport(string stage, long requestedAmountRial, object result, string note) {
+        try {
+            var directory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "PersiaCoder", "TerminalAgent", "logs");
+            Directory.CreateDirectory(directory);
+            var path = Path.Combine(directory, "ssp1126-purchase-report.txt");
+            var lines = new List<string> {
+                "============================================================",
+                DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture) + " | " + stage,
+                "RequestedAmountRial=" + requestedAmountRial.ToString(CultureInfo.InvariantCulture),
+                "ResultType=" + (result == null ? "(null)" : result.GetType().FullName),
+                "Note=" + Safe(note)
+            };
+            var fields = new[] {
+                "ResponseCode", "ResponseDescriptionFromPos", "ResponseDescription",
+                "PaidAmount", "ReqAmount", "OrginalAmount", "SettelAmount", "SubsidiseAmount",
+                "RRN", "TraceNumber", "TerminalId", "TxnDate", "SerialId"
+            };
+            foreach (var name in fields) {
+                var value = SafeReadProperty(result, name);
+                lines.Add(name + "=" + (String.IsNullOrWhiteSpace(value) ? "(empty/null)" : SafeDiagnosticValue(value)));
+            }
+            if (result != null) lines.Add("MatchedResultProperties=" + DescribeResultFields(result));
+            lines.Add("ReportPath=" + path);
+            File.AppendAllLines(path, lines, new UTF8Encoding(false));
+        } catch (Exception ex) {
+            Report("PURCHASE_REPORT_WRITE_FAILED", ex.GetBaseException().GetType().Name + ": " + Safe(ex.GetBaseException().Message));
+        }
+    }
+
+    private static string SafeReadProperty(object instance, string name) {
+        try { return ReadProperty(instance, name); }
+        catch (Exception ex) {
+            return "(getter-error:" + ex.GetBaseException().GetType().Name + ")";
+        }
+    }
+
     private static string SafeDiagnosticValue(string value) {
         if (String.IsNullOrWhiteSpace(value)) return "(خالی)";
         var clean = Safe(value);
