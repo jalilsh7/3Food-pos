@@ -211,14 +211,32 @@ internal static class Program {
                                              ReadProperty(result, "ResponseDescription"));
                 var rrn = ReadProperty(result, "RRN");
                 var trace = ReadProperty(result, "TraceNumber");
-                var paidAmount = ParseAmount(ReadProperty(result, "PaidAmount"));
+                var rawPaidAmount = ReadProperty(result, "PaidAmount");
+                var paidAmount = ParseAmount(rawPaidAmount);
                 var code = NormalizeCode(responseCode);
-                Report("PURCHASE_RESULT", "کد=" + (responseCode ?? "(null)") + "؛ مبلغ=" + (paidAmount.HasValue ? paidAmount.Value.ToString(CultureInfo.InvariantCulture) : "(null)") + "؛ RRN=" + (!String.IsNullOrWhiteSpace(rrn) ? "موجود" : "خالی") + "؛ Trace=" + (!String.IsNullOrWhiteSpace(trace) ? "موجود" : "خالی"));
+                Report("PURCHASE_RESULT", "نوع نتیجه=" + result.GetType().FullName +
+                    "؛ کد=" + (responseCode ?? "(null)") +
+                    "؛ مبلغ درخواستی ریال=" + amountRial.ToString(CultureInfo.InvariantCulture) +
+                    "؛ PaidAmount خام=" + SafeDiagnosticValue(rawPaidAmount) +
+                    "؛ مبلغ تبدیل‌شده=" + (paidAmount.HasValue ? paidAmount.Value.ToString(CultureInfo.InvariantCulture) : "(null)") +
+                    "؛ RRN=" + (!String.IsNullOrWhiteSpace(rrn) ? "موجود" : "خالی") +
+                    "؛ Trace=" + (!String.IsNullOrWhiteSpace(trace) ? "موجود" : "خالی") + ".");
+                Report("PURCHASE_RESULT_FIELDS", DescribeResultFields(result));
 
                 if (code == "00") {
-                    if (paidAmount != amountRial || (String.IsNullOrWhiteSpace(rrn) && String.IsNullOrWhiteSpace(trace))) {
+                    if (!paidAmount.HasValue) {
+                        Write(output, Unknown("SSP1126_APPROVAL_AMOUNT_UNAVAILABLE",
+                            "کارت‌خوان کد موفق داده است، اما مقدار PaidAmount قابل‌خواندن یا تبدیل به عدد نیست؛ رسید و سوابق بانکی را بررسی کنید."));
+                        return 0;
+                    }
+                    if (paidAmount.Value != amountRial) {
                         Write(output, Unknown("SSP1126_APPROVAL_AMOUNT_MISMATCH",
-                            "کد پاسخ موفق است اما مبلغ پرداخت‌شده یا شناسه پیگیری با فاکتور تطبیق ندارد."));
+                            "کد پاسخ موفق است اما مبلغ ریالی اعلام‌شده توسط SDK با مبلغ درخواستی یکسان نیست؛ رسید و سوابق بانکی را بررسی کنید."));
+                        return 0;
+                    }
+                    if (String.IsNullOrWhiteSpace(rrn) && String.IsNullOrWhiteSpace(trace)) {
+                        Write(output, Unknown("SSP1126_APPROVAL_IDENTIFIERS_MISSING",
+                            "کارت‌خوان کد موفق و مبلغ منطبق داده است، اما RRN و Trace از فیلدهای شناخته‌شده SDK خوانده نشدند؛ رسید را برای تطبیق نگه دارید."));
                         return 0;
                     }
                     Write(output, new Dictionary<string, object> {
@@ -451,14 +469,50 @@ internal static class Program {
     }
     private static long? ParseAmount(string value) {
         if (String.IsNullOrWhiteSpace(value)) return null;
-        var normalized = value.Trim().Replace(",", "").Replace("٬", "").Replace("٫", "")
+        var normalized = value.Trim()
+            .Replace(",", "").Replace("٬", "").Replace('٫', '.')
             .Replace('۰','0').Replace('۱','1').Replace('۲','2').Replace('۳','3').Replace('۴','4')
             .Replace('۵','5').Replace('۶','6').Replace('۷','7').Replace('۸','8').Replace('۹','9')
             .Replace('٠','0').Replace('١','1').Replace('٢','2').Replace('٣','3').Replace('٤','4')
             .Replace('٥','5').Replace('٦','6').Replace('٧','7').Replace('٨','8').Replace('٩','9');
+        decimal amount;
+        if (Decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.InvariantCulture, out amount) &&
+            amount >= 0m && amount <= Int64.MaxValue && Decimal.Truncate(amount) == amount)
+            return Decimal.ToInt64(amount);
+
+        // Textual SDK values may include a currency suffix (for example, "100000 Rial").
+        // Do not strip decimal separators: doing so can turn 100000.00 into 10000000.
+        if (normalized.IndexOf('.') >= 0) return null;
         var digits = new string(normalized.Where(Char.IsDigit).ToArray());
         long parsed;
         return Int64.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out parsed) ? (long?)parsed : null;
+    }
+    private static string DescribeResultFields(object result) {
+        if (result == null) return "(نتیجه null)";
+        var candidates = result.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => p.GetIndexParameters().Length == 0 &&
+                System.Text.RegularExpressions.Regex.IsMatch(p.Name,
+                    "(amount|rrn|trace|reference|retrieval|approval|auth|response.?code|stan|transaction.?id)",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase) &&
+                !System.Text.RegularExpressions.Regex.IsMatch(p.Name,
+                    "(pan|card|account|token|password|track.?2)",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            .OrderBy(p => p.Name, StringComparer.Ordinal)
+            .ToArray();
+        if (candidates.Length == 0) return "فیلد مرتبط عمومی پیدا نشد؛ نوع=" + result.GetType().FullName + ".";
+        return String.Join("؛ ", candidates.Select(p => {
+            string value;
+            try {
+                var raw = p.GetValue(result, null);
+                value = raw == null ? "(null)" : SafeDiagnosticValue(Convert.ToString(raw, CultureInfo.InvariantCulture));
+            } catch (Exception ex) { value = "(getter-error:" + ex.GetBaseException().GetType().Name + ")"; }
+            return p.Name + ":" + p.PropertyType.Name + "=" + value;
+        }));
+    }
+    private static string SafeDiagnosticValue(string value) {
+        if (String.IsNullOrWhiteSpace(value)) return "(خالی)";
+        var clean = Safe(value);
+        return clean.Length <= 100 ? clean : clean.Substring(0, 100) + "...";
     }
     private static bool IsPrivateIPv4(string host) {
         System.Net.IPAddress address;
