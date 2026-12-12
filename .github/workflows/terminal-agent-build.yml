@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/terminal-agent-rebuild
+      - fix/ssp1126-result-diagnostics
     paths:
       - 'terminal-agent/**'
       - '.github/workflows/terminal-agent-build.yml'
