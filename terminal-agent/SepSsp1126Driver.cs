@@ -66,6 +66,12 @@ public sealed class SepSsp1126Driver : ITerminalDriver {
             var trace = GetString(root, "traceNumber");
             long? confirmedRial = root.TryGetProperty("confirmedAmountRial", out var amountNode) &&
                                   amountNode.TryGetInt64(out var parsedAmount) ? parsedAmount : null;
+            Console.WriteLine("SEP SSP1126 final response: status=" + status +
+                "; code=" + (responseCode ?? "(null)") +
+                "; confirmedAmountRial=" + (confirmedRial.HasValue ? confirmedRial.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "(null)") +
+                "; RRN=" + (!string.IsNullOrWhiteSpace(rrn) ? "present" : "empty") +
+                "; Trace=" + (!string.IsNullOrWhiteSpace(trace) ? "present" : "empty") +
+                "; message=" + Safe(responseMessage ?? "(null)"));
 
             if (status == "approved") {
                 if (confirmedRial != amountRial ||
