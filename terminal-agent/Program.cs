@@ -13,9 +13,13 @@ using System.Text.RegularExpressions;
 const string Version = "0.6.2";
 var logDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PersiaCoder", "TerminalAgent", "logs");
 Directory.CreateDirectory(logDirectory);
-var logWriter = new StreamWriter(new FileStream(Path.Combine(logDirectory, "agent.log"), FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
+var logPath = Path.Combine(logDirectory, "agent.log");
+var logWriter = new StreamWriter(new FileStream(logPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
 Console.SetOut(logWriter);
 Console.SetError(logWriter);
+Console.WriteLine("============================================================");
+Console.WriteLine($"Agent startup UTC={DateTimeOffset.UtcNow:O}; version={Version}; processId={Environment.ProcessId}; baseDirectory={AppContext.BaseDirectory}");
+Console.WriteLine("Diagnostic log path: " + logPath);
 using var singleInstance = new Semaphore(1, 1, @"Local\PersiaCoder.TerminalAgent", out var isFirstInstance);
 if (!isFirstInstance) {
     Console.WriteLine("A PersiaCoder Terminal Agent instance is already running for this Windows session.");
